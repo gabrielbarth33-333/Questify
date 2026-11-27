@@ -1,3 +1,8 @@
 <Solution>
-  <Project Path="26E4_3.csproj" />
+  <Project Path="src\Questify.Domain\Questify.Domain.csproj" />
+  <Project Path="src\Questify.Application\Questify.Application.csproj" />
+  <Project Path="src\Questify.Infrastructure\Questify.Infrastructure.csproj" />
+  <Project Path="src\Questify.API\Questify.API.csproj" />
+  <Project Path="tests\Questify.UnitTests\Questify.UnitTests.csproj" />
+  <Project Path="tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj" />
 </Solution>
