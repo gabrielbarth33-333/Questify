@@ -9,6 +9,7 @@ using Microsoft.OpenApi.Models;
 using Questify.API.Security;
 using Questify.Application.Abstractions;
 using Questify.Infrastructure;
+using Questify.Infrastructure.Authentication;
 
 namespace Questify.API.Extensions;
 
@@ -46,7 +47,7 @@ public static class ServiceCollectionExtensions
 
     private static void ConfigureAuthentication(IServiceCollection services, IConfiguration configuration)
     {
-        var jwtSettings = BindJwtSettings(configuration);
+        var jwtSettings = JwtTokenConfiguration.FromConfiguration(configuration);
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -64,35 +65,6 @@ public static class ServiceCollectionExtensions
                     ClockSkew = TimeSpan.FromMinutes(1)
                 };
             });
-    }
-
-    private static JwtSettings BindJwtSettings(IConfiguration configuration)
-    {
-        var secret = configuration["Jwt:Secret"];
-        if (string.IsNullOrWhiteSpace(secret) || Encoding.UTF8.GetByteCount(secret) < 32)
-        {
-            throw new InvalidOperationException("Jwt:Secret must be configured with at least 32 bytes.");
-        }
-
-        var issuer = configuration["Jwt:Issuer"];
-        if (string.IsNullOrWhiteSpace(issuer))
-        {
-            throw new InvalidOperationException("Jwt:Issuer must be configured.");
-        }
-
-        var audience = configuration["Jwt:Audience"];
-        if (string.IsNullOrWhiteSpace(audience))
-        {
-            throw new InvalidOperationException("Jwt:Audience must be configured.");
-        }
-
-        var accessTokenMinutes = configuration.GetValue<int?>("Auth:AccessTokenMinutes");
-        if (!accessTokenMinutes.HasValue || accessTokenMinutes.Value <= 0)
-        {
-            throw new InvalidOperationException("Auth:AccessTokenMinutes must be configured with a value greater than zero.");
-        }
-
-        return new JwtSettings(secret, issuer, audience, accessTokenMinutes.Value);
     }
 
     private static void ConfigureAuthorization(IServiceCollection services)
@@ -211,6 +183,4 @@ public static class ServiceCollectionExtensions
                 Array.Empty<string>()
             }
         };
-
-    private sealed record JwtSettings(string Secret, string Issuer, string Audience, int AccessTokenMinutes);
 }

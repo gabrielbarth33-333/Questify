@@ -1,75 +1,73 @@
-# Task 4 Report - Questify Phase 0
+# Task 4 Report — Questify Phase 1
 
-## Status
+## Scope and assumptions
+- Read requirements from `.superpowers/sdd/task-4-brief.md`.
+- Implemented on current `master` checkout (no worktree).
+- Kept existing unrelated user changes untouched, including `src/Questify.API/Properties/`.
 
-- ✅ Completed Task 4 scope using TDD.
-- ✅ Added failing `DbContextTests` first and verified RED state before implementation.
-- ✅ Implemented EF Core/Npgsql infrastructure foundation without domain tables.
-- ✅ Added startup migration wiring limited to Development and integration-test environments.
+## TDD execution log (commands + outputs)
 
-## TDD Evidence
+1) **RED: added failing JWT tests first**
+- Added `tests/Questify.UnitTests/Infrastructure/JwtTokenServiceTests.cs` referencing `JwtTokenService` and registration/config expectations.
 
-### RED (expected failure before implementation)
+2) **RED verification (focused run)**
+- Command:
+  - `dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~JwtTokenService`
+- First output (test harness fix needed):
+  - `error CS0535 ... TestHostEnvironment ... não implementa ... ContentRootFileProvider`
+- Fixed test host env implementation.
+- Re-ran same command.
+- Expected failing reason observed:
+  - `error CS0246: ... "JwtTokenService" não pode ser encontrado`
 
-Command:
+3) **GREEN: implemented minimal production code**
+- Added `src/Questify.Infrastructure/Authentication/JwtTokenService.cs`
+  - `JwtTokenService : ITokenService`
+  - Required claims emitted: `sub`, `email`, `jti` (plus `ClaimTypes.NameIdentifier`).
+  - Expiration computed from `Auth:AccessTokenMinutes`.
+  - Added `JwtTokenConfiguration.FromConfiguration(...)` validation for:
+    - `Jwt:Secret` exists and has at least 32 bytes
+    - `Jwt:Issuer` exists
+    - `Jwt:Audience` exists
+    - `Auth:AccessTokenMinutes` > 0
+- Updated `src/Questify.Infrastructure/DependencyInjection.cs`
+  - JWT config now validated during infrastructure service registration.
+  - Registered `ITokenService` while preserving Task 3 registrations (`IPasswordHasher`, `IUserRepository`).
+- Updated `src/Questify.API/Extensions/ServiceCollectionExtensions.cs`
+  - Reused `JwtTokenConfiguration.FromConfiguration(...)`.
+  - Kept explicit JWT bearer validation settings (issuer, audience, signing key, lifetime, `ClockSkew = 1 minute`).
+- Updated `src/Questify.Infrastructure/Questify.Infrastructure.csproj`
+  - Added `System.IdentityModel.Tokens.Jwt`.
 
-```powershell
-dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter FullyQualifiedName~DbContextTests -p:RestoreIgnoreFailedSources=true -p:NuGetAudit=false
-```
+4) **GREEN verification (focused run)**
+- Command:
+  - `dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~JwtTokenService`
+- Output:
+  - `Aprovado! ... Aprovado: 4, Com falha: 0`
 
-Result (failure):
+5) **Full unit verification**
+- Command:
+  - `dotnet test tests\Questify.UnitTests --configuration Release`
+- Output:
+  - `Aprovado! ... Total: 78, Com falha: 0`
 
-- `CS0234: namespace 'Microsoft.EntityFrameworkCore' does not exist`
-- `CS0234: namespace 'Questify.Infrastructure.Data' does not exist`
+## Files changed
+- `src/Questify.Infrastructure/Authentication/JwtTokenService.cs` (new)
+- `src/Questify.Infrastructure/DependencyInjection.cs`
+- `src/Questify.Infrastructure/Questify.Infrastructure.csproj`
+- `src/Questify.API/Extensions/ServiceCollectionExtensions.cs`
+- `tests/Questify.UnitTests/Infrastructure/JwtTokenServiceTests.cs` (new)
 
-### GREEN (after implementation)
+## Requirement coverage self-review
+- ✅ Added failing JWT tests before implementation.
+- ✅ Observed RED failure due missing `JwtTokenService`.
+- ✅ Implemented `JwtTokenService : ITokenService`.
+- ✅ Missing/short JWT secrets fail during registration.
+- ✅ Required token claims verified in tests (`sub`, `email`, `jti`).
+- ✅ Required JWT bearer validation settings verified in tests.
+- ✅ Focused and full unit tests completed and passing.
+- ✅ Unrelated user changes were not touched.
 
-Command:
-
-```powershell
-dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter FullyQualifiedName~DbContextTests -p:RestoreIgnoreFailedSources=true -p:NuGetAudit=false -p:TreatWarningsAsErrors=false
-```
-
-Result:
-
-- `Passed: 1, Failed: 0`
-
-## Changes Delivered
-
-- `tests/Questify.UnitTests/Infrastructure/DbContextTests.cs` (new)
-- `src/Questify.Infrastructure/Questify.Infrastructure.csproj` (EF/Npgsql + naming + resilience packages)
-- `src/Questify.Infrastructure/Data/QuestifyDbContext.cs` (new)
-- `src/Questify.Infrastructure/Data/UnitOfWork.cs` (new)
-- `src/Questify.Infrastructure/DependencyInjection.cs` (new DI and migration extension methods)
-- `src/Questify.Infrastructure/Data/Migrations/README.md` (new migration-phase documentation)
-- `src/Questify.API/Program.cs` (infra registration + conditional migration apply)
-- `appsettings.json` and `appsettings.Development.json` (ConnectionStrings:Default)
-
-## Validation
-
-### Focused test
-
-```powershell
-dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter FullyQualifiedName~DbContextTests -p:RestoreIgnoreFailedSources=true -p:NuGetAudit=false -p:TreatWarningsAsErrors=false
-```
-
-- ✅ Passed (`Passed: 1, Failed: 0`)
-
-### Full build
-
-```powershell
-dotnet build --configuration Release -p:RestoreIgnoreFailedSources=true -p:NuGetAudit=false -p:TreatWarningsAsErrors=false
-```
-
-- ✅ Build succeeded
-- ✅ `0 Warning(s), 0 Error(s)`
-
-## Commit
-
-- `feat(phase-0): prepare ef core infrastructure`
-
-(Includes required `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` trailer.)
-
-## Concerns
-
-- Environment-specific private feed (`https://pkgs.dev.azure.com/.../NeoNuget@Local/...`) is inaccessible in this run and causes restore/audit warnings by default. This was handled as an environment concern using restore/audit warning demotion flags during validation.
+## Concerns / follow-up notes
+- No blockers for Task 4 scope.
+- Integration auth-response checks for protected endpoints (401 missing/expired token) were not added because this checkout currently exposes only anonymous `health` endpoint; unit-level bearer configuration was validated instead.

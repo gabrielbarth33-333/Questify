@@ -15,6 +15,7 @@ public static class InfrastructureServiceCollectionExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        var jwtTokenConfiguration = JwtTokenConfiguration.FromConfiguration(configuration);
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Connection string 'Default' was not found.");
 
@@ -29,6 +30,11 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
+        services.AddSingleton(jwtTokenConfiguration);
+        services.AddScoped<ITokenService>(provider =>
+            new JwtTokenService(
+                provider.GetRequiredService<JwtTokenConfiguration>(),
+                provider.GetService<TimeProvider>() ?? TimeProvider.System));
 
         return services;
     }
