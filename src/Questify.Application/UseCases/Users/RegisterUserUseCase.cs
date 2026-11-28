@@ -39,7 +39,10 @@ public sealed class RegisterUserUseCase
         var user = CreateUser(normalized, now);
         await PersistUserWithProgressAsync(user, now, cancellationToken);
         var token = _tokenService.CreateToken(user);
-        return new AuthResponse(token, new UserAuthDto(user.Id, user.Email, user.Username, user.DisplayName));
+        return new AuthResponse(
+            token.AccessToken,
+            token.ExpiresAt,
+            new UserAuthDto(user.Id, user.Email, user.Username, user.DisplayName, user.TimeZoneId));
     }
 
     private async Task EnsureUserDoesNotExistAsync(RegisterCommand command, CancellationToken cancellationToken)
@@ -76,43 +79,29 @@ public sealed class RegisterUserUseCase
         {
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
-        catch (Exception exception) when (TryMapUniqueViolation(exception, out var conflict))
+        catch (Exception exception) when (TryMapConflict(exception, out var conflict))
         {
             throw conflict;
         }
     }
 
-    private static bool TryMapUniqueViolation(Exception exception, out ConflictException conflict)
+    private bool TryMapConflict(Exception exception, out ConflictException conflict)
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        var message = CollectExceptionMessages(exception);
-        if (message.Contains("ix_users_email", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("email", StringComparison.OrdinalIgnoreCase))
+        switch (_userRepository.ClassifyRegistrationConflict(exception))
         {
-            conflict = new ConflictException("email_already_registered", "E-mail já cadastrado.");
-            return true;
+            case UserRegistrationConflict.Email:
+                conflict = new ConflictException("email_already_registered", "E-mail já cadastrado.");
+                return true;
+
+            case UserRegistrationConflict.Username:
+                conflict = new ConflictException("username_already_taken", "Username já em uso.");
+                return true;
+
+            default:
+                conflict = null!;
+                return false;
         }
-
-        if (message.Contains("ix_users_username", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("username", StringComparison.OrdinalIgnoreCase))
-        {
-            conflict = new ConflictException("username_already_taken", "Username já em uso.");
-            return true;
-        }
-
-        conflict = null!;
-        return false;
-    }
-
-    private static string CollectExceptionMessages(Exception exception)
-    {
-        var messages = new List<string>();
-        for (var current = exception; current is not null; current = current.InnerException)
-        {
-            messages.Add(current.Message);
-        }
-
-        return string.Join(Environment.NewLine, messages);
     }
 }

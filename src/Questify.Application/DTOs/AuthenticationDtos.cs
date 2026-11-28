@@ -19,8 +19,10 @@ public sealed record UserAuthDto(
     Guid Id,
     string Email,
     string Username,
-    string DisplayName);
+    string DisplayName,
+    string TimeZoneId);
 
 public sealed record AuthResponse(
-    TokenResult Token,
+    string AccessToken,
+    DateTimeOffset ExpiresAt,
     UserAuthDto User);

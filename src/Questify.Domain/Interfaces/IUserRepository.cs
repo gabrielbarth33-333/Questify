@@ -2,6 +2,12 @@ using Questify.Domain.Entities;
 
 namespace Questify.Domain.Interfaces;
 
+public enum UserRegistrationConflict
+{
+    Email,
+    Username
+}
+
 public interface IUserRepository
 {
     Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken);
@@ -13,4 +19,6 @@ public interface IUserRepository
     Task AddAsync(User user, CancellationToken cancellationToken);
 
     Task AddProgressAsync(UserProgress progress, CancellationToken cancellationToken);
+
+    UserRegistrationConflict? ClassifyRegistrationConflict(Exception exception);
 }

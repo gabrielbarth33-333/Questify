@@ -18,9 +18,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Questify.Application.Exceptions;
 using Questify.Infrastructure.Data;
+using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace Questify.IntegrationTests;
@@ -274,13 +274,18 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
     }
 }
 
-public sealed class QuestifyApiFactory : WebApplicationFactory<Program>
+public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly string _databaseName = $"questify-tests-{Guid.NewGuid():N}";
+    private readonly PostgreSqlContainer _postgresContainer = new PostgreSqlBuilder()
+        .WithImage("postgres:16")
+        .WithDatabase($"questify_tests_{Guid.NewGuid():N}")
+        .WithUsername("questify")
+        .WithPassword("questify")
+        .Build();
+    private bool _containerDisposed;
 
     public QuestifyApiFactory()
     {
-        Environment.SetEnvironmentVariable("ConnectionStrings__Default", "Host=localhost;Port=5432;Database=questify_test;Username=questify;Password=questify");
         Environment.SetEnvironmentVariable("Jwt__Secret", "questify-test-only-jwt-secret-value-123456");
         Environment.SetEnvironmentVariable("Jwt__Issuer", "Questify.Test");
         Environment.SetEnvironmentVariable("Jwt__Audience", "Questify.Client");
@@ -296,6 +301,7 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>
         {
             configurationBuilder.AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["ConnectionStrings:Default"] = _postgresContainer.GetConnectionString(),
                 ["Jwt:Secret"] = "questify-test-only-jwt-secret-value-123456",
                 ["Jwt:Issuer"] = "Questify.Test",
                 ["Jwt:Audience"] = "Questify.Client",
@@ -303,25 +309,69 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>
                 ["Cors:AllowedOrigins:0"] = "http://localhost:3000"
             });
         });
-        builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll(typeof(DbContextOptions<QuestifyDbContext>));
-            services.RemoveAll(typeof(QuestifyDbContext));
-            services.AddDbContext<QuestifyDbContext>(options =>
-                options.UseInMemoryDatabase(_databaseName));
-        });
-        builder.UseEnvironment("Test");
+        builder.UseEnvironment("IntegrationTests");
     }
 
     protected override void Dispose(bool disposing)
     {
-        Environment.SetEnvironmentVariable("ConnectionStrings__Default", null);
+        if (disposing)
+        {
+            DisposeContainerSync();
+        }
+
         Environment.SetEnvironmentVariable("Jwt__Secret", null);
         Environment.SetEnvironmentVariable("Jwt__Issuer", null);
         Environment.SetEnvironmentVariable("Jwt__Audience", null);
         Environment.SetEnvironmentVariable("Auth__AccessTokenMinutes", null);
         Environment.SetEnvironmentVariable("Cors__AllowedOrigins__0", null);
         base.Dispose(disposing);
+    }
+
+    Task IAsyncLifetime.InitializeAsync()
+    {
+        return InitializeContainerAsync();
+    }
+
+    Task IAsyncLifetime.DisposeAsync()
+    {
+        return DisposeContainerAsync();
+    }
+
+    private async Task InitializeContainerAsync()
+    {
+        await _postgresContainer.StartAsync();
+        Environment.SetEnvironmentVariable("ConnectionStrings__Default", _postgresContainer.GetConnectionString());
+    }
+
+    private async Task DisposeContainerAsync()
+    {
+        Environment.SetEnvironmentVariable("ConnectionStrings__Default", null);
+        if (_containerDisposed)
+        {
+            return;
+        }
+
+        await _postgresContainer.DisposeAsync().AsTask();
+        _containerDisposed = true;
+    }
+
+    public async Task ResetDatabaseAsync()
+    {
+        using var scope = Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        await dbContext.Database.ExecuteSqlRawAsync("TRUNCATE TABLE \"user_progress\", \"users\" RESTART IDENTITY CASCADE;");
+    }
+
+    private void DisposeContainerSync()
+    {
+        if (_containerDisposed)
+        {
+            return;
+        }
+
+        Environment.SetEnvironmentVariable("ConnectionStrings__Default", null);
+        _postgresContainer.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        _containerDisposed = true;
     }
 }
 

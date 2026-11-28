@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Questify.Domain.Entities;
 using Questify.Domain.Interfaces;
 using Questify.Infrastructure.Data;
@@ -41,6 +42,24 @@ public sealed class UserRepository(QuestifyDbContext dbContext) : IUserRepositor
         return dbContext.UserProgresses.AddAsync(progress, cancellationToken).AsTask();
     }
 
+    public UserRegistrationConflict? ClassifyRegistrationConflict(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        var postgresException = FindPostgresException(exception);
+        if (postgresException is null || postgresException.SqlState != PostgresErrorCodes.UniqueViolation)
+        {
+            return null;
+        }
+
+        return postgresException.ConstraintName switch
+        {
+            "ix_users_email" => UserRegistrationConflict.Email,
+            "ix_users_username" => UserRegistrationConflict.Username,
+            _ => null
+        };
+    }
+
     [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "Identity values are normalized to lowercase by design.")]
     private static string NormalizeIdentity(string value)
     {
@@ -50,5 +69,18 @@ public sealed class UserRepository(QuestifyDbContext dbContext) : IUserRepositor
         }
 
         return value.Trim().ToLowerInvariant();
+    }
+
+    private static PostgresException? FindPostgresException(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException postgresException)
+            {
+                return postgresException;
+            }
+        }
+
+        return null;
     }
 }

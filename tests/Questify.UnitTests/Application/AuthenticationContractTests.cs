@@ -19,6 +19,7 @@ public sealed class AuthenticationContractTests
         AssertMethod(contract, nameof(IUserRepository.ExistsByUsernameAsync), typeof(Task<bool>), typeof(string), typeof(CancellationToken));
         AssertMethod(contract, nameof(IUserRepository.FindByLoginAsync), typeof(Task<User>), typeof(string), typeof(CancellationToken));
         AssertMethod(contract, nameof(IUserRepository.AddAsync), typeof(Task), typeof(User), typeof(CancellationToken));
+        AssertMethod(contract, nameof(IUserRepository.ClassifyRegistrationConflict), typeof(UserRegistrationConflict?), typeof(Exception));
     }
 
     [Fact]
@@ -35,13 +36,15 @@ public sealed class AuthenticationContractTests
         var register = new RegisterCommand("ana@example.com", "ana.silva", "Ana Silva", "Password@123", "America/Sao_Paulo");
         var login = new LoginCommand("ana@example.com", "Password@123");
         var token = new TokenResult("jwt-token", new DateTimeOffset(2026, 11, 29, 0, 0, 0, TimeSpan.Zero));
-        var user = new UserAuthDto(Guid.NewGuid(), "ana@example.com", "ana.silva", "Ana Silva");
-        var response = new AuthResponse(token, user);
+        var user = new UserAuthDto(Guid.NewGuid(), "ana@example.com", "ana.silva", "Ana Silva", "America/Sao_Paulo");
+        var response = new AuthResponse(token.AccessToken, token.ExpiresAt, user);
 
         Assert.Equal("ana@example.com", register.Email);
         Assert.Equal("ana@example.com", login.EmailOrUsername);
         Assert.Equal("jwt-token", token.AccessToken);
         Assert.Equal("ana.silva", user.Username);
+        Assert.Equal("America/Sao_Paulo", user.TimeZoneId);
+        Assert.Equal("jwt-token", response.AccessToken);
         Assert.Equal("Ana Silva", response.User.DisplayName);
 
         AssertRecordWithoutSetters<RegisterCommand>();
