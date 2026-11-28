@@ -92,3 +92,62 @@ Result: command succeeded (exit code 0), compose rendered; warnings indicate uns
 
 ## Concerns / notes
 - `docker compose config` warns for unset env vars when `.env` is not populated in the current shell; this is expected in validation-only execution and did not fail the command.
+
+## Task 6 review finding fix (rate-limit ProblemDetails)
+
+### Root cause and contract alignment
+- Root cause: `OnRateLimitRejected` only set `Retry-After`; it did not emit RFC 9457 `application/problem+json` body.
+- Updated `ServiceCollectionExtensions` rejection handler to return 429 ProblemDetails with:
+  - `type`: `https://questify.local/errors/rate_limit_exceeded`
+  - `title`: `Limite de requisições excedido`
+  - `detail`: `Muitas tentativas de autenticação. Tente novamente em instantes.`
+  - `status`: `429`
+  - `code`: `rate_limit_exceeded`
+  - `traceId`: correlation trace id (from context item or `TraceIdentifier`)
+- Preserved existing behavior: still returns `Retry-After` and 429 for auth throttling.
+
+### TDD evidence (review fix)
+
+#### RED (failing assertion added first)
+Command:
+```powershell
+dotnet test tests\Questify.IntegrationTests --configuration Release --filter FullyQualifiedName~LoginTests
+```
+Result:
+- `Com falha: 1, Aprovado: 3`
+- Failure:
+  - `Assert.StartsWith() Failure: String start does not match`
+  - `String: null`
+  - `Expected start: "application/problem+json"`
+
+#### GREEN (implementation + re-run)
+Command:
+```powershell
+dotnet test tests\Questify.IntegrationTests --configuration Release --filter FullyQualifiedName~LoginTests
+```
+Result:
+- `Com falha: 0, Aprovado: 4`
+
+### Required verification after fix
+
+#### Full unit suite
+Command:
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release
+```
+Result:
+- `Com falha: 0, Aprovado: 78`
+
+#### Full integration suite
+Command:
+```powershell
+dotnet test tests\Questify.IntegrationTests --configuration Release
+```
+Result:
+- `Com falha: 0, Aprovado: 23`
+
+### Self-review (review fix)
+- ✅ Auth throttling now returns RFC 9457 JSON ProblemDetails with expected contract fields (`type/title/status/detail/code/traceId`).
+- ✅ `Retry-After` header behavior remains intact.
+- ✅ `application/problem+json` content type asserted in integration test.
+- ✅ Rate-limit response `traceId` is correlated and matches response header `traceId`.

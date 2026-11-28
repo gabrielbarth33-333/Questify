@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 using System.Security.Claims;
 using System.Globalization;
@@ -20,6 +21,9 @@ public static class ServiceCollectionExtensions
     public const string CorsPolicyName = "questify-default";
     public const string AuthRateLimitPolicy = "auth";
     public const string AiEvaluationRateLimitPolicy = "ai-evaluation";
+    private const string ProblemJsonContentType = "application/problem+json";
+    private const string TraceIdItemKey = "traceId";
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static IServiceCollection AddQuestifyApiServices(
         this IServiceCollection services,
@@ -131,15 +135,41 @@ public static class ServiceCollectionExtensions
         });
     }
 
-    private static ValueTask OnRateLimitRejected(OnRejectedContext context, CancellationToken _)
+    private static async ValueTask OnRateLimitRejected(OnRejectedContext context, CancellationToken cancellationToken)
     {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.ContentType = ProblemJsonContentType;
+
         if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retryAfter))
         {
             context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds)
                 .ToString(CultureInfo.InvariantCulture);
         }
 
-        return ValueTask.CompletedTask;
+        var traceId = ResolveTraceId(context.HttpContext);
+        var payload = new
+        {
+            type = "https://questify.local/errors/rate_limit_exceeded",
+            title = "Limite de requisições excedido",
+            status = StatusCodes.Status429TooManyRequests,
+            detail = "Muitas tentativas de autenticação. Tente novamente em instantes.",
+            code = "rate_limit_exceeded",
+            traceId
+        };
+
+        await JsonSerializer.SerializeAsync(context.HttpContext.Response.Body, payload, JsonOptions, cancellationToken);
+    }
+
+    private static string ResolveTraceId(HttpContext context)
+    {
+        if (context.Items.TryGetValue(TraceIdItemKey, out var value)
+            && value is string traceId
+            && !string.IsNullOrWhiteSpace(traceId))
+        {
+            return traceId;
+        }
+
+        return context.TraceIdentifier;
     }
 
     private static string ResolveAiEvaluationPartitionKey(HttpContext context)

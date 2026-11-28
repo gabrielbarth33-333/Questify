@@ -114,6 +114,16 @@ public sealed class LoginTests : IClassFixture<QuestifyApiFactory>, IAsyncLifeti
 
         Assert.NotNull(throttled);
         Assert.True(throttled!.Headers.RetryAfter is not null);
+        Assert.StartsWith("application/problem+json", throttled.Content.Headers.ContentType?.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        var problem = await ReadProblemAsync(throttled);
+        Assert.Equal("https://questify.local/errors/rate_limit_exceeded", problem.Type);
+        Assert.Equal("Limite de requisições excedido", problem.Title);
+        Assert.Equal(429, problem.Status);
+        Assert.Equal("Muitas tentativas de autenticação. Tente novamente em instantes.", problem.Detail);
+        Assert.Equal("rate_limit_exceeded", problem.Code);
+        Assert.False(string.IsNullOrWhiteSpace(problem.TraceId));
+        Assert.Equal(throttled.Headers.GetValues("traceId").Single(), problem.TraceId);
     }
 
     private ClaimsPrincipal ValidateJwt(string accessToken)
@@ -167,7 +177,9 @@ public sealed class LoginTests : IClassFixture<QuestifyApiFactory>, IAsyncLifeti
             document.RootElement.GetProperty("type").GetString(),
             document.RootElement.GetProperty("title").GetString(),
             document.RootElement.GetProperty("detail").GetString(),
-            document.RootElement.GetProperty("code").GetString());
+            document.RootElement.GetProperty("code").GetString(),
+            document.RootElement.GetProperty("status").GetInt32(),
+            document.RootElement.GetProperty("traceId").GetString());
     }
 
     public Task InitializeAsync()
@@ -184,5 +196,7 @@ public sealed class LoginTests : IClassFixture<QuestifyApiFactory>, IAsyncLifeti
         string? Type,
         string? Title,
         string? Detail,
-        string? Code);
+        string? Code,
+        int? Status,
+        string? TraceId);
 }
