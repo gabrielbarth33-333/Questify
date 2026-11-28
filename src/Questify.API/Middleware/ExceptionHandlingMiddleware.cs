@@ -2,6 +2,7 @@ using System.Text.Json;
 using Questify.Application.Exceptions;
 using Questify.Domain.Exceptions;
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.Logging;
 
 namespace Questify.API.Middleware;
 
@@ -9,6 +10,16 @@ public sealed class ExceptionHandlingMiddleware
 {
     private const string ProblemJsonContentType = "application/problem+json";
     private const string TraceIdItemKey = "traceId";
+    private static readonly Action<ILogger, string, Exception?> LogUnhandledAfterResponseStarted =
+        LoggerMessage.Define<string>(
+            LogLevel.Error,
+            new EventId(1, nameof(LogUnhandledAfterResponseStarted)),
+            "Unhandled exception after response started for traceId {TraceId}.");
+    private static readonly Action<ILogger, string, Exception?> LogUnhandledException =
+        LoggerMessage.Define<string>(
+            LogLevel.Error,
+            new EventId(2, nameof(LogUnhandledException)),
+            "Unhandled exception for traceId {TraceId}.");
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly RequestDelegate _next;
 
@@ -21,9 +32,10 @@ public sealed class ExceptionHandlingMiddleware
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "API middleware must convert unhandled exceptions into RFC 9457 error responses.")]
-    public async Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context, ILogger<ExceptionHandlingMiddleware> logger)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(logger);
 
         try
         {
@@ -31,6 +43,13 @@ public sealed class ExceptionHandlingMiddleware
         }
         catch (Exception exception)
         {
+            if (context.Response.HasStarted)
+            {
+                LogUnhandledAfterResponseStarted(logger, ResolveTraceId(context), exception);
+                throw;
+            }
+
+            LogUnhandledException(logger, ResolveTraceId(context), exception);
             await WriteProblemDetailsAsync(context, exception);
         }
     }
