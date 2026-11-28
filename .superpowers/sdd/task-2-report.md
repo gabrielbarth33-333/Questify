@@ -110,3 +110,26 @@ Result: **PASS**
    - Output: `Compilação com êxito. 0 Aviso(s), 0 Erro(s)`, exit code `0`.
 6. `dotnet test 26E4_3.slnx --no-restore`
    - Output: unit tests `Com falha: 0, Aprovado: 8, Total: 8`; integration tests `Não há nenhum teste disponível...`, exit code `0`.
+
+## Task 2 Remaining Review Finding Fix Addendum
+
+### Commit Hash
+- `e4972413be08bd7ceb137b17dbcc874b96d769fb` — `fix(phase-0): remove synthetic quality fixture from production`
+
+### Exact Files Changed
+- `src/Questify.Domain/QualityRulesFixture.cs` (deleted)
+- `tests/Questify.UnitTests/Architecture/QualityRulesTests.cs`
+
+### Exact Commands and Outputs
+1. `dotnet restore 26E4_3.slnx -p:RestoreIgnoreFailedSources=true`
+   - Output: `error NU1900` (private feed vulnerability index unavailable), exit code `1`.
+2. `dotnet restore 26E4_3.slnx -p:RestoreIgnoreFailedSources=true -p:TreatWarningsAsErrors=false -p:NuGetAudit=false`
+   - Output: `6 projects restored`, exit code `0`.
+3. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests`
+   - First run output: `error CS8631` (nullable generic argument in `Assert.Equal`) and `error CA1812` (unused fixture types), exit code `1`.
+4. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests`
+   - Final output: `Com falha: 0, Aprovado: 4, Total: 4`, exit code `0`.
+5. `dotnet build 26E4_3.slnx --configuration Release --no-restore`
+   - Output: `Compilação com êxito. 0 Aviso(s), 0 Erro(s)`, exit code `0`.
+6. `dotnet test 26E4_3.slnx --no-restore`
+   - Output: unit tests `Com falha: 0, Aprovado: 9, Total: 9`; integration tests `Não há nenhum teste disponível...`, exit code `0`.
