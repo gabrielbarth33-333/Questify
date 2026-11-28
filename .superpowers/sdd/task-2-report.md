@@ -85,3 +85,28 @@ Result: **PASS**
    - `-p:TreatWarningsAsErrors=false`
    - `-p:NuGetAudit=false`
 3. Build/test verification then ran with `--no-restore`, preserving `TreatWarningsAsErrors=true` from shared build settings during compilation.
+
+## Task 2 Review Fix Addendum
+
+### Commit Hash
+- `991c5d406c8494e50b57301a654edeff446ced18` — `fix(phase-0): address task-2 review findings`
+
+### Exact Files Changed
+- `tests/Questify.UnitTests/Questify.UnitTests.csproj`
+- `tests/Questify.IntegrationTests/Questify.IntegrationTests.csproj`
+- `tests/Questify.UnitTests/Architecture/QualityRulesTests.cs`
+- `src/Questify.Domain/QualityRulesFixture.cs`
+
+### Exact Commands and Outputs
+1. `dotnet restore 26E4_3.slnx -p:RestoreIgnoreFailedSources=true -p:TreatWarningsAsErrors=false -p:NuGetAudit=false`
+   - Output: `6 projects restored`, exit code `0`.
+2. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests`
+   - First run output: `error S107` and `error CA1822` in `QualityRulesFixture.cs`, exit code `1`.
+3. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests`
+   - Second run output: `Assert.Contains() Failure` (`typeof(Program)` missing), `Com falha: 1, Aprovado: 2, Total: 3`, exit code `1`.
+4. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests`
+   - Final output: `Com falha: 0, Aprovado: 3, Total: 3`, exit code `0`.
+5. `dotnet build 26E4_3.slnx --configuration Release --no-restore`
+   - Output: `Compilação com êxito. 0 Aviso(s), 0 Erro(s)`, exit code `0`.
+6. `dotnet test 26E4_3.slnx --no-restore`
+   - Output: unit tests `Com falha: 0, Aprovado: 8, Total: 8`; integration tests `Não há nenhum teste disponível...`, exit code `0`.
