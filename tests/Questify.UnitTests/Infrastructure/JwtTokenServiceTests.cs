@@ -1,10 +1,12 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Globalization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using Questify.API.Extensions;
 using Questify.Domain.Entities;
 using Questify.Infrastructure;
@@ -16,23 +18,28 @@ namespace Questify.UnitTests.Infrastructure;
 public sealed class JwtTokenServiceTests
 {
     [Fact]
-    public void CreateTokenContainsRequiredClaims()
+    public void CreateTokenContainsRequiredClaimsAndIssuedAt()
     {
+        var issuedAt = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
         var user = CreateUser();
         var service = new JwtTokenService(
             "questify-test-secret-with-at-least-thirty-two-bytes",
             "Questify.Test",
             "Questify.Client",
             60,
-            new FakeTimeProvider(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero)));
+            new FakeTimeProvider(issuedAt));
 
         var result = service.CreateToken(user);
         var token = new JwtSecurityTokenHandler().ReadJwtToken(result.AccessToken);
+        var iatClaim = token.Claims.Single(claim => claim.Type == JwtRegisteredClaimNames.Iat);
 
         Assert.Equal(user.Id.ToString(), token.Subject);
         Assert.Contains(token.Claims, claim => claim.Type == "email" && claim.Value == user.Email);
         Assert.Contains(token.Claims, claim => claim.Type == JwtRegisteredClaimNames.Jti);
-        Assert.True(result.ExpiresAt > new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+        Assert.Equal(
+            EpochTime.GetIntDate(issuedAt.UtcDateTime),
+            long.Parse(iatClaim.Value, CultureInfo.InvariantCulture));
+        Assert.True(result.ExpiresAt > issuedAt);
         Assert.Equal(result.ExpiresAt.UtcDateTime, token.ValidTo, TimeSpan.FromSeconds(1));
     }
 

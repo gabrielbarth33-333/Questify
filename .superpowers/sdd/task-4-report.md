@@ -71,3 +71,29 @@
 ## Concerns / follow-up notes
 - No blockers for Task 4 scope.
 - Integration auth-response checks for protected endpoints (401 missing/expired token) were not added because this checkout currently exposes only anonymous `health` endpoint; unit-level bearer configuration was validated instead.
+
+## Task 4 review-fix update (JWT iat)
+
+### Change made
+- Updated `src/Questify.Infrastructure/Authentication/JwtTokenService.cs` to include required JWT `iat` claim using the token issue time from `TimeProvider`:
+  - `new Claim(JwtRegisteredClaimNames.Iat, EpochTime.GetIntDate(issuedAt.UtcDateTime).ToString(CultureInfo.InvariantCulture), ClaimValueTypes.Integer64)`
+- Updated `tests/Questify.UnitTests/Infrastructure/JwtTokenServiceTests.cs` with focused assertion that `iat` equals the expected issued-at unix timestamp.
+
+### Focused JwtTokenService tests (exact result)
+- Command:
+  - `dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~JwtTokenService`
+- Output:
+  - `Aprovado!  – Com falha:     0, Aprovado:     4, Ignorado:     0, Total:     4, Duração: 136 ms - Questify.UnitTests.dll (net8.0)`
+
+### Full unit suite (exact result)
+- Command:
+  - `dotnet test tests\Questify.UnitTests --configuration Release`
+- Output:
+  - `Aprovado!  – Com falha:     0, Aprovado:    78, Ignorado:     0, Total:    78, Duração: 325 ms - Questify.UnitTests.dll (net8.0)`
+
+### Self-review
+- ✅ JWT token now explicitly carries `iat` claim.
+- ✅ `iat` value is tied to the exact issued-at instant from `TimeProvider` (deterministic in tests).
+- ✅ Focused unit test verifies `iat` timestamp correctness (not just presence).
+- ✅ Focused and full unit test commands pass in `Release` configuration.
+- ✅ Changes are isolated to JwtTokenService/tests and task report only.
