@@ -1,7 +1,16 @@
+using Questify.API.Extensions;
 using Questify.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddInfrastructure(builder.Configuration);
+var repositoryRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", ".."));
+builder.Configuration
+    .AddJsonFile(Path.Combine(repositoryRoot, "appsettings.json"), optional: true, reloadOnChange: false)
+    .AddJsonFile(
+        Path.Combine(repositoryRoot, $"appsettings.{builder.Environment.EnvironmentName}.json"),
+        optional: true,
+        reloadOnChange: false);
+
+builder.Services.AddQuestifyApiServices(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
@@ -11,6 +20,8 @@ if (app.Environment.IsDevelopment()
 {
     await app.Services.ApplyDatabaseMigrationsAsync();
 }
+
+app.UseQuestifyApiPipeline();
 
 await app.RunAsync();
 
