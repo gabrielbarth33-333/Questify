@@ -34,10 +34,11 @@ public sealed class ProjectDependencyTests
     [Fact]
     public void Domain_DoesNotReferenceForbiddenAssemblies()
     {
-        var names = typeof(DomainMarker).Assembly
-            .GetReferencedAssemblies()
-            .Select(name => name.Name)
-            .ToArray();
+        var names = ReferencedAssemblyNames(typeof(DomainMarker).Assembly);
+
+        Assert.DoesNotContain("Questify.Application", names);
+        Assert.DoesNotContain("Questify.Infrastructure", names);
+        Assert.DoesNotContain("Questify.API", names);
 
         Assert.DoesNotContain(names, name => name is "Microsoft.EntityFrameworkCore"
             or "Microsoft.AspNetCore"
@@ -47,10 +48,7 @@ public sealed class ProjectDependencyTests
     [Fact]
     public void Application_ReferencesDomainOnly()
     {
-        var names = typeof(ApplicationMarker).Assembly
-            .GetReferencedAssemblies()
-            .Select(name => name.Name)
-            .ToArray();
+        var names = ReferencedAssemblyNames(typeof(ApplicationMarker).Assembly);
 
         Assert.Contains("Questify.Domain", names);
         Assert.DoesNotContain("Questify.Infrastructure", names);
@@ -60,14 +58,30 @@ public sealed class ProjectDependencyTests
     [Fact]
     public void Infrastructure_ReferencesApplicationAndDomainOnly()
     {
-        var names = typeof(InfrastructureMarker).Assembly
-            .GetReferencedAssemblies()
-            .Select(name => name.Name)
-            .ToArray();
+        var names = ReferencedAssemblyNames(typeof(InfrastructureMarker).Assembly);
 
         Assert.Contains("Questify.Application", names);
         Assert.Contains("Questify.Domain", names);
         Assert.DoesNotContain("Questify.API", names);
+    }
+
+    [Fact]
+    public void ProductionAssemblies_DoNotReferenceTestAssemblies()
+    {
+        var productionAssemblies = new[]
+        {
+            typeof(DomainMarker).Assembly,
+            typeof(ApplicationMarker).Assembly,
+            typeof(InfrastructureMarker).Assembly,
+            typeof(ApiMarker).Assembly
+        };
+
+        Assert.All(productionAssemblies, assembly =>
+        {
+            var names = ReferencedAssemblyNames(assembly);
+
+            Assert.DoesNotContain(names, name => name is "Questify.UnitTests" or "Questify.IntegrationTests");
+        });
     }
 
     [Fact]
@@ -123,5 +137,13 @@ public sealed class ProjectDependencyTests
         }
 
         return AssemblyLoadContext.Default.LoadFromAssemblyPath(assemblyPath);
+    }
+
+    private static IReadOnlyCollection<string?> ReferencedAssemblyNames(Assembly assembly)
+    {
+        return assembly
+            .GetReferencedAssemblies()
+            .Select(static name => name.Name)
+            .ToArray();
     }
 }
