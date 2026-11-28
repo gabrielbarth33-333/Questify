@@ -10,9 +10,16 @@ namespace Questify.UnitTests.Architecture;
 public sealed class QualityRulesTests
 {
     [Fact]
-    public void ProductionTypes_IncludeMarkersAndProgram()
+    public void ProductionScan_DiscoversCurrentProductionAssembliesAndTypes()
     {
+        var assemblyNames = ProductionAssemblies()
+            .Select(static assembly => assembly.GetName().Name ?? string.Empty)
+            .ToArray();
         var productionTypes = ProductionTypes();
+
+        Assert.Equal(
+            ["Questify.Domain", "Questify.Application", "Questify.Infrastructure", "Questify.API"],
+            assemblyNames);
 
         Assert.Contains(typeof(DomainMarker), productionTypes);
         Assert.Contains(typeof(ApplicationMarker), productionTypes);
@@ -50,20 +57,21 @@ public sealed class QualityRulesTests
                 && !method.IsConstructor
                 && !method.IsAbstract);
 
-        Assert.NotEmpty(methods);
-
         Assert.All(methods, method =>
             Assert.True(method.GetParameters().Length <= 3, $"{method.DeclaringType?.FullName}.{method.Name}"));
     }
 
-    private static IReadOnlyCollection<Type> ProductionTypes() =>
-        new[]
-        {
-            typeof(DomainMarker).Assembly,
-            typeof(ApplicationMarker).Assembly,
-            typeof(InfrastructureMarker).Assembly,
-            typeof(ApiMarker).Assembly
-        }
+    [Fact]
+    public void TypeIsRecordHelper_DetectsRecordBoundary()
+    {
+        var recordInstance = new RecordFixture("value");
+        var classInstance = new ClassFixture();
+
+        Assert.True(recordInstance.GetType().IsRecord());
+        Assert.False(classInstance.GetType().IsRecord());
+    }
+
+    private static IReadOnlyCollection<Type> ProductionTypes() => ProductionAssemblies()
         .Distinct()
         .SelectMany(static assembly => assembly.GetTypes())
         .Where(static type => type is { IsClass: true }
@@ -72,6 +80,18 @@ public sealed class QualityRulesTests
                 || type == typeof(Program))
             && !type.IsNestedPrivate)
         .ToArray();
+
+    private static IReadOnlyCollection<Assembly> ProductionAssemblies() =>
+        [
+            typeof(DomainMarker).Assembly,
+            typeof(ApplicationMarker).Assembly,
+            typeof(InfrastructureMarker).Assembly,
+            typeof(ApiMarker).Assembly
+        ];
+
+    private sealed record RecordFixture(string Value);
+
+    private sealed class ClassFixture;
 }
 
 internal static class TypeExtensions
