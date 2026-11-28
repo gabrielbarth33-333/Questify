@@ -70,7 +70,7 @@
 
 13. Changed-file and quality/secret review:
     - `git --no-pager diff --name-only`
-    - Output: `appsettings.Development.json`, `tests/Questify.UnitTests/Architecture/ProjectDependencyTests.cs`.
+    - Output: `.superpowers/sdd/task-7-report.md`, `Docs/RELATORIO_FASE_0.md`, `appsettings.Development.json`, `tests/Questify.UnitTests/Architecture/ProjectDependencyTests.cs`.
     - Manual inspection: no secrets added; architecture assertions expanded as requested.
 
 ## Acceptance results
@@ -91,3 +91,17 @@
 
 ## Concerns
 - Private Azure feed `NeoNuget@Local` remains inaccessible locally and causes `NU1900` in default build/test restore paths; reproducibility depends on documented restore workaround.
+
+## Task 7 review-fix evidence (this commit)
+1. Verify Task 7 commit changed files:
+   - `git --no-pager show --name-only --pretty=format:%H a0f9aba`
+   - Output:
+     - `a0f9aba8cb4aa73ca5d6f0849d2fb67fef8eac43`
+     - `.superpowers/sdd/task-7-report.md`
+     - `Docs/RELATORIO_FASE_0.md`
+     - `appsettings.Development.json`
+     - `tests/Questify.UnitTests/Architecture/ProjectDependencyTests.cs`
+
+2. Verify report-only fix scope:
+   - `git --no-pager diff --name-only`
+   - Output: `.superpowers/sdd/task-7-report.md`
