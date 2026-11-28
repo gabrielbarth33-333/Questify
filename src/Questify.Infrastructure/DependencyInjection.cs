@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Questify.Application.Abstractions;
 using Questify.Domain.Interfaces;
+using Questify.Infrastructure.Authentication;
 using Questify.Infrastructure.Data;
 using Questify.Infrastructure.Repositories;
 
@@ -27,6 +28,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
 
         return services;
     }

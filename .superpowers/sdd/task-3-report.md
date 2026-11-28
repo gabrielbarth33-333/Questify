@@ -1,87 +1,96 @@
-# Task 3 Report — Questify Phase 0
+# Task 3 Report — Questify Phase 1
 
-## Status
-DONE_WITH_CONCERNS
+## Scope
+- Implement Task 3 on `master` using Task 2 DI baseline (commit `8f06fcc`).
+- Deliver a versioned PBKDF2-HMAC-SHA256 password hasher.
+- Follow TDD (failing test first, then minimal implementation).
+- Avoid unrelated changes (including `src\Questify.API\Properties\`).
 
-## Commit Hashes
-- `37749b9` — `feat(phase-0): add application contracts and exceptions`
+## Commands Executed and Outputs
 
-## Scope Delivered
-- Added exception contract tests:
-  - `tests/Questify.UnitTests/Application/ExceptionContractTests.cs`
-- Added domain and application exception contracts:
-  - `src/Questify.Domain/Exceptions/DomainException.cs`
-  - `src/Questify.Application/Exceptions/ApplicationExceptionBase.cs`
-  - `src/Questify.Application/Exceptions/ValidationException.cs`
-  - `src/Questify.Application/Exceptions/UnauthorizedException.cs`
-  - `src/Questify.Application/Exceptions/ForbiddenException.cs`
-  - `src/Questify.Application/Exceptions/NotFoundException.cs`
-  - `src/Questify.Application/Exceptions/ConflictException.cs`
-  - `src/Questify.Application/Exceptions/ExternalServiceUnavailableException.cs`
-- Added application abstractions:
-  - `src/Questify.Application/Abstractions/IUnitOfWork.cs`
-  - `src/Questify.Application/Abstractions/ICurrentUser.cs`
+1) Read requirements
+```powershell
+view C:\Users\gabriel\source\repos\26E4_3\.superpowers\sdd\task-3-brief.md
+```
+Result: Confirmed required files, format `v1.<iterations>.<saltBase64>.<hashBase64>`, and test/build expectations.
 
-## TDD Evidence
+2) Baseline repository check
+```powershell
+git --no-pager status --short
+```
+Output included pre-existing untracked files under `.superpowers\sdd\*` and `src/Questify.API/Properties/`.
 
-### RED (failing first)
-1. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter FullyQualifiedName~ExceptionContractTests`
-   - FAIL at restore with private feed NU1900.
-2. `dotnet restore tests\Questify.UnitTests\Questify.UnitTests.csproj -p:RestoreIgnoreFailedSources=true -p:TreatWarningsAsErrors=false -p:NuGetAudit=false`
-   - PASS (workaround applied).
-3. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
-   - FAIL as expected with missing exception types:
-     - `error CS0234: namespace "Questify.Application.Exceptions" does not exist`
-     - `error CS0234: namespace "Questify.Domain.Exceptions" does not exist`
+3) RED: add failing tests first
+- Created `tests\Questify.UnitTests\Infrastructure\PasswordHasherTests.cs` with:
+  - `HashingSamePasswordTwiceProducesDifferentHashes`
+  - `VerifyInvalidEncodedHashReturnsFalse` (malformed/version/invalid base64/out-of-range iterations)
 
-### GREEN
-1. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
-   - PASS: `Com falha: 0, Aprovado: 3, Total: 3`
+4) RED verification (expected failure)
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~PasswordHasher
+```
+Key output:
+```text
+error CS0234: O nome de tipo ou namespace "Authentication" não existe no namespace "Questify.Infrastructure"
+```
+Status: **FAIL as expected** (hasher not implemented).
 
-## Validation Runs and Outputs
-1. Focused contracts:
-   - `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
-   - PASS: `Com falha: 0, Aprovado: 3, Total: 3`
-2. Full unit suite:
-   - `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore`
-   - PASS: `Com falha: 0, Aprovado: 12, Total: 12`
+5) Implement minimal hasher + DI registration
+- Added `src\Questify.Infrastructure\Authentication\PasswordHasher.cs`
+  - Salt: `RandomNumberGenerator.Fill`
+  - KDF: `Rfc2898DeriveBytes.Pbkdf2` with SHA256, 600000 iterations
+  - Format: `v1.<iterations>.<saltBase64>.<hashBase64>`
+  - Verify: parse/validate input; reject malformed/unsupported/base64/range problems with `false`
+  - Compare: `CryptographicOperations.FixedTimeEquals`
+- Updated `src\Questify.Infrastructure\DependencyInjection.cs`
+  - `services.AddScoped<IPasswordHasher, PasswordHasher>();`
 
-## Concerns
-1. Private feed remains unreachable in this environment (`NU1900` from `https://pkgs.dev.azure.com/neomode/_packaging/NeoNuget%40Local/nuget/v3/index.json`).
-2. Restore workaround was required:
-   - `-p:RestoreIgnoreFailedSources=true`
-   - `-p:TreatWarningsAsErrors=false`
-   - `-p:NuGetAudit=false`
-3. All test executions after restore used `--no-restore`.
+6) First GREEN attempt (failed on analyzer)
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~PasswordHasher
+```
+Key output:
+```text
+error CA1502: 'Verify' tem uma complexidade ciclomática de '10'
+```
+Action: Refactored parsing into helper `TryParseEncodedHash` (behavior unchanged).
 
----
+7) GREEN verification (focused)
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~PasswordHasher
+```
+Output:
+```text
+Aprovado! – Com falha: 0, Aprovado: 11, Ignorado: 0, Total: 11
+```
 
-## Task 3 Review Fix (Current Session)
+8) Full unit suite
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release
+```
+Output:
+```text
+Aprovado! – Com falha: 0, Aprovado: 70, Ignorado: 0, Total: 70
+```
 
-### Commit Hash
-- `7ba2108` — `fix(task-3): enforce stable exception code constructors`
+## Files Changed (Task 3)
+- `src\Questify.Infrastructure\Authentication\PasswordHasher.cs` (new)
+- `src\Questify.Infrastructure\DependencyInjection.cs` (modified)
+- `tests\Questify.UnitTests\Infrastructure\PasswordHasherTests.cs` (new)
+- `.superpowers\sdd\task-3-report.md` (this report)
 
-### Exact Files Changed
-- `src/Questify.Domain/Exceptions/DomainException.cs`
-- `src/Questify.Application/Exceptions/ApplicationExceptionBase.cs`
-- `src/Questify.Application/Exceptions/ValidationException.cs`
-- `src/Questify.Application/Exceptions/UnauthorizedException.cs`
-- `src/Questify.Application/Exceptions/ForbiddenException.cs`
-- `src/Questify.Application/Exceptions/NotFoundException.cs`
-- `src/Questify.Application/Exceptions/ConflictException.cs`
-- `src/Questify.Application/Exceptions/ExternalServiceUnavailableException.cs`
-- `tests/Questify.UnitTests/Application/ExceptionContractTests.cs`
+## Self-Review
+- Requirements coverage:
+  - ✅ Versioned encoded hash format implemented.
+  - ✅ PBKDF2-HMAC-SHA256 with 600k iterations implemented.
+  - ✅ Secure salt generation and fixed-time verification compare used.
+  - ✅ Invalid format/version/base64/iteration values return `false`.
+  - ✅ DI registration added and persistence-related behavior unchanged.
+- TDD evidence:
+  - ✅ Test written first and observed failing.
+  - ✅ Minimal implementation added.
+  - ✅ Focused + full unit tests pass.
 
-### Exact Commands and Outputs
-1. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
-   - FAIL (RED): `Assert.Single() Failure: The collection contained 4 items` and `Assert.Throws() Failure: No exception was thrown`.
-2. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
-   - FAIL after first implementation: `error CA1032` requiring default/message/inner constructors on exception classes.
-3. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
-   - FAIL after suppressions: expected `ArgumentException`, actual `ArgumentNullException` for `null` code.
-4. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
-   - PASS: `Com falha: 0, Aprovado: 17, Ignorado: 0, Total: 17`.
-5. `dotnet restore tests\Questify.UnitTests\Questify.UnitTests.csproj -p:RestoreIgnoreFailedSources=true -p:TreatWarningsAsErrors=false -p:NuGetAudit=false`
-   - PASS: `Todos os projetos estão atualizados para restauração.`
-6. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore`
-   - PASS: `Com falha: 0, Aprovado: 26, Ignorado: 0, Total: 26`.
+## Concerns / Notes
+- Iteration range validation currently enforces `100000..1000000`; this intentionally includes 600000 and rejects weak/extreme values.
+- Future algorithm/metadata changes should use a new format version (e.g., `v2`) instead of loosening `v1`.
