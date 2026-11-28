@@ -10,6 +10,7 @@ public static class ApplicationServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddScoped<RegisterUserUseCase>();
+        services.AddScoped<LoginUseCase>();
 
         return services;
     }

@@ -39,3 +39,32 @@ Para encerrar sem remover o volume nomeado do banco:
 ```powershell
 docker compose down
 ```
+
+## Auth (Fase 1)
+
+### Variáveis obrigatórias
+
+Configure antes de subir a API:
+
+- `ConnectionStrings__Default`
+- `Jwt__Secret` (mínimo 32 bytes)
+- `Jwt__Issuer`
+- `Jwt__Audience`
+- `Auth__AccessTokenMinutes`
+- `Cors__AllowedOrigins__0`
+
+### Register
+
+```powershell
+curl -X POST http://localhost:8080/api/v1/auth/register `
+  -H "Content-Type: application/json" `
+  -d "{\"email\":\"ana.silva@example.com\",\"username\":\"ana.silva\",\"displayName\":\"Ana Silva\",\"password\":\"Senha-forte-123!\",\"timeZoneId\":\"America/Sao_Paulo\"}"
+```
+
+### Login
+
+```powershell
+curl -X POST http://localhost:8080/api/v1/auth/login `
+  -H "Content-Type: application/json" `
+  -d "{\"emailOrUsername\":\"ana.silva\",\"password\":\"Senha-forte-123!\"}"
+```

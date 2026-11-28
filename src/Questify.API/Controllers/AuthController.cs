@@ -12,7 +12,9 @@ namespace Questify.API.Controllers;
 [Route("api/v1/auth")]
 [AllowAnonymous]
 [EnableRateLimiting(ServiceCollectionExtensions.AuthRateLimitPolicy)]
-public sealed class AuthController(RegisterUserUseCase registerUserUseCase) : ControllerBase
+public sealed class AuthController(
+    RegisterUserUseCase registerUserUseCase,
+    LoginUseCase loginUseCase) : ControllerBase
 {
     [HttpPost("register")]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status201Created)]
@@ -33,5 +35,23 @@ public sealed class AuthController(RegisterUserUseCase registerUserUseCase) : Co
 
         var response = await registerUserUseCase.ExecuteAsync(command, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, response);
+    }
+
+    [HttpPost("login")]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<AuthResponse>> Login(
+        [FromBody] LoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var command = new LoginCommand(
+            request.EmailOrUsername,
+            request.Password);
+
+        var response = await loginUseCase.ExecuteAsync(command, cancellationToken);
+        return Ok(response);
     }
 }

@@ -1,76 +1,94 @@
-# Task 6 Report — Docker, Local Config and Documentation
+# Task 6 Report — Questify Phase 1 Login
 
-## Status
-- ✅ Completed.
+## Scope delivered
+- Added login flow end-to-end (`POST /api/v1/auth/login`) with validator, use case, API contract, and controller wiring.
+- Added login integration tests (success, wrong password, missing user parity, auth rate-limit with `Retry-After`).
+- Kept `AuthResponse` contract unchanged.
+- Updated docs (`README.md`) with register/login commands and required auth env vars.
 
-## Commits
-- `chore(phase-0): add docker local setup and docs`
+## TDD evidence (RED → GREEN)
 
-## Exact Commands and Outputs
-1. Command:
-   `dotnet restore`
-   Output:
-   `error NU1900 ... Não é possível carregar o índice de serviço ... NeoNuget@Local ...`
+### 1) RED: wrote failing tests first
+- Created: `tests/Questify.IntegrationTests/LoginTests.cs`
 
-2. Command:
-   `dotnet restore -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
-   Output:
-   `... restaurado ...` for all projects.
+### 2) RED verification command
+```powershell
+dotnet test tests\Questify.IntegrationTests --configuration Release --filter FullyQualifiedName~LoginTests
+```
+Result (expected fail): `Com falha: 4, Aprovado: 0`
+- `LoginWithRegisteredCredentials...` expected `200`, got `401`
+- ProblemDetails parsing failed on empty body (pre-login-route behavior)
+- Rate-limit test failed pre-implementation expectations
 
-3. Command:
-   `dotnet build --no-restore -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
-   Output:
-   `Compilação com êxito. 0 Aviso(s), 0 Erro(s)`
+### 3) GREEN implementation
+- Created `src/Questify.Application/Validators/LoginValidator.cs`
+- Created `src/Questify.Application/UseCases/Users/LoginUseCase.cs`
+- Created `src/Questify.API/Contracts/Auth/LoginRequest.cs`
+- Updated `src/Questify.Application/DependencyInjection.cs` (register `LoginUseCase`)
+- Updated `src/Questify.API/Controllers/AuthController.cs` (new `/login` action)
+- Updated `src/Questify.API/Extensions/ServiceCollectionExtensions.cs` to emit `Retry-After` on 429
 
-4. Command:
-   `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
-   Output:
-   `Aprovado! – Com falha: 0, Aprovado: 27, Ignorado: 0, Total: 27`
+### 4) GREEN verification command
+```powershell
+dotnet test tests\Questify.IntegrationTests --configuration Release --filter FullyQualifiedName~LoginTests
+```
+Final result: `Com falha: 0, Aprovado: 4`
 
-5. Command:
-   `docker compose config`
-   Output:
-   Compose rendered both services, PostgreSQL healthcheck (`pg_isready`), API dependency on healthy DB and named volume `questify-postgres-data`.
+## Focused suites
+### Focused unit
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~Authentication
+```
+Result: `Com falha: 0, Aprovado: 3`
 
-6. Command:
-   `docker compose up --build -d`
-   Output:
-   Build succeeded; `questify-db` and `questify-api` started.
+### Focused integration
+```powershell
+dotnet test tests\Questify.IntegrationTests --configuration Release --filter FullyQualifiedName~LoginTests
+```
+Result: `Com falha: 0, Aprovado: 4`
 
-7. Command:
-   `Invoke-WebRequest http://localhost:8080/health -UseBasicParsing`
-   Output:
-   `HealthStatusCode=200`
+## Full delivery gate (requested)
+### Build
+```powershell
+dotnet build --configuration Release
+```
+Result: `Compilação com êxito. 0 Aviso(s), 0 Erro(s)`
 
-8. Command:
-   `docker compose down`
-   Output:
-   API/DB containers and network removed.
+### Unit tests (full)
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release
+```
+Result: `Com falha: 0, Aprovado: 78`
 
-9. Command:
-   `docker volume ls --filter name=questify-phase-0_questify-postgres-data`
-   Output:
-   `local questify-phase-0_questify-postgres-data` (named volume preserved).
+### Integration tests (full)
+```powershell
+dotnet test tests\Questify.IntegrationTests --configuration Release
+```
+Result: `Com falha: 0, Aprovado: 23`
 
-## Concerns
-- Local `dotnet restore` without flags fails due inaccessible private feed (`NeoNuget@Local`) and NU1900; validations were completed with the same mitigation flags already used in previous tasks.
-- First `Invoke-WebRequest` attempt failed in non-interactive PowerShell mode; `-UseBasicParsing` was required for scripted smoke check.
+### Compose validation
+```powershell
+docker compose config
+```
+Result: command succeeded (exit code 0), compose rendered; warnings indicate unset env vars in local shell defaults.
 
-## Task 6 Review Fix (README health smoke command)
-
-### Files
+## Files changed
+- `src/Questify.Application/Validators/LoginValidator.cs` (new)
+- `src/Questify.Application/UseCases/Users/LoginUseCase.cs` (new)
+- `src/Questify.Application/DependencyInjection.cs`
+- `src/Questify.API/Contracts/Auth/LoginRequest.cs` (new)
+- `src/Questify.API/Controllers/AuthController.cs`
+- `src/Questify.API/Extensions/ServiceCollectionExtensions.cs`
+- `tests/Questify.IntegrationTests/LoginTests.cs` (new)
 - `README.md`
+- `Docs/RELATORIO_FASE_0.md` (test totals updated)
 
-### Commands and outputs
-1. `Select-String` focused doc/config check:
-   - Command:
-     `Select-String -Path 'README.md' -SimpleMatch 'Invoke-WebRequest http://localhost:8080/health -UseBasicParsing'`
-   - Output: `expected-command-lines=2`
-   - Command:
-     `Select-String -Path 'README.md' -Pattern '^Invoke-WebRequest http://localhost:8080/health$'`
-   - Output: `legacy-command-lines=0`
-2. `docker compose config`
-   - Output: compose config rendered successfully for `api` and `db` services.
+## Self-review
+- ✅ Missing user and wrong password both map to identical generic `401` ProblemDetails (`code/title/detail/type` parity).
+- ✅ No password logging added and no user-enumeration detail exposed.
+- ✅ JWT from login is validated in integration test using API-equivalent validation parameters.
+- ✅ Auth rate-limit behavior now includes `Retry-After` header when returning `429`.
+- ✅ No changes were made under `src\Questify.API\Properties\`.
 
-### Commit hash
-- `4a34cb8`
+## Concerns / notes
+- `docker compose config` warns for unset env vars when `.env` is not populated in the current shell; this is expected in validation-only execution and did not fail the command.

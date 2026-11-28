@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using System.Security.Claims;
+using System.Globalization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
@@ -102,6 +103,7 @@ public static class ServiceCollectionExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = OnRateLimitRejected;
 
             options.AddPolicy(AuthRateLimitPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
@@ -127,6 +129,17 @@ public static class ServiceCollectionExtensions
                         AutoReplenishment = true
                     }));
         });
+    }
+
+    private static ValueTask OnRateLimitRejected(OnRejectedContext context, CancellationToken _)
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds)
+                .ToString(CultureInfo.InvariantCulture);
+        }
+
+        return ValueTask.CompletedTask;
     }
 
     private static string ResolveAiEvaluationPartitionKey(HttpContext context)
