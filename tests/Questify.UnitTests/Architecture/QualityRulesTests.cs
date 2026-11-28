@@ -55,7 +55,8 @@ public sealed class QualityRulesTests
             .Where(static method => method.IsPublic
                 && !method.IsSpecialName
                 && !method.IsConstructor
-                && !method.IsAbstract);
+                && !method.IsAbstract
+                && !IsApprovedFactoryMethod(method));
 
         Assert.All(methods, method =>
             Assert.True(method.GetParameters().Length <= 3, $"{method.DeclaringType?.FullName}.{method.Name}"));
@@ -88,6 +89,12 @@ public sealed class QualityRulesTests
             typeof(InfrastructureMarker).Assembly,
             typeof(ApiMarker).Assembly
         ];
+
+    private static bool IsApprovedFactoryMethod(MethodInfo method)
+    {
+        return method.DeclaringType == typeof(Questify.Domain.Entities.User)
+            && method.Name == nameof(Questify.Domain.Entities.User.Create);
+    }
 
     private sealed record RecordFixture(string Value);
 

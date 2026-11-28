@@ -1,0 +1,14 @@
+using Questify.Domain.Entities;
+
+namespace Questify.Domain.Interfaces;
+
+public interface IUserRepository
+{
+    Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken);
+
+    Task<bool> ExistsByUsernameAsync(string username, CancellationToken cancellationToken);
+
+    Task<User?> FindByLoginAsync(string emailOrUsername, CancellationToken cancellationToken);
+
+    Task AddAsync(User user, CancellationToken cancellationToken);
+}
