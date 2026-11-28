@@ -49,3 +49,46 @@
 2. `git --no-pager show --name-only --pretty=format:%H 471420f`
    - `471420fce1422e3b013e0e695aee087cbde94501`
    - `.superpowers/sdd/task-7-report.md`
+
+## Whole-branch final review fixes (this task)
+
+### Files changed
+- `src/Questify.API/Middleware/ExceptionHandlingMiddleware.cs`
+- `tests/Questify.IntegrationTests/HealthTests.cs`
+- `appsettings.json`
+- `appsettings.Development.json`
+- `README.md`
+- `global.json`
+- `Dockerfile`
+- `Docs/RELATORIO_FASE_0.md`
+- `.superpowers/sdd/task-7-report.md`
+
+### Commands and outputs
+1. `dotnet --list-sdks`
+   - `2.2.110`, `2.2.207`, `10.0.403`.
+2. `dotnet restore -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
+   - `Todos os projetos estão atualizados para restauração.`
+3. `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~Questify.IntegrationTests.HealthTests"`
+   - `Aprovado ... Total: 10, Com falha: 0`.
+4. `dotnet build --configuration Release --no-restore`
+   - `Compilação com êxito. 0 Aviso(s), 0 Erro(s).`
+5. `dotnet restore tests\Questify.UnitTests\Questify.UnitTests.csproj -p:Configuration=Release -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
+   - `Todos os projetos estão atualizados para restauração.`
+6. `dotnet test tests\Questify.UnitTests --configuration Release --no-restore`
+   - `Aprovado ... Total: 28, Com falha: 0`.
+7. `dotnet restore tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj -p:Configuration=Release -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
+   - `Todos os projetos estão atualizados para restauração.`
+8. `dotnet test tests\Questify.IntegrationTests --configuration Release --no-restore`
+   - `Aprovado ... Total: 10, Com falha: 0`.
+9. `docker compose config`
+   - Config renderizada com serviços `api` e `db`; `ConnectionStrings__Default` e `POSTGRES_PASSWORD` vindos de placeholders.
+10. `docker compose up --build -d`, `Invoke-WebRequest http://localhost:8080/health -UseBasicParsing`, `docker compose down`
+    - Build/publish em SDK 8.0 no container concluído.
+    - `StatusCode 200` e `StatusDescription OK` no `/health`.
+11. `git --no-pager diff --check`
+    - Sem problemas de whitespace/conflict marker.
+12. `dotnet --version`
+    - `10.0.403` (com `global.json` ajustado para baseline `8.0.100` com `rollForward=latestMajor`).
+
+### Commit
+- `c0039754c6783e123cff6317e13f4e1b89d430fe` — `fix(phase-0): address whole-branch final review findings`
