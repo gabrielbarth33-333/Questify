@@ -15,6 +15,7 @@ using Questify.Domain.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Questify.Application.Exceptions;
 using Xunit;
 
@@ -105,6 +106,26 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
         Assert.Equal("internal_error", payload.RootElement.GetProperty("code").GetString());
         Assert.Equal("Ocorreu um erro interno inesperado. Tente novamente mais tarde.", detail);
         Assert.DoesNotContain(leakedMessage, detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UnexpectedException_DoesNotLogOriginalException()
+    {
+        const string leakedMessage = "sql-password-exposed";
+        var logger = new CapturingLogger();
+        var middleware = new ExceptionHandlingMiddleware(
+            static _ => throw new InvalidOperationException(leakedMessage));
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context, logger);
+
+        Assert.Single(logger.Exceptions);
+        Assert.Null(logger.Exceptions[0]);
+        Assert.DoesNotContain(
+            leakedMessage,
+            string.Join(Environment.NewLine, logger.Messages),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -209,6 +230,43 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
 
         Assert.NotNull(resolver);
         return resolver!.Invoke(null, new object[] { context }) as string;
+    }
+
+    private sealed class CapturingLogger : ILogger<ExceptionHandlingMiddleware>
+    {
+        public List<Exception?> Exceptions { get; } = [];
+
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+        {
+            return NullScope.Instance;
+        }
+
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            return true;
+        }
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Exceptions.Add(exception);
+            Messages.Add(formatter(state, exception));
+        }
+
+        private sealed class NullScope : IDisposable
+        {
+            public static NullScope Instance { get; } = new();
+
+            public void Dispose()
+            {
+            }
+        }
     }
 }
 

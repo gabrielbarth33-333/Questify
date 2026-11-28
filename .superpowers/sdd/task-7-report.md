@@ -88,7 +88,7 @@
 11. `git --no-pager diff --check`
     - Sem problemas de whitespace/conflict marker.
 12. `dotnet --version`
-    - `10.0.403` (com `global.json` ajustado para baseline `8.0.100` com `rollForward=latestMajor`).
+    - `10.0.403` (com `global.json` ajustado para baseline `8.0.100` com `rollForward=latestFeature`; validação de build/testes executada em SDK 8.0 no container).
 
 ### Commit
 - `c0039754c6783e123cff6317e13f4e1b89d430fe` — `fix(phase-0): address whole-branch final review findings`
@@ -113,6 +113,13 @@
 2. Focused GREEN (after fixes, .NET 8 SDK container because host lacks 8.0.x):
    - `docker run --rm -v "${PWD}:/workspace" -w /workspace mcr.microsoft.com/dotnet/sdk:8.0 dotnet test tests/Questify.IntegrationTests/Questify.IntegrationTests.csproj --configuration Release --filter "FullyQualifiedName~Questify.IntegrationTests.HealthTests" -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
    - Output: `Passed! ... Failed: 0, Passed: 12, Total: 12`.
+
+### Final verification after whole-branch review remediation
+
+- `dotnet test tests\Questify.IntegrationTests --configuration Release --no-restore`
+  - Output: `Passed! ... Failed: 0, Passed: 13, Total: 13`.
+- `global.json`
+  - SDK policy: `version=8.0.100`, `rollForward=latestFeature`.
 3. Release build:
    - `docker run --rm -v "${PWD}:/workspace" -w /workspace mcr.microsoft.com/dotnet/sdk:8.0 dotnet build --configuration Release -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
    - Output: `Build succeeded. 0 Warning(s), 0 Error(s)`.

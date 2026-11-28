@@ -10,12 +10,12 @@ public sealed class ExceptionHandlingMiddleware
 {
     private const string ProblemJsonContentType = "application/problem+json";
     private const string TraceIdItemKey = "traceId";
-    private static readonly Action<ILogger, string, Exception?> LogUnhandledAfterResponseStarted =
+    private static readonly Action<ILogger, string, Exception?> LogUnhandledAfterResponseStartedCore =
         LoggerMessage.Define<string>(
             LogLevel.Error,
             new EventId(1, nameof(LogUnhandledAfterResponseStarted)),
             "Unhandled exception after response started for traceId {TraceId}.");
-    private static readonly Action<ILogger, string, Exception?> LogUnhandledException =
+    private static readonly Action<ILogger, string, Exception?> LogUnhandledExceptionCore =
         LoggerMessage.Define<string>(
             LogLevel.Error,
             new EventId(2, nameof(LogUnhandledException)),
@@ -45,13 +45,23 @@ public sealed class ExceptionHandlingMiddleware
         {
             if (context.Response.HasStarted)
             {
-                LogUnhandledAfterResponseStarted(logger, ResolveTraceId(context), exception);
+                LogUnhandledAfterResponseStarted(logger, ResolveTraceId(context));
                 throw;
             }
 
-            LogUnhandledException(logger, ResolveTraceId(context), exception);
+            LogUnhandledException(logger, ResolveTraceId(context));
             await WriteProblemDetailsAsync(context, exception);
         }
+    }
+
+    private static void LogUnhandledAfterResponseStarted(ILogger logger, string traceId)
+    {
+        LogUnhandledAfterResponseStartedCore(logger, traceId, null);
+    }
+
+    private static void LogUnhandledException(ILogger logger, string traceId)
+    {
+        LogUnhandledExceptionCore(logger, traceId, null);
     }
 
     private static async Task WriteProblemDetailsAsync(HttpContext context, Exception exception)

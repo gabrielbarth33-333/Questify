@@ -13,7 +13,7 @@
   - Evidência: `Aprovado ... Total: 28, Com falha: 0`.
 - Testes de integração/health:
   - `dotnet test tests\Questify.IntegrationTests --configuration Release --no-restore`
-  - Evidência: `Aprovado ... Total: 10, Com falha: 0`.
+  - Evidência: `Aprovado ... Total: 13, Com falha: 0`.
 - Build release:
   - `dotnet build --configuration Release --no-restore`
   - Evidência: `Compilação com êxito. 0 Erro(s)`.
