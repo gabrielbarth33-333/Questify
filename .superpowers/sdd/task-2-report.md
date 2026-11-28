@@ -1,135 +1,131 @@
-# Task 2 Report — Questify Phase 0
+# Task 2 Report — Questify Phase 1
 
-## Status
-DONE_WITH_CONCERNS
+Date/time: 2026-11-28  
+Checkout: `master` (no worktree used)
 
-## Commit Hashes
-- `2767594` — `chore(phase-0): enforce shared quality gates`
+## Requirements source
 
-## Scope Delivered
-- Added shared SDK/build quality configuration:
-  - `global.json`
-  - `Directory.Build.props`
-  - `.editorconfig`
-  - `CodeMetricsConfig.txt`
-  - `SonarLint.xml`
-- Added TDD quality reflection tests in:
-  - `tests/Questify.UnitTests/Architecture/QualityRulesTests.cs`
-- Updated all six project files to align with shared configuration and analyzer wiring.
-- Preserved Task 1 project dependency matrix:
-  - `Application -> Domain`
-  - `Infrastructure -> Application, Domain`
-  - `API -> Application, Infrastructure`
-  - `UnitTests -> Domain, Application, Infrastructure, API`
-  - `IntegrationTests -> API`
+Read first: `C:\Users\gabriel\source\repos\26E4_3\.superpowers\sdd\task-2-brief.md`
 
-## TDD Evidence
+Task implemented using Task 1 artifacts from commit `77cc20b`:
+- `User`, `UserProgress`
+- Domain `IUserRepository`
 
-### RED (failing first)
-Command:
+---
+
+## TDD log (focused mapping tests first)
+
+### RED — test written before implementation
+Created:
+- `tests/Questify.UnitTests/Infrastructure/UserMappingTests.cs`
+
+Initial command:
 ```powershell
-dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter FullyQualifiedName~QualityRulesTests -p:RestoreIgnoreFailedSources=true
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~UserMapping
 ```
-Result: **FAIL** with compiler errors before helper implementation:
-- `error CS0103: O nome "ProductionTypes" não existe no contexto atual`
 
-### GREEN (after implementation and configuration)
-Command:
+First run failed with nullable compile errors in new test (fixed in test only).  
+Second run failed as expected due missing mapping registration:
+- `Assert.NotNull() Failure: Value is null`
+
+### GREEN — minimal implementation and rerun
+After implementing mappings/context/repository/DI:
 ```powershell
-dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~UserMapping
 ```
-Result: **PASS**
-- `Com falha: 0, Aprovado: 2, Total: 2`
+Result: `Passed` (1/1).
 
-## Validation Runs and Outputs
+---
 
-### Restore (environment workaround)
-Command:
+## Implementation changes
+
+### Added
+- `src/Questify.Infrastructure/Configurations/UserConfiguration.cs`
+- `src/Questify.Infrastructure/Configurations/UserProgressConfiguration.cs`
+- `src/Questify.Infrastructure/Repositories/UserRepository.cs`
+- `src/Questify.Infrastructure/Data/QuestifyDbContextFactory.cs`
+- `src/Questify.Infrastructure/Data/Migrations/20261128123810_CreateUsersAndProgress.cs`
+- `src/Questify.Infrastructure/Data/Migrations/20261128123810_CreateUsersAndProgress.Designer.cs`
+- `src/Questify.Infrastructure/Data/Migrations/QuestifyDbContextModelSnapshot.cs`
+- `tests/Questify.UnitTests/Infrastructure/UserMappingTests.cs`
+
+### Modified
+- `src/Questify.Infrastructure/Data/QuestifyDbContext.cs`
+  - Added `DbSet<User> Users`
+  - Added `DbSet<UserProgress> UserProgresses`
+  - Added `OnModelCreating` + `ApplyConfigurationsFromAssembly`
+- `src/Questify.Infrastructure/DependencyInjection.cs`
+  - Registered `IUserRepository` as `UserRepository`
+- `src/Questify.API/Questify.API.csproj`
+  - Added `Microsoft.EntityFrameworkCore.Design` (tooling requirement for `dotnet ef` with API startup project)
+
+### Mapping/repository behavior delivered
+- `users`/`user_progress` tables in snake_case
+- UUID keys, timestamps, one-to-one FK `user_progress.user_id -> users.id`
+- Unique indexes for email/username
+- Progress check constraints
+- Case-insensitive repository lookups through normalized (trim + lowercase) identity matching
+
+---
+
+## Migration generation + inspection
+
+### Commands run
 ```powershell
-dotnet restore 26E4_3.slnx -p:RestoreIgnoreFailedSources=true -p:TreatWarningsAsErrors=false -p:NuGetAudit=false
+dotnet ef migrations add CreateUsersAndProgress --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release
 ```
-Result: **PASS** (all 6 projects restored).
+Initial failures encountered:
+- missing EF Design package in startup project
+- host startup validation (`Jwt:Secret`) while tooling attempted host-based creation
 
-### Focused unit tests
-Command:
-```powershell
-dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore
-```
-Result: **PASS**
-- `Com falha: 0, Aprovado: 7, Total: 7`
+Resolution:
+- add EF design package to API project
+- add design-time factory (`QuestifyDbContextFactory`)
 
-### Release build
-Command:
+Final generation command (required folder/namespace):
 ```powershell
-dotnet build 26E4_3.slnx --configuration Release --no-restore
+dotnet ef migrations add CreateUsersAndProgress --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release --output-dir Data\Migrations --namespace Questify.Infrastructure.Data.Migrations
 ```
-Result: **PASS**
-- `Compilação com êxito.`
-- `0 Aviso(s)`
-- `0 Erro(s)`
+Result: `Done`.
 
-### Full solution tests
-Command:
+Script inspection command:
 ```powershell
-dotnet test 26E4_3.slnx --no-restore
+dotnet ef migrations script --idempotent --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release
 ```
-Result: **PASS**
-- Unit tests: `Com falha: 0, Aprovado: 7, Total: 7`
-- Integration tests: no tests discovered (`Não há nenhum teste disponível...`)
+
+Inspection result:
+- Creates only `users` and `user_progress`
+- Includes PK/FK, check constraints, unique indexes
+- No secret/default password values
+
+---
+
+## Test verification evidence
+
+Focused:
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~UserMapping
+```
+Output summary: `Failed: 0, Passed: 1, Total: 1`
+
+Full unit tests:
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release
+```
+Output summary: `Failed: 0, Passed: 58, Total: 58`
+
+---
+
+## Self-review
+
+- [x] Requirements file read before implementation
+- [x] TDD red/green performed for mapping tests
+- [x] DbContext mappings/repository/DI implemented
+- [x] Migration + snapshot created and inspected
+- [x] Focused and full unit tests executed successfully
+- [x] Did not modify unrelated `src\Questify.API\Properties\`
 
 ## Concerns
-1. Private NuGet feed remains inaccessible in this environment:
-   - `https://pkgs.dev.azure.com/neomode/_packaging/NeoNuget%40Local/nuget/v3/index.json`
-2. To keep validation deterministic in this environment while preserving build policy, restore was run with:
-   - `-p:RestoreIgnoreFailedSources=true`
-   - `-p:TreatWarningsAsErrors=false`
-   - `-p:NuGetAudit=false`
-3. Build/test verification then ran with `--no-restore`, preserving `TreatWarningsAsErrors=true` from shared build settings during compilation.
 
-## Task 2 Review Fix Addendum
-
-### Commit Hash
-- `991c5d406c8494e50b57301a654edeff446ced18` — `fix(phase-0): address task-2 review findings`
-
-### Exact Files Changed
-- `tests/Questify.UnitTests/Questify.UnitTests.csproj`
-- `tests/Questify.IntegrationTests/Questify.IntegrationTests.csproj`
-- `tests/Questify.UnitTests/Architecture/QualityRulesTests.cs`
-- `src/Questify.Domain/QualityRulesFixture.cs`
-
-### Exact Commands and Outputs
-1. `dotnet restore 26E4_3.slnx -p:RestoreIgnoreFailedSources=true -p:TreatWarningsAsErrors=false -p:NuGetAudit=false`
-   - Output: `6 projects restored`, exit code `0`.
-2. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests`
-   - First run output: `error S107` and `error CA1822` in `QualityRulesFixture.cs`, exit code `1`.
-3. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests`
-   - Second run output: `Assert.Contains() Failure` (`typeof(Program)` missing), `Com falha: 1, Aprovado: 2, Total: 3`, exit code `1`.
-4. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests`
-   - Final output: `Com falha: 0, Aprovado: 3, Total: 3`, exit code `0`.
-5. `dotnet build 26E4_3.slnx --configuration Release --no-restore`
-   - Output: `Compilação com êxito. 0 Aviso(s), 0 Erro(s)`, exit code `0`.
-6. `dotnet test 26E4_3.slnx --no-restore`
-   - Output: unit tests `Com falha: 0, Aprovado: 8, Total: 8`; integration tests `Não há nenhum teste disponível...`, exit code `0`.
-
-## Task 2 Remaining Review Finding Fix Addendum
-
-### Commit Hash
-- `e4972413be08bd7ceb137b17dbcc874b96d769fb` — `fix(phase-0): remove synthetic quality fixture from production`
-
-### Exact Files Changed
-- `src/Questify.Domain/QualityRulesFixture.cs` (deleted)
-- `tests/Questify.UnitTests/Architecture/QualityRulesTests.cs`
-
-### Exact Commands and Outputs
-1. `dotnet restore 26E4_3.slnx -p:RestoreIgnoreFailedSources=true`
-   - Output: `error NU1900` (private feed vulnerability index unavailable), exit code `1`.
-2. `dotnet restore 26E4_3.slnx -p:RestoreIgnoreFailedSources=true -p:TreatWarningsAsErrors=false -p:NuGetAudit=false`
-   - Output: `6 projects restored`, exit code `0`.
-3. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests`
-   - First run output: `error CS8631` (nullable generic argument in `Assert.Equal`) and `error CA1812` (unused fixture types), exit code `1`.
-4. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~QualityRulesTests`
-   - Final output: `Com falha: 0, Aprovado: 4, Total: 4`, exit code `0`.
-5. `dotnet build 26E4_3.slnx --configuration Release --no-restore`
-   - Output: `Compilação com êxito. 0 Aviso(s), 0 Erro(s)`, exit code `0`.
-6. `dotnet test 26E4_3.slnx --no-restore`
-   - Output: unit tests `Com falha: 0, Aprovado: 9, Total: 9`; integration tests `Não há nenhum teste disponível...`, exit code `0`.
+1. `dotnet ef` still prints host warning (`Jwt:Secret must be configured...`) before using the design-time factory; command still succeeds.
+2. DB username regex follows `02_MODELO_DE_DADOS.md` (`^[a-z0-9_.]{3,30}$`), while current domain validation accepts `-`. This contract mismatch may require a follow-up alignment decision.

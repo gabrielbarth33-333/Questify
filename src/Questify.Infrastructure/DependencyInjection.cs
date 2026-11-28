@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Questify.Application.Abstractions;
+using Questify.Domain.Interfaces;
 using Questify.Infrastructure.Data;
+using Questify.Infrastructure.Repositories;
 
 namespace Questify.Infrastructure;
 
@@ -24,6 +26,7 @@ public static class InfrastructureServiceCollectionExtensions
                 .UseSnakeCaseNamingConvention());
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IUserRepository, UserRepository>();
 
         return services;
     }
