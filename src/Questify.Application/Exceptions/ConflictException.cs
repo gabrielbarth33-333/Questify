@@ -1,21 +1,13 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Questify.Application.Exceptions;
 
+[SuppressMessage(
+    "Design",
+    "CA1032:Implement standard exception constructors",
+    Justification = "Application exceptions require stable error codes and a single constructor contract.")]
 public sealed class ConflictException : ApplicationExceptionBase
 {
-    public ConflictException()
-    {
-    }
-
-    public ConflictException(string message)
-        : base(message)
-    {
-    }
-
-    public ConflictException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
-
     public ConflictException(string code, string message)
         : base(code, message)
     {

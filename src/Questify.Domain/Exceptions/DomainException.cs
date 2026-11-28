@@ -1,26 +1,17 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Questify.Domain.Exceptions;
 
+[SuppressMessage(
+    "Design",
+    "CA1032:Implement standard exception constructors",
+    Justification = "Domain exceptions in this project require explicit stable error codes.")]
 public sealed class DomainException : Exception
 {
-    public DomainException()
-        : this(string.Empty, string.Empty)
-    {
-    }
-
-    public DomainException(string message)
-        : this(string.Empty, message)
-    {
-    }
-
-    public DomainException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-        Code = string.Empty;
-    }
-
     public DomainException(string code, string message)
         : base(message)
     {
+        ArgumentException.ThrowIfNullOrEmpty(code);
         Code = code;
     }
 
