@@ -109,3 +109,53 @@ Aprovado!  – Com falha:     0, Aprovado:    33, Ignorado:     0, Total:    33
 
 ## Concerns
 - A targeted exception was added to `QualityRulesTests` for `User.Create` due an explicit required signature that conflicts with the generic "max 3 parameters" rule. This is scoped to that single method to avoid weakening other architecture checks.
+
+## Review Fix Round (requested changes)
+
+### Addressed findings
+1. Tightened `QualityRulesTests` approved-method exception to match only the exact required signature of `User.Create(string, string, string, string, string, DateTimeOffset) -> User`.
+2. Added focused invariant tests for entity factory failures:
+   - missing/invalid e-mail
+   - missing/invalid username
+   - missing displayName
+   - missing passwordHash
+   - missing/invalid timeZoneId
+   - empty `userId` in `UserProgress.Create`
+
+### Commands and outputs
+
+#### A) Focused tests before implementation (expected failure)
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter 'FullyQualifiedName~UserTests|FullyQualifiedName~UserProgressTests'
+```
+Output:
+```text
+Com falha Questify.UnitTests.Domain.UserTests.CreateUser_RejectsInvalidTimeZoneId
+Com falha Questify.UnitTests.Domain.UserTests.CreateUser_RejectsInvalidEmailFormat
+Com falha Questify.UnitTests.Domain.UserTests.CreateUser_RejectsInvalidUsernameFormat
+Com falha! – Com falha:     3, Aprovado:    23, Ignorado:     0, Total:    26
+```
+
+#### B) Focused tests after implementation
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter 'FullyQualifiedName~UserTests|FullyQualifiedName~UserProgressTests|FullyQualifiedName~QualityRulesTests'
+```
+Output:
+```text
+Aprovado!  – Com falha:     0, Aprovado:    30, Ignorado:     0, Total:    30
+```
+
+#### C) Full unit tests
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release
+```
+Output:
+```text
+Aprovado!  – Com falha:     0, Aprovado:    57, Ignorado:     0, Total:    57
+```
+
+### Self-review (this round)
+- Confirmed architecture test exception no longer matches by type/name only; it compares against the exact reflected method signature and return type.
+- Confirmed entity tests now cover both required and format-level invariants for `User.Create` and `UserProgress.Create`.
+- Confirmed domain implementation enforces the new invariant tests while preserving required lowercase normalization and UTC timestamps.
+- Confirmed full unit suite remains green in Release.

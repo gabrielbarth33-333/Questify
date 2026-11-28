@@ -92,8 +92,24 @@ public sealed class QualityRulesTests
 
     private static bool IsApprovedFactoryMethod(MethodInfo method)
     {
-        return method.DeclaringType == typeof(Questify.Domain.Entities.User)
-            && method.Name == nameof(Questify.Domain.Entities.User.Create);
+        var expectedMethod = typeof(Questify.Domain.Entities.User).GetMethod(
+            nameof(Questify.Domain.Entities.User.Create),
+            BindingFlags.Public | BindingFlags.Static,
+            binder: null,
+            types:
+            [
+                typeof(string),
+                typeof(string),
+                typeof(string),
+                typeof(string),
+                typeof(string),
+                typeof(DateTimeOffset)
+            ],
+            modifiers: null);
+
+        return expectedMethod is not null
+            && method == expectedMethod
+            && method.ReturnType == typeof(Questify.Domain.Entities.User);
     }
 
     private sealed record RecordFixture(string Value);

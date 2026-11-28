@@ -25,4 +25,129 @@ public sealed class UserTests
         Assert.Equal(now.UtcDateTime, user.CreatedAt);
         Assert.Equal(now.UtcDateTime, user.UpdatedAt);
     }
+
+    public static TheoryData<string?> EmptyOrWhiteSpaceValues => new()
+    {
+        null,
+        string.Empty,
+        " ",
+        "   "
+    };
+
+    [Theory]
+    [MemberData(nameof(EmptyOrWhiteSpaceValues))]
+    public void CreateUser_RejectsMissingEmail(string? email)
+    {
+        var exception = Assert.Throws<ArgumentException>(() => User.Create(
+            email!,
+            "ana.silva",
+            "Ana Silva",
+            "v1.hash",
+            "America/Sao_Paulo",
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("email", exception.ParamName);
+    }
+
+    [Fact]
+    public void CreateUser_RejectsInvalidEmailFormat()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => User.Create(
+            "ana-at-example.com",
+            "ana.silva",
+            "Ana Silva",
+            "v1.hash",
+            "America/Sao_Paulo",
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("email", exception.ParamName);
+    }
+
+    [Theory]
+    [MemberData(nameof(EmptyOrWhiteSpaceValues))]
+    public void CreateUser_RejectsMissingUsername(string? username)
+    {
+        var exception = Assert.Throws<ArgumentException>(() => User.Create(
+            "ana@example.com",
+            username!,
+            "Ana Silva",
+            "v1.hash",
+            "America/Sao_Paulo",
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("username", exception.ParamName);
+    }
+
+    [Fact]
+    public void CreateUser_RejectsInvalidUsernameFormat()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => User.Create(
+            "ana@example.com",
+            "ana silva",
+            "Ana Silva",
+            "v1.hash",
+            "America/Sao_Paulo",
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("username", exception.ParamName);
+    }
+
+    [Theory]
+    [MemberData(nameof(EmptyOrWhiteSpaceValues))]
+    public void CreateUser_RejectsMissingDisplayName(string? displayName)
+    {
+        var exception = Assert.Throws<ArgumentException>(() => User.Create(
+            "ana@example.com",
+            "ana.silva",
+            displayName!,
+            "v1.hash",
+            "America/Sao_Paulo",
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("displayName", exception.ParamName);
+    }
+
+    [Theory]
+    [MemberData(nameof(EmptyOrWhiteSpaceValues))]
+    public void CreateUser_RejectsMissingPasswordHash(string? passwordHash)
+    {
+        var exception = Assert.Throws<ArgumentException>(() => User.Create(
+            "ana@example.com",
+            "ana.silva",
+            "Ana Silva",
+            passwordHash!,
+            "America/Sao_Paulo",
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("passwordHash", exception.ParamName);
+    }
+
+    [Theory]
+    [MemberData(nameof(EmptyOrWhiteSpaceValues))]
+    public void CreateUser_RejectsMissingTimeZoneId(string? timeZoneId)
+    {
+        var exception = Assert.Throws<ArgumentException>(() => User.Create(
+            "ana@example.com",
+            "ana.silva",
+            "Ana Silva",
+            "v1.hash",
+            timeZoneId!,
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("timeZoneId", exception.ParamName);
+    }
+
+    [Fact]
+    public void CreateUser_RejectsInvalidTimeZoneId()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => User.Create(
+            "ana@example.com",
+            "ana.silva",
+            "Ana Silva",
+            "v1.hash",
+            "Invalid/Timezone",
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("timeZoneId", exception.ParamName);
+    }
 }

@@ -21,4 +21,12 @@ public sealed class UserProgressTests
         Assert.Equal(now.UtcDateTime, progress.CreatedAt);
         Assert.Equal(now.UtcDateTime, progress.UpdatedAt);
     }
+
+    [Fact]
+    public void CreateProgress_RejectsEmptyUserId()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => UserProgress.Create(Guid.Empty, DateTimeOffset.UtcNow));
+
+        Assert.Equal("userId", exception.ParamName);
+    }
 }

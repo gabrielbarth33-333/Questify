@@ -47,6 +47,9 @@ public sealed class User
         ValidateRequired(displayName, nameof(displayName), "Display name is required.");
         ValidateRequired(passwordHash, nameof(passwordHash), "Password hash is required.");
         ValidateRequired(timeZoneId, nameof(timeZoneId), "Time zone is required.");
+        ValidateEmailFormat(email);
+        ValidateUsernameFormat(username);
+        ValidateTimeZoneId(timeZoneId);
 
         var utcNow = now.UtcDateTime;
 
@@ -69,5 +72,110 @@ public sealed class User
         {
             throw new ArgumentException(message, paramName);
         }
+    }
+
+    [SuppressMessage("Globalization", "CA1307:Specify StringComparison", Justification = "Character-based lookups are ordinal by definition.")]
+    private static void ValidateEmailFormat(string email)
+    {
+        var normalized = email.Trim();
+        var atIndex = normalized.IndexOf('@');
+
+        if (atIndex <= 0 || atIndex != normalized.LastIndexOf('@') || atIndex == normalized.Length - 1)
+        {
+            throw new ArgumentException("Email format is invalid.", nameof(email));
+        }
+
+        if (normalized.Contains(' ', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Email format is invalid.", nameof(email));
+        }
+
+        var dotIndex = normalized.IndexOf('.', atIndex + 1);
+        if (dotIndex <= atIndex + 1 || dotIndex == normalized.Length - 1)
+        {
+            throw new ArgumentException("Email format is invalid.", nameof(email));
+        }
+    }
+
+    private static void ValidateUsernameFormat(string username)
+    {
+        foreach (var character in username.Trim())
+        {
+            if (char.IsLetterOrDigit(character))
+            {
+                continue;
+            }
+
+            if (character is '.' or '_' or '-')
+            {
+                continue;
+            }
+
+            throw new ArgumentException("Username format is invalid.", nameof(username));
+        }
+    }
+
+    private static void ValidateTimeZoneId(string timeZoneId)
+    {
+        if (TryGetTimeZoneInfo(timeZoneId.Trim()) is null)
+        {
+            throw new ArgumentException("Time zone id is invalid.", nameof(timeZoneId));
+        }
+    }
+
+    private static TimeZoneInfo? TryGetTimeZoneInfo(string timeZoneId)
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+        }
+        catch (InvalidTimeZoneException)
+        {
+        }
+
+        if (TryConvertToWindowsId(timeZoneId, out var windowsId))
+        {
+            return TryGetConvertedTimeZoneInfo(windowsId);
+        }
+
+        if (TryConvertToIanaId(timeZoneId, out var ianaId))
+        {
+            return TryGetConvertedTimeZoneInfo(ianaId);
+        }
+
+        return null;
+    }
+
+    private static TimeZoneInfo? TryGetConvertedTimeZoneInfo(string convertedTimeZoneId)
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(convertedTimeZoneId);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return null;
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return null;
+        }
+    }
+
+    private static bool TryConvertToWindowsId(string timeZoneId, [NotNullWhen(true)] out string? windowsId)
+    {
+#pragma warning disable CA1416
+        return TimeZoneInfo.TryConvertIanaIdToWindowsId(timeZoneId, out windowsId);
+#pragma warning restore CA1416
+    }
+
+    private static bool TryConvertToIanaId(string timeZoneId, [NotNullWhen(true)] out string? ianaId)
+    {
+#pragma warning disable CA1416
+        return TimeZoneInfo.TryConvertWindowsIdToIanaId(timeZoneId, out ianaId);
+#pragma warning restore CA1416
     }
 }
