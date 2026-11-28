@@ -1,5 +1,7 @@
 # Questify Phase 0 — Local Setup
 
+> Pré-requisito: SDK .NET **8.0.x** instalado (o `global.json` fixa `8.0.100` com `rollForward: latestFeature`, sem avanço para major 9/10).
+
 ## Checklist de validação local (ordem exata)
 
 ```powershell

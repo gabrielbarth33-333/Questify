@@ -61,7 +61,7 @@ public sealed class ExceptionHandlingMiddleware
 
         var payload = new
         {
-            type = $"https://httpstatuses.io/{problem.Status}",
+            type = $"https://questify.local/errors/{problem.Code}",
             title = problem.Title,
             status = problem.Status,
             detail = problem.Detail,

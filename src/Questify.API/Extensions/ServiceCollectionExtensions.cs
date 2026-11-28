@@ -1,5 +1,6 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
@@ -142,7 +143,7 @@ public static class ServiceCollectionExtensions
 
             options.AddPolicy(AiEvaluationRateLimitPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "global",
+                    partitionKey: ResolveAiEvaluationPartitionKey(context),
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 5,
@@ -152,6 +153,21 @@ public static class ServiceCollectionExtensions
                         AutoReplenishment = true
                     }));
         });
+    }
+
+    private static string ResolveAiEvaluationPartitionKey(HttpContext context)
+    {
+        if (context.User.Identity?.IsAuthenticated == true)
+        {
+            var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? context.User.FindFirstValue("sub")
+                ?? context.User.Identity.Name
+                ?? "authenticated";
+
+            return $"user:{userId}";
+        }
+
+        return $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "anonymous"}";
     }
 
     private static void ConfigureSwagger(IServiceCollection services, IHostEnvironment environment)

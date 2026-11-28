@@ -42,6 +42,8 @@
 - Não foi necessário criar `Docs/DECISOES_PENDENTES.md`.
 
 ## Como validar
+Pré-requisito: SDK .NET **8.0.x** disponível localmente (baseline fixado em `global.json` com `rollForward: latestFeature`).
+
 ```powershell
 dotnet restore -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900
 dotnet build --configuration Release --no-restore

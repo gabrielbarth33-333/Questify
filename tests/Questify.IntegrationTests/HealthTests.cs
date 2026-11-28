@@ -1,4 +1,6 @@
 using System.Net;
+using System.Reflection;
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Http;
@@ -56,6 +58,7 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
 
         Assert.Equal("Regra de domínio violada", payload.RootElement.GetProperty("title").GetString());
         Assert.Equal("Domain rule was violated.", payload.RootElement.GetProperty("detail").GetString());
+        Assert.Equal("https://questify.local/errors/domain_rule_broken", payload.RootElement.GetProperty("type").GetString());
         Assert.Equal("domain_rule_broken", payload.RootElement.GetProperty("code").GetString());
         Assert.Equal("trace-test-001", payload.RootElement.GetProperty("traceId").GetString());
     }
@@ -76,6 +79,7 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
         Assert.Equal("Requisição inválida", payload.RootElement.GetProperty("title").GetString());
         Assert.Equal("Dados de entrada inválidos.", payload.RootElement.GetProperty("detail").GetString());
+        Assert.Equal("https://questify.local/errors/validation_error", payload.RootElement.GetProperty("type").GetString());
         Assert.Equal("validation_error", payload.RootElement.GetProperty("code").GetString());
     }
 
@@ -97,9 +101,39 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
 
         Assert.Equal(StatusCodes.Status500InternalServerError, context.Response.StatusCode);
         Assert.Equal("Erro interno do servidor", payload.RootElement.GetProperty("title").GetString());
+        Assert.Equal("https://questify.local/errors/internal_error", payload.RootElement.GetProperty("type").GetString());
         Assert.Equal("internal_error", payload.RootElement.GetProperty("code").GetString());
         Assert.Equal("Ocorreu um erro interno inesperado. Tente novamente mais tarde.", detail);
         Assert.DoesNotContain(leakedMessage, detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AiEvaluationPartition_UsesAuthenticatedUserId()
+    {
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.5");
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(
+            new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, "user-42")
+            },
+            authenticationType: "TestAuth"));
+
+        var partitionKey = InvokeAiEvaluationPartitionResolver(context);
+
+        Assert.Equal("user:user-42", partitionKey);
+    }
+
+    [Fact]
+    public void AiEvaluationPartition_UsesIpFallback_ForUnauthenticatedRequest()
+    {
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.6");
+        context.User = new ClaimsPrincipal(new ClaimsIdentity());
+
+        var partitionKey = InvokeAiEvaluationPartitionResolver(context);
+
+        Assert.Equal("ip:203.0.113.6", partitionKey);
     }
 
     [Theory]
@@ -131,10 +165,7 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
     public async Task InvokeAsync_WhenResponseHasStarted_RethrowsOriginalException()
     {
         var expectedException = new InvalidOperationException("original exception");
-        var middleware = new ExceptionHandlingMiddleware(async context =>
-        {
-            throw expectedException;
-        });
+        var middleware = new ExceptionHandlingMiddleware(_ => Task.FromException(expectedException));
         var context = new DefaultHttpContext();
         context.Features.Set<IHttpResponseFeature>(new StartedResponseFeature());
 
@@ -168,6 +199,16 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
     private static string GetRepositoryRoot()
     {
         return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+    }
+
+    private static string? InvokeAiEvaluationPartitionResolver(HttpContext context)
+    {
+        var resolver = typeof(ServiceCollectionExtensions).GetMethod(
+            "ResolveAiEvaluationPartitionKey",
+            BindingFlags.Static | BindingFlags.NonPublic);
+
+        Assert.NotNull(resolver);
+        return resolver!.Invoke(null, new object[] { context }) as string;
     }
 }
 
