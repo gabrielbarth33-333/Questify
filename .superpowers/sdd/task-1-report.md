@@ -94,4 +94,4 @@ dotnet test 26E4_3.slnx -p:RestoreIgnoreFailedSources=true
 - Both commands emitted `NU1900` warnings for the private Azure Artifacts feed, and succeeded with `-p:RestoreIgnoreFailedSources=true`.
 
 ### Commit hash
-- `52b4cd6`
+- `7185f69`
