@@ -53,3 +53,35 @@ DONE_WITH_CONCERNS
    - `-p:TreatWarningsAsErrors=false`
    - `-p:NuGetAudit=false`
 3. All test executions after restore used `--no-restore`.
+
+---
+
+## Task 3 Review Fix (Current Session)
+
+### Commit Hash
+- `7ba2108` — `fix(task-3): enforce stable exception code constructors`
+
+### Exact Files Changed
+- `src/Questify.Domain/Exceptions/DomainException.cs`
+- `src/Questify.Application/Exceptions/ApplicationExceptionBase.cs`
+- `src/Questify.Application/Exceptions/ValidationException.cs`
+- `src/Questify.Application/Exceptions/UnauthorizedException.cs`
+- `src/Questify.Application/Exceptions/ForbiddenException.cs`
+- `src/Questify.Application/Exceptions/NotFoundException.cs`
+- `src/Questify.Application/Exceptions/ConflictException.cs`
+- `src/Questify.Application/Exceptions/ExternalServiceUnavailableException.cs`
+- `tests/Questify.UnitTests/Application/ExceptionContractTests.cs`
+
+### Exact Commands and Outputs
+1. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
+   - FAIL (RED): `Assert.Single() Failure: The collection contained 4 items` and `Assert.Throws() Failure: No exception was thrown`.
+2. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
+   - FAIL after first implementation: `error CA1032` requiring default/message/inner constructors on exception classes.
+3. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
+   - FAIL after suppressions: expected `ArgumentException`, actual `ArgumentNullException` for `null` code.
+4. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~ExceptionContractTests`
+   - PASS: `Com falha: 0, Aprovado: 17, Ignorado: 0, Total: 17`.
+5. `dotnet restore tests\Questify.UnitTests\Questify.UnitTests.csproj -p:RestoreIgnoreFailedSources=true -p:TreatWarningsAsErrors=false -p:NuGetAudit=false`
+   - PASS: `Todos os projetos estão atualizados para restauração.`
+6. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore`
+   - PASS: `Com falha: 0, Aprovado: 26, Ignorado: 0, Total: 26`.
