@@ -95,3 +95,32 @@ dotnet test 26E4_3.slnx -p:RestoreIgnoreFailedSources=true
 
 ### Commit hash
 - `7185f69`
+
+---
+
+## Task 1 Contradiction Resolution — Remove UnitTests -> IntegrationTests Reference
+
+### Changed files
+- `tests/Questify.UnitTests/Questify.UnitTests.csproj`
+- `tests/Questify.UnitTests/Architecture/ProjectDependencyTests.cs`
+
+### Exact commands run
+```powershell
+dotnet test 26E4_3.slnx -p:RestoreIgnoreFailedSources=true
+dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~ProjectDependencyTests" -p:RestoreIgnoreFailedSources=true
+```
+
+### Command outputs (exact key results)
+- Full solution test:
+  - `Questify.IntegrationTests -> ...\Questify.IntegrationTests.dll`
+  - `Aprovado!  – Com falha:     0, Aprovado:     5, Ignorado:     0, Total:     5, Duração: 76 ms - Questify.UnitTests.dll (net8.0)`
+- Focused architecture test:
+  - `Aprovado!  – Com falha:     0, Aprovado:     5, Ignorado:     0, Total:     5, Duração: 9 ms - Questify.UnitTests.dll (net8.0)`
+- Both commands emitted `NU1900` warnings for the private Azure Artifacts feed.
+
+### Validation flow note
+- `ProjectDependencyTests` now loads `Questify.IntegrationTests.dll` dynamically from built output.
+- To guarantee the sixth assembly is available without a project reference, run full solution build/test first (as above), then focused architecture tests.
+
+### Commit hash
+- `PENDING`
