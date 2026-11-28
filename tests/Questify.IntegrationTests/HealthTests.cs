@@ -2,8 +2,11 @@ using System.Net;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Threading.RateLimiting;
+using System.Collections;
 using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Hosting;
@@ -18,6 +21,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Questify.Application.Exceptions;
 using Questify.Infrastructure.Data;
 using Testcontainers.PostgreSql;
@@ -161,6 +165,55 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
         Assert.Equal("ip:203.0.113.6", partitionKey);
     }
 
+    [Fact]
+    public void AiEvaluationPartition_UsesIpFallback_WhenAuthenticatedUserIdMissing()
+    {
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.7");
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(authenticationType: "TestAuth"));
+
+        var partitionKey = InvokeAiEvaluationPartitionResolver(context);
+
+        Assert.Equal("ip:203.0.113.7", partitionKey);
+    }
+
+    [Fact]
+    public void AiEvaluationRateLimitPolicy_AllowsTwentyRequestsPerHourPerUserPartition()
+    {
+        var services = new ServiceCollection();
+        services.AddQuestifyApiServices(CreateValidConfiguration(), new TestHostEnvironment());
+        using var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<IOptions<RateLimiterOptions>>().Value;
+        var context = new DefaultHttpContext();
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(
+            new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, "user-rate")
+            },
+            authenticationType: "TestAuth"));
+
+        var partition = InvokeRateLimitPolicy(options, ServiceCollectionExtensions.AiEvaluationRateLimitPolicy, context);
+        Assert.Equal("user:user-rate", InvokeAiEvaluationPartitionResolver(context));
+
+        var policyPartitionKey = GetMemberValue(partition, "PartitionKey");
+        Assert.NotNull(policyPartitionKey);
+
+        var factory = GetMemberValue(partition, "Factory");
+        Assert.NotNull(factory);
+
+        var limiter = factory!.GetType().GetMethod("Invoke")!.Invoke(factory, new[] { policyPartitionKey }) as RateLimiter;
+        Assert.NotNull(limiter);
+
+        using var disposableLimiter = limiter!;
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            Assert.True(disposableLimiter.AttemptAcquire(1).IsAcquired);
+        }
+
+        Assert.False(disposableLimiter.AttemptAcquire(1).IsAcquired);
+    }
+
     [Theory]
     [InlineData("appsettings.json")]
     [InlineData("appsettings.Development.json")]
@@ -226,6 +279,21 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
         return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
     }
 
+    private static IConfiguration CreateValidConfiguration()
+    {
+        return new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = "Host=localhost;Port=5432;Database=questify_test;Username=questify;Password=questify",
+                ["Jwt:Secret"] = "questify-test-only-jwt-secret-value-123456",
+                ["Jwt:Issuer"] = "Questify.Test",
+                ["Jwt:Audience"] = "Questify.Test.Client",
+                ["Auth:AccessTokenMinutes"] = "60",
+                ["Cors:AllowedOrigins:0"] = "http://localhost:3000"
+            })
+            .Build();
+    }
+
     private static string? InvokeAiEvaluationPartitionResolver(HttpContext context)
     {
         var resolver = typeof(ServiceCollectionExtensions).GetMethod(
@@ -234,6 +302,53 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
 
         Assert.NotNull(resolver);
         return resolver!.Invoke(null, new object[] { context }) as string;
+    }
+
+    private static object InvokeRateLimitPolicy(RateLimiterOptions options, string policyName, HttpContext context)
+    {
+        var policy = ResolveRateLimitPolicy(options, policyName);
+        var getPartition = policy.GetType().GetMethod("GetPartition", BindingFlags.Public | BindingFlags.Instance);
+        Assert.NotNull(getPartition);
+
+        var partition = getPartition!.Invoke(policy, new object[] { context });
+        Assert.NotNull(partition);
+        return partition!;
+    }
+
+    private static object ResolveRateLimitPolicy(RateLimiterOptions options, string policyName)
+    {
+        var map = typeof(RateLimiterOptions).GetField("_policyMap", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(options)
+            ?? typeof(RateLimiterOptions).GetProperty("PolicyMap", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(options);
+        Assert.NotNull(map);
+
+        if (map is IDictionary dictionary)
+        {
+            var dictionaryPolicy = dictionary[policyName];
+            Assert.NotNull(dictionaryPolicy);
+            return dictionaryPolicy!;
+        }
+
+        var tryGetValue = map!.GetType().GetMethod("TryGetValue");
+        Assert.NotNull(tryGetValue);
+
+        var arguments = new object?[] { policyName, null };
+        var found = (bool)(tryGetValue!.Invoke(map, arguments) ?? false);
+        Assert.True(found);
+        Assert.NotNull(arguments[1]);
+        return arguments[1]!;
+    }
+
+    private static object? GetMemberValue(object instance, string memberName)
+    {
+        var bindingFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var property = instance.GetType().GetProperty(memberName, bindingFlags);
+        if (property is not null)
+        {
+            return property.GetValue(instance);
+        }
+
+        var field = instance.GetType().GetField(memberName, bindingFlags);
+        return field?.GetValue(instance);
     }
 
     private sealed class CapturingLogger : ILogger<ExceptionHandlingMiddleware>

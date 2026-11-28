@@ -5,7 +5,7 @@ public sealed class UserProgress
     private UserProgress()
     {
         UserId = Guid.Empty;
-        TotalXp = 0;
+        TotalXp = 0L;
         Level = 1;
         CurrentStreak = 0;
         LongestStreak = 0;
@@ -15,7 +15,7 @@ public sealed class UserProgress
 
     public Guid UserId { get; private set; }
 
-    public int TotalXp { get; private set; }
+    public long TotalXp { get; private set; }
 
     public int Level { get; private set; }
 
@@ -39,7 +39,7 @@ public sealed class UserProgress
         return new UserProgress
         {
             UserId = userId,
-            TotalXp = 0,
+            TotalXp = 0L,
             Level = 1,
             CurrentStreak = 0,
             LongestStreak = 0,

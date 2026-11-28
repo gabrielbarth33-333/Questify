@@ -404,6 +404,8 @@ Integrantes que não concluíram simplesmente não aparecem (sem penalidade, RN-
 | `auth` | `POST /auth/register`, `POST /auth/login` | 10 requisições/minuto por IP |
 | `ai-evaluation` | `POST /activities`, `PUT /activities/{id}`, `POST /groups/{id}/activities`, `PUT /groups/{id}/activities/{id}` | 20 requisições/hora por usuário |
 
+Para `ai-evaluation`, a partição usa o identificador do usuário autenticado; se ele não estiver disponível (ou a requisição estiver sem autenticação), o fallback seguro é por IP.
+
 Excedido → 429 com `Retry-After` e `code = rate_limit_exceeded`.
 
 ---

@@ -13,7 +13,7 @@ public sealed class UserProgressTests
         var progress = UserProgress.Create(userId, now);
 
         Assert.Equal(userId, progress.UserId);
-        Assert.Equal(0, progress.TotalXp);
+        Assert.Equal(0L, progress.TotalXp);
         Assert.Equal(1, progress.Level);
         Assert.Equal(0, progress.CurrentStreak);
         Assert.Equal(0, progress.LongestStreak);
@@ -27,5 +27,11 @@ public sealed class UserProgressTests
         var exception = Assert.Throws<ArgumentException>(() => UserProgress.Create(Guid.Empty, DateTimeOffset.UtcNow));
 
         Assert.Equal("userId", exception.ParamName);
+    }
+
+    [Fact]
+    public void TotalXp_UsesLongToMatchBigintPersistence()
+    {
+        Assert.Equal(typeof(long), typeof(UserProgress).GetProperty(nameof(UserProgress.TotalXp))!.PropertyType);
     }
 }

@@ -8,7 +8,7 @@ public sealed class PasswordHasher : IPasswordHasher
 {
     private const string Version = "v1";
     private const int Iterations = 600_000;
-    private const int MinIterations = 100_000;
+    private const int MinIterations = Iterations;
     private const int MaxIterations = 1_000_000;
     private const int SaltSize = 16;
     private const int HashSize = 32;

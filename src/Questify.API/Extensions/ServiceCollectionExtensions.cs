@@ -126,8 +126,8 @@ public static class ServiceCollectionExtensions
                     partitionKey: ResolveAiEvaluationPartitionKey(context),
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = 5,
-                        Window = TimeSpan.FromMinutes(1),
+                        PermitLimit = 20,
+                        Window = TimeSpan.FromHours(1),
                         QueueLimit = 0,
                         QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                         AutoReplenishment = true
@@ -178,14 +178,19 @@ public static class ServiceCollectionExtensions
         {
             var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier)
                 ?? context.User.FindFirstValue("sub")
-                ?? context.User.Identity.Name
-                ?? "authenticated";
+                ?? context.User.Identity.Name;
 
-            return $"user:{userId}";
+            if (!string.IsNullOrWhiteSpace(userId))
+            {
+                return $"user:{userId}";
+            }
         }
 
-        return $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "anonymous"}";
+        return ResolveAiEvaluationIpPartitionKey(context);
     }
+
+    private static string ResolveAiEvaluationIpPartitionKey(HttpContext context) =>
+        $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "anonymous"}";
 
     private static void ConfigureSwagger(IServiceCollection services, IHostEnvironment environment)
     {

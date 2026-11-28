@@ -30,6 +30,7 @@ public sealed class PasswordHasherTests
     [InlineData("v1.abc.c2FsdA==.aGFzaA==")]
     [InlineData("v1.0.c2FsdA==.aGFzaA==")]
     [InlineData("v1.-1.c2FsdA==.aGFzaA==")]
+    [InlineData("v1.599999.AQIDBAUGBwgJCgsMDQ4PEA==.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=")]
     [InlineData("v1.1000001.c2FsdA==.aGFzaA==")]
     [InlineData("v1.600000.invalid-base64.aGFzaA==")]
     [InlineData("v1.600000.c2FsdA==.invalid-base64")]
