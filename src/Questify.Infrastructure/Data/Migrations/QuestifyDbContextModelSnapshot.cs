@@ -52,8 +52,10 @@ namespace Questify.Infrastructure.Data.Migrations
 
                     b.Property<string>("TimeZoneId")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
+                        .HasDefaultValue("America/Sao_Paulo")
                         .HasColumnName("time_zone_id");
 
                     b.Property<DateTime>("UpdatedAt")
@@ -79,7 +81,11 @@ namespace Questify.Infrastructure.Data.Migrations
 
                     b.ToTable("users", null, t =>
                         {
+                            t.HasCheckConstraint("ck_users_email_lowercase", "\"email\" = lower(\"email\")");
+
                             t.HasCheckConstraint("ck_users_username_format", "\"username\" ~ '^[a-z0-9_.]{3,30}$'");
+
+                            t.HasCheckConstraint("ck_users_username_lowercase", "\"username\" = lower(\"username\")");
                         });
                 });
 
@@ -89,12 +95,10 @@ namespace Questify.Infrastructure.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
                     b.Property<int>("CurrentStreak")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(0)
                         .HasColumnName("current_streak");
 
                     b.Property<DateOnly?>("LastActiveDate")
@@ -102,15 +106,21 @@ namespace Questify.Infrastructure.Data.Migrations
                         .HasColumnName("last_active_date");
 
                     b.Property<int>("Level")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(1)
                         .HasColumnName("level");
 
                     b.Property<int>("LongestStreak")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(0)
                         .HasColumnName("longest_streak");
 
                     b.Property<long>("TotalXp")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
                         .HasColumnName("total_xp");
 
                     b.Property<DateTime>("UpdatedAt")

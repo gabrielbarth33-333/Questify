@@ -32,12 +32,11 @@ public sealed class UserProgressConfiguration : IEntityTypeConfiguration<UserPro
     private static void ConfigureProperties(EntityTypeBuilder<UserProgress> builder)
     {
         builder.Property(progress => progress.UserId).ValueGeneratedNever();
-        builder.Property(progress => progress.TotalXp).HasColumnType("bigint").IsRequired();
-        builder.Property(progress => progress.Level).IsRequired();
-        builder.Property(progress => progress.CurrentStreak).IsRequired();
-        builder.Property(progress => progress.LongestStreak).IsRequired();
+        builder.Property(progress => progress.TotalXp).HasColumnType("bigint").HasDefaultValue(0L).IsRequired();
+        builder.Property(progress => progress.Level).HasDefaultValue(1).IsRequired();
+        builder.Property(progress => progress.CurrentStreak).HasDefaultValue(0).IsRequired();
+        builder.Property(progress => progress.LongestStreak).HasDefaultValue(0).IsRequired();
         builder.Property(progress => progress.LastActiveDate);
-        builder.Property(progress => progress.CreatedAt).IsRequired();
         builder.Property(progress => progress.UpdatedAt).IsRequired();
     }
 }

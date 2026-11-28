@@ -18,7 +18,6 @@ public sealed class UserProgressTests
         Assert.Equal(0, progress.CurrentStreak);
         Assert.Equal(0, progress.LongestStreak);
         Assert.Null(progress.LastActiveDate);
-        Assert.Equal(now.UtcDateTime, progress.CreatedAt);
         Assert.Equal(now.UtcDateTime, progress.UpdatedAt);
     }
 

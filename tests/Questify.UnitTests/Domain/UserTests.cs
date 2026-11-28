@@ -92,6 +92,20 @@ public sealed class UserTests
         Assert.Equal("username", exception.ParamName);
     }
 
+    [Fact]
+    public void CreateUser_RejectsUsernameWithHyphen()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => User.Create(
+            "ana@example.com",
+            "ana-silva",
+            "Ana Silva",
+            "v1.hash",
+            "America/Sao_Paulo",
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("username", exception.ParamName);
+    }
+
     [Theory]
     [MemberData(nameof(EmptyOrWhiteSpaceValues))]
     public void CreateUser_RejectsMissingDisplayName(string? displayName)

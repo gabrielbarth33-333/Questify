@@ -10,9 +10,12 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("users", table => table.HasCheckConstraint(
-            "ck_users_username_format",
-            "\"username\" ~ '^[a-z0-9_.]{3,30}$'"));
+        builder.ToTable("users", table =>
+        {
+            table.HasCheckConstraint("ck_users_username_format", "\"username\" ~ '^[a-z0-9_.]{3,30}$'");
+            table.HasCheckConstraint("ck_users_email_lowercase", "\"email\" = lower(\"email\")");
+            table.HasCheckConstraint("ck_users_username_lowercase", "\"username\" = lower(\"username\")");
+        });
 
         builder.HasKey(user => user.Id);
         builder.Property(user => user.Id)
@@ -28,7 +31,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.Username).HasMaxLength(30).IsRequired();
         builder.Property(user => user.DisplayName).HasMaxLength(60).IsRequired();
         builder.Property(user => user.PasswordHash).HasMaxLength(200).IsRequired();
-        builder.Property(user => user.TimeZoneId).HasMaxLength(64).IsRequired();
+        builder.Property(user => user.TimeZoneId).HasMaxLength(64).HasDefaultValue("America/Sao_Paulo").IsRequired();
         builder.Property(user => user.CreatedAt).IsRequired();
         builder.Property(user => user.UpdatedAt).IsRequired();
     }

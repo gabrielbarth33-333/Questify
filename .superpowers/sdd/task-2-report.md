@@ -128,4 +128,89 @@ Output summary: `Failed: 0, Passed: 58, Total: 58`
 ## Concerns
 
 1. `dotnet ef` still prints host warning (`Jwt:Secret must be configured...`) before using the design-time factory; command still succeeds.
-2. DB username regex follows `02_MODELO_DE_DADOS.md` (`^[a-z0-9_.]{3,30}$`), while current domain validation accepts `-`. This contract mismatch may require a follow-up alignment decision.
+2. Fixes were delivered as an additive migration (`FixUserIdentityAndProgressDefaults`) because `dotnet ef migrations remove` required a reachable database in this environment.
+
+---
+
+## Task 2 Review Fixes Addendum
+
+### Required fixes applied
+
+1. Added DB defaults:
+   - `users.time_zone_id` default `'America/Sao_Paulo'`
+   - `user_progress.total_xp` default `0`
+   - `user_progress.level` default `1`
+   - `user_progress.current_streak` default `0`
+   - `user_progress.longest_streak` default `0`
+2. Enforced DB lowercase identity invariants:
+   - `ck_users_email_lowercase`: `"email" = lower("email")`
+   - `ck_users_username_lowercase`: `"username" = lower("username")`
+   - kept unique indexes on email/username
+3. Resolved username contract mismatch:
+   - domain now rejects `-` and enforces length `3..30` in `User.ValidateUsernameFormat`
+   - added focused test `CreateUser_RejectsUsernameWithHyphen`
+4. Removed `user_progress.created_at` from domain, EF mapping, and persisted schema model.
+5. Updated mapping tests to assert defaults, lowercase checks, and absence of `CreatedAt` in progress mapping.
+
+### Files changed for review fixes
+
+- `src/Questify.Domain/Entities/User.cs`
+- `src/Questify.Domain/Entities/UserProgress.cs`
+- `src/Questify.Infrastructure/Configurations/UserConfiguration.cs`
+- `src/Questify.Infrastructure/Configurations/UserProgressConfiguration.cs`
+- `src/Questify.Infrastructure/Data/Migrations/20261128124707_FixUserIdentityAndProgressDefaults.cs`
+- `src/Questify.Infrastructure/Data/Migrations/20261128124707_FixUserIdentityAndProgressDefaults.Designer.cs`
+- `src/Questify.Infrastructure/Data/Migrations/QuestifyDbContextModelSnapshot.cs`
+- `tests/Questify.UnitTests/Domain/UserTests.cs`
+- `tests/Questify.UnitTests/Domain/UserProgressTests.cs`
+- `tests/Questify.UnitTests/Infrastructure/UserMappingTests.cs`
+
+### Exact commands and outputs
+
+RED (before fixes):
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~UserMapping
+```
+Output: failed (`Assert.Equal` expected timezone default `'America/Sao_Paulo'`, actual null).
+
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~RejectsUsernameWithHyphen
+```
+Output: failed (`Assert.Throws` no exception thrown).
+
+Migration generation for fixes:
+```powershell
+dotnet ef migrations add FixUserIdentityAndProgressDefaults --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release --output-dir Data\Migrations --namespace Questify.Infrastructure.Data.Migrations
+```
+Output: `Done.`
+
+Migration script inspection:
+```powershell
+dotnet ef migrations script --idempotent --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release
+```
+Output includes:
+- `ALTER TABLE user_progress DROP COLUMN created_at;`
+- `ALTER TABLE users ALTER COLUMN time_zone_id SET DEFAULT 'America/Sao_Paulo';`
+- defaults for `total_xp`, `level`, `current_streak`, `longest_streak`
+- `ADD CONSTRAINT ck_users_email_lowercase ...`
+- `ADD CONSTRAINT ck_users_username_lowercase ...`
+
+Focused verification:
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~UserMapping
+```
+Output summary: `Failed: 0, Passed: 1, Total: 1`
+
+Full unit verification:
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release
+```
+Output summary: `Failed: 0, Passed: 59, Total: 59`
+
+### Self-review (review fixes)
+
+- [x] DB defaults now match documented model
+- [x] DB-level lowercase identity invariants enforced for email and username
+- [x] Domain and DB username contracts aligned to `^[a-z0-9_.]{3,30}$` (hyphen rejected)
+- [x] `user_progress.created_at` removed from model and migration path
+- [x] Focused mapping and full unit tests rerun and passing

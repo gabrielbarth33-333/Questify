@@ -10,7 +10,6 @@ public sealed class UserProgress
         CurrentStreak = 0;
         LongestStreak = 0;
         LastActiveDate = null;
-        CreatedAt = DateTime.UnixEpoch;
         UpdatedAt = DateTime.UnixEpoch;
     }
 
@@ -25,8 +24,6 @@ public sealed class UserProgress
     public int LongestStreak { get; private set; }
 
     public DateOnly? LastActiveDate { get; private set; }
-
-    public DateTime CreatedAt { get; private set; }
 
     public DateTime UpdatedAt { get; private set; }
 
@@ -47,7 +44,6 @@ public sealed class UserProgress
             CurrentStreak = 0,
             LongestStreak = 0,
             LastActiveDate = null,
-            CreatedAt = utcNow,
             UpdatedAt = utcNow
         };
     }

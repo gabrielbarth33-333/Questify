@@ -99,14 +99,21 @@ public sealed class User
 
     private static void ValidateUsernameFormat(string username)
     {
-        foreach (var character in username.Trim())
+        var normalized = username.Trim();
+
+        if (normalized.Length is < 3 or > 30)
+        {
+            throw new ArgumentException("Username format is invalid.", nameof(username));
+        }
+
+        foreach (var character in normalized)
         {
             if (char.IsLetterOrDigit(character))
             {
                 continue;
             }
 
-            if (character is '.' or '_' or '-')
+            if (character is '.' or '_')
             {
                 continue;
             }
