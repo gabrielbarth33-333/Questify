@@ -3,10 +3,12 @@ using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Logging.Abstractions;
 using Questify.API.Extensions;
 using Questify.API;
@@ -16,7 +18,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Questify.Application.Exceptions;
+using Questify.Infrastructure.Data;
 using Xunit;
 
 namespace Questify.IntegrationTests;
@@ -272,8 +276,11 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
 
 public sealed class QuestifyApiFactory : WebApplicationFactory<Program>
 {
+    private readonly string _databaseName = $"questify-tests-{Guid.NewGuid():N}";
+
     public QuestifyApiFactory()
     {
+        Environment.SetEnvironmentVariable("ConnectionStrings__Default", "Host=localhost;Port=5432;Database=questify_test;Username=questify;Password=questify");
         Environment.SetEnvironmentVariable("Jwt__Secret", "questify-test-only-jwt-secret-value-123456");
         Environment.SetEnvironmentVariable("Jwt__Issuer", "Questify.Test");
         Environment.SetEnvironmentVariable("Jwt__Audience", "Questify.Client");
@@ -285,11 +292,30 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>
     {
         ArgumentNullException.ThrowIfNull(builder);
 
+        builder.ConfigureAppConfiguration((_, configurationBuilder) =>
+        {
+            configurationBuilder.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Secret"] = "questify-test-only-jwt-secret-value-123456",
+                ["Jwt:Issuer"] = "Questify.Test",
+                ["Jwt:Audience"] = "Questify.Client",
+                ["Auth:AccessTokenMinutes"] = "60",
+                ["Cors:AllowedOrigins:0"] = "http://localhost:3000"
+            });
+        });
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll(typeof(DbContextOptions<QuestifyDbContext>));
+            services.RemoveAll(typeof(QuestifyDbContext));
+            services.AddDbContext<QuestifyDbContext>(options =>
+                options.UseInMemoryDatabase(_databaseName));
+        });
         builder.UseEnvironment("Test");
     }
 
     protected override void Dispose(bool disposing)
     {
+        Environment.SetEnvironmentVariable("ConnectionStrings__Default", null);
         Environment.SetEnvironmentVariable("Jwt__Secret", null);
         Environment.SetEnvironmentVariable("Jwt__Issuer", null);
         Environment.SetEnvironmentVariable("Jwt__Audience", null);

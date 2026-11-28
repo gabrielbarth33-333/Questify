@@ -35,6 +35,12 @@ public sealed class UserRepository(QuestifyDbContext dbContext) : IUserRepositor
         return dbContext.Users.AddAsync(user, cancellationToken).AsTask();
     }
 
+    public Task AddProgressAsync(UserProgress progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        return dbContext.UserProgresses.AddAsync(progress, cancellationToken).AsTask();
+    }
+
     [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "Identity values are normalized to lowercase by design.")]
     private static string NormalizeIdentity(string value)
     {

@@ -8,7 +8,8 @@ builder.Configuration
     .AddJsonFile(
         Path.Combine(repositoryRoot, $"appsettings.{builder.Environment.EnvironmentName}.json"),
         optional: true,
-        reloadOnChange: false);
+        reloadOnChange: false)
+    .AddEnvironmentVariables();
 
 builder.Services.AddQuestifyApiServices(builder.Configuration, builder.Environment);
 

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Questify.API.Security;
+using Questify.Application;
 using Questify.Application.Abstractions;
 using Questify.Infrastructure;
 using Questify.Infrastructure.Authentication;
@@ -31,6 +32,7 @@ public static class ServiceCollectionExtensions
         services
             .AddControllers()
             .Services
+            .AddApplication()
             .AddInfrastructure(configuration)
             .AddHttpContextAccessor()
             .AddScoped<ICurrentUser, CurrentUser>()
