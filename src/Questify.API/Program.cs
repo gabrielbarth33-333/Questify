@@ -1,8 +1,11 @@
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program
 {
+    private Program()
+    {
+    }
 }

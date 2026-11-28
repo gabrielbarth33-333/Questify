@@ -1,5 +1,6 @@
 namespace Questify.Domain;
 
-public sealed class DomainMarker
+public static class DomainMarker
 {
+    public const string AssemblyName = nameof(Questify.Domain);
 }
