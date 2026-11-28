@@ -4,7 +4,7 @@
 DONE_WITH_CONCERNS
 
 ## Commit Hashes
-- `38579f2` — `feat(phase-0): add application contracts and exceptions`
+- `37749b9` — `feat(phase-0): add application contracts and exceptions`
 
 ## Scope Delivered
 - Added exception contract tests:
