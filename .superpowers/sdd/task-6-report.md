@@ -55,3 +55,22 @@
 ## Concerns
 - Local `dotnet restore` without flags fails due inaccessible private feed (`NeoNuget@Local`) and NU1900; validations were completed with the same mitigation flags already used in previous tasks.
 - First `Invoke-WebRequest` attempt failed in non-interactive PowerShell mode; `-UseBasicParsing` was required for scripted smoke check.
+
+## Task 6 Review Fix (README health smoke command)
+
+### Files
+- `README.md`
+
+### Commands and outputs
+1. `Select-String` focused doc/config check:
+   - Command:
+     `Select-String -Path 'README.md' -SimpleMatch 'Invoke-WebRequest http://localhost:8080/health -UseBasicParsing'`
+   - Output: `expected-command-lines=2`
+   - Command:
+     `Select-String -Path 'README.md' -Pattern '^Invoke-WebRequest http://localhost:8080/health$'`
+   - Output: `legacy-command-lines=0`
+2. `docker compose config`
+   - Output: compose config rendered successfully for `api` and `db` services.
+
+### Commit hash
+- `4a34cb8`
