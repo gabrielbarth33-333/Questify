@@ -92,3 +92,41 @@
 
 ### Commit
 - `c0039754c6783e123cff6317e13f4e1b89d430fe` — `fix(phase-0): address whole-branch final review findings`
+
+## Task 7 Important findings remediation (this run)
+
+### Files changed
+- `global.json`
+- `src/Questify.API/Middleware/ExceptionHandlingMiddleware.cs`
+- `src/Questify.API/Extensions/ServiceCollectionExtensions.cs`
+- `tests/Questify.IntegrationTests/HealthTests.cs`
+- `README.md`
+- `Docs/RELATORIO_FASE_0.md`
+
+### Implementation commit
+- `930ae5b6822a1e5be0187652ef2603ded200c153` — `fix(phase-0): address important whole-branch findings`
+
+### Commands and outputs
+1. RED (focused middleware/config tests before production changes):
+   - `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~Questify.IntegrationTests.HealthTests"`
+   - Output: failed (`Com falha: 5, Aprovado: 7, Total: 12`) with `type` mismatch (`https://httpstatuses.io/...`) and missing `ResolveAiEvaluationPartitionKey`.
+2. Focused GREEN (after fixes, .NET 8 SDK container because host lacks 8.0.x):
+   - `docker run --rm -v "${PWD}:/workspace" -w /workspace mcr.microsoft.com/dotnet/sdk:8.0 dotnet test tests/Questify.IntegrationTests/Questify.IntegrationTests.csproj --configuration Release --filter "FullyQualifiedName~Questify.IntegrationTests.HealthTests" -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
+   - Output: `Passed! ... Failed: 0, Passed: 12, Total: 12`.
+3. Release build:
+   - `docker run --rm -v "${PWD}:/workspace" -w /workspace mcr.microsoft.com/dotnet/sdk:8.0 dotnet build --configuration Release -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
+   - Output: `Build succeeded. 0 Warning(s), 0 Error(s)`.
+4. Full unit tests:
+   - `docker run --rm -v "${PWD}:/workspace" -w /workspace mcr.microsoft.com/dotnet/sdk:8.0 dotnet test tests/Questify.UnitTests/Questify.UnitTests.csproj --configuration Release -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
+   - Output: `Passed! ... Failed: 0, Passed: 28, Total: 28`.
+5. Full integration tests:
+   - `docker run --rm -v "${PWD}:/workspace" -w /workspace mcr.microsoft.com/dotnet/sdk:8.0 dotnet test tests/Questify.IntegrationTests/Questify.IntegrationTests.csproj --configuration Release -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
+   - Output: `Passed! ... Failed: 0, Passed: 12, Total: 12`.
+6. Docker compose config:
+   - `docker compose config`
+   - Output: rendered config for `api`/`db` with healthchecks.
+7. Docker compose health smoke:
+   - `docker compose up --build -d`
+   - `Invoke-WebRequest http://localhost:8080/health -UseBasicParsing | Select-Object StatusCode, StatusDescription`
+   - `docker compose down`
+   - Output: build/up succeeded; health returned `200 OK`; stack stopped cleanly.
