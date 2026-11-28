@@ -123,4 +123,4 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQu
 - To guarantee the sixth assembly is available without a project reference, run full solution build/test first (as above), then focused architecture tests.
 
 ### Commit hash
-- `PENDING`
+- `25084e1b508f2d28d922834f9e147424bc78b8f6`
