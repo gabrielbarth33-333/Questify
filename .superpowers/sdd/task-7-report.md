@@ -87,7 +87,7 @@
 - [x] `Docs/DECISOES_PENDENTES.md` not created (no pending decision requiring separate document).
 
 ## Commit
-- `<pending>` `test(phase-0): verify foundation acceptance criteria`
+- `a0f9aba` — `test(phase-0): verify foundation acceptance criteria`
 
 ## Concerns
 - Private Azure feed `NeoNuget@Local` remains inaccessible locally and causes `NU1900` in default build/test restore paths; reproducibility depends on documented restore workaround.
