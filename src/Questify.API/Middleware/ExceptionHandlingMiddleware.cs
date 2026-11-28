@@ -56,52 +56,37 @@ public sealed class ExceptionHandlingMiddleware
 
     private static async Task WriteProblemDetailsAsync(HttpContext context, Exception exception)
     {
-        var (status, code) = MapException(exception);
+        var problem = MapException(exception);
         var traceId = ResolveTraceId(context);
 
         var payload = new
         {
-            type = $"https://httpstatuses.io/{status}",
-            title = GetTitle(status),
-            status,
-            detail = exception.Message,
-            code,
+            type = $"https://httpstatuses.io/{problem.Status}",
+            title = problem.Title,
+            status = problem.Status,
+            detail = problem.Detail,
+            code = problem.Code,
             traceId
         };
 
-        context.Response.StatusCode = status;
+        context.Response.StatusCode = problem.Status;
         context.Response.ContentType = ProblemJsonContentType;
 
         await JsonSerializer.SerializeAsync(context.Response.Body, payload, JsonOptions);
     }
 
-    private static (int Status, string Code) MapException(Exception exception)
+    private static ProblemMetadata MapException(Exception exception)
     {
         return exception switch
         {
-            ValidationException => (StatusCodes.Status400BadRequest, "validation_error"),
-            UnauthorizedException => (StatusCodes.Status401Unauthorized, "unauthorized"),
-            ForbiddenException => (StatusCodes.Status403Forbidden, "forbidden"),
-            NotFoundException => (StatusCodes.Status404NotFound, "not_found"),
-            ConflictException conflict => (StatusCodes.Status409Conflict, conflict.Code),
-            DomainException domain => (StatusCodes.Status422UnprocessableEntity, domain.Code),
-            ExternalServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "ai_evaluation_unavailable"),
-            _ => (StatusCodes.Status500InternalServerError, "internal_error")
-        };
-    }
-
-    private static string GetTitle(int statusCode)
-    {
-        return statusCode switch
-        {
-            StatusCodes.Status400BadRequest => "Bad Request",
-            StatusCodes.Status401Unauthorized => "Unauthorized",
-            StatusCodes.Status403Forbidden => "Forbidden",
-            StatusCodes.Status404NotFound => "Not Found",
-            StatusCodes.Status409Conflict => "Conflict",
-            StatusCodes.Status422UnprocessableEntity => "Unprocessable Entity",
-            StatusCodes.Status503ServiceUnavailable => "Service Unavailable",
-            _ => "Internal Server Error"
+            ValidationException validation => new ProblemMetadata(StatusCodes.Status400BadRequest, "validation_error", "Requisição inválida", validation.Message),
+            UnauthorizedException unauthorized => new ProblemMetadata(StatusCodes.Status401Unauthorized, "unauthorized", "Não autorizado", unauthorized.Message),
+            ForbiddenException forbidden => new ProblemMetadata(StatusCodes.Status403Forbidden, "forbidden", "Acesso negado", forbidden.Message),
+            NotFoundException notFound => new ProblemMetadata(StatusCodes.Status404NotFound, "not_found", "Recurso não encontrado", notFound.Message),
+            ConflictException conflict => new ProblemMetadata(StatusCodes.Status409Conflict, conflict.Code, "Conflito", conflict.Message),
+            DomainException domain => new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, domain.Code, "Regra de domínio violada", domain.Message),
+            ExternalServiceUnavailableException externalServiceUnavailable => new ProblemMetadata(StatusCodes.Status503ServiceUnavailable, "ai_evaluation_unavailable", "Serviço indisponível", externalServiceUnavailable.Message),
+            _ => CreateUnknownProblem()
         };
     }
 
@@ -116,4 +101,15 @@ public sealed class ExceptionHandlingMiddleware
 
         return context.TraceIdentifier;
     }
+
+    private static ProblemMetadata CreateUnknownProblem()
+    {
+        return new ProblemMetadata(
+            StatusCodes.Status500InternalServerError,
+            "internal_error",
+            "Erro interno do servidor",
+            "Ocorreu um erro interno inesperado. Tente novamente mais tarde.");
+    }
+
+    private sealed record ProblemMetadata(int Status, string Code, string Title, string Detail);
 }

@@ -3,7 +3,7 @@
 
 ## Entregue
 - Testes de arquitetura atualizados em `tests/Questify.UnitTests/Architecture/ProjectDependencyTests.cs` cobrindo dependências proibidas e bloqueio de referência de produção para assemblies de teste.
-- Ajuste de segurança/configuração em `appsettings.Development.json` (`Jwt:Secret` vazio, sem segredo versionado).
+- Ajustes de segurança/configuração em `appsettings.json` e `appsettings.Development.json` (`Jwt:Secret` vazio e sem senha de banco versionada).
 - Execução do gate local completo com evidências de saída.
 - Verificação manual de arquivos alterados e checagem de whitespace (`git diff --check`).
 
@@ -13,7 +13,7 @@
   - Evidência: `Aprovado ... Total: 28, Com falha: 0`.
 - Testes de integração/health:
   - `dotnet test tests\Questify.IntegrationTests --configuration Release --no-restore`
-  - Evidência: `Aprovado ... Total: 6, Com falha: 0`.
+  - Evidência: `Aprovado ... Total: 10, Com falha: 0`.
 - Build release:
   - `dotnet build --configuration Release --no-restore`
   - Evidência: `Compilação com êxito. 0 Erro(s)`.
@@ -37,6 +37,8 @@
 - Workaround aplicado **somente no restore**:
   - `dotnet restore -p:RestoreIgnoreFailedSources=true -p:RestoreTreatWarningsAsErrors=false -p:NuGetAudit=false -p:WarningsNotAsErrors=NU1801%3BNU1900`
   - restores direcionados para os projetos de teste em `Release` antes de `--no-restore`.
+- As políticas de rate limit (`auth` e `ai-evaluation`) permanecem registradas no bootstrap da API, mas não são aplicadas em endpoints nesta fase porque a Fase 0 expõe apenas `/health`.
+- Migração vazia não se aplica na Fase 0: a primeira migração EF só deve ser gerada na Fase 1, quando as entidades do domínio forem introduzidas.
 - Não foi necessário criar `Docs/DECISOES_PENDENTES.md`.
 
 ## Como validar

@@ -8,8 +8,7 @@ COPY ["src/Questify.Infrastructure/Questify.Infrastructure.csproj", "src/Questif
 RUN dotnet restore "src/Questify.API/Questify.API.csproj"
 
 COPY . .
-RUN rm -f global.json \
-    && dotnet publish "src/Questify.API/Questify.API.csproj" -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "src/Questify.API/Questify.API.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app

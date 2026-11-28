@@ -13,6 +13,7 @@ using Questify.Domain.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Questify.Application.Exceptions;
 using Xunit;
 
 namespace Questify.IntegrationTests;
@@ -53,8 +54,52 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
         context.Response.Body.Position = 0;
         var payload = await JsonDocument.ParseAsync(context.Response.Body);
 
+        Assert.Equal("Regra de domínio violada", payload.RootElement.GetProperty("title").GetString());
+        Assert.Equal("Domain rule was violated.", payload.RootElement.GetProperty("detail").GetString());
         Assert.Equal("domain_rule_broken", payload.RootElement.GetProperty("code").GetString());
         Assert.Equal("trace-test-001", payload.RootElement.GetProperty("traceId").GetString());
+    }
+
+    [Fact]
+    public async Task ValidationException_MapsTo400_WithPortugueseProblemDetails()
+    {
+        var middleware = new ExceptionHandlingMiddleware(
+            static _ => throw new ValidationException("validation_error", "Dados de entrada inválidos."));
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context, NullLogger<ExceptionHandlingMiddleware>.Instance);
+
+        context.Response.Body.Position = 0;
+        var payload = await JsonDocument.ParseAsync(context.Response.Body);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
+        Assert.Equal("Requisição inválida", payload.RootElement.GetProperty("title").GetString());
+        Assert.Equal("Dados de entrada inválidos.", payload.RootElement.GetProperty("detail").GetString());
+        Assert.Equal("validation_error", payload.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UnexpectedException_MapsTo500_WithoutLeakingOriginalMessage()
+    {
+        const string leakedMessage = "sql-password-exposed";
+        var middleware = new ExceptionHandlingMiddleware(
+            static _ => throw new InvalidOperationException(leakedMessage));
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context, NullLogger<ExceptionHandlingMiddleware>.Instance);
+
+        context.Response.Body.Position = 0;
+        var payload = await JsonDocument.ParseAsync(context.Response.Body);
+        var detail = payload.RootElement.GetProperty("detail").GetString();
+        Assert.NotNull(detail);
+
+        Assert.Equal(StatusCodes.Status500InternalServerError, context.Response.StatusCode);
+        Assert.Equal("Erro interno do servidor", payload.RootElement.GetProperty("title").GetString());
+        Assert.Equal("internal_error", payload.RootElement.GetProperty("code").GetString());
+        Assert.Equal("Ocorreu um erro interno inesperado. Tente novamente mais tarde.", detail);
+        Assert.DoesNotContain(leakedMessage, detail, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -68,6 +113,18 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
             .Build();
 
         Assert.True(string.IsNullOrWhiteSpace(configuration["Jwt:Secret"]));
+    }
+
+    [Theory]
+    [InlineData("appsettings.json")]
+    [InlineData("appsettings.Development.json")]
+    public void AppsettingsFiles_DoNotCommitDefaultDatabasePassword(string appsettingsFileName)
+    {
+        var repositoryRoot = GetRepositoryRoot();
+        var filePath = Path.Combine(repositoryRoot, appsettingsFileName);
+        var appsettingsRaw = File.ReadAllText(filePath);
+
+        Assert.DoesNotContain("Password=questify", appsettingsRaw, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
