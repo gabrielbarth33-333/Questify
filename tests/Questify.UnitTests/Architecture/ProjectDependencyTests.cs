@@ -2,6 +2,7 @@ using Questify.API;
 using Questify.Application;
 using Questify.Domain;
 using Questify.Infrastructure;
+using Questify.IntegrationTests;
 using Xunit;
 
 namespace Questify.UnitTests.Architecture;
@@ -17,10 +18,11 @@ public sealed class ProjectDependencyTests
             typeof(ApplicationMarker).Assembly,
             typeof(InfrastructureMarker).Assembly,
             typeof(ApiMarker).Assembly,
+            typeof(IntegrationTestsMarker).Assembly,
             typeof(ProjectDependencyTests).Assembly
         };
 
-        Assert.Equal(5, assemblies.Length);
+        Assert.Equal(6, assemblies.Length);
     }
 
     [Fact]

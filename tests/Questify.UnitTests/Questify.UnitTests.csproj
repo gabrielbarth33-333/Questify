@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\Questify.Application\Questify.Application.csproj" />
     <ProjectReference Include="..\..\src\Questify.Infrastructure\Questify.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Questify.API\Questify.API.csproj" />
+    <ProjectReference Include="..\Questify.IntegrationTests\Questify.IntegrationTests.csproj" />
   </ItemGroup>
 
 </Project>
