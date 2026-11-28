@@ -94,3 +94,37 @@ Aprovado! – Com falha: 0, Aprovado: 70, Ignorado: 0, Total: 70
 ## Concerns / Notes
 - Iteration range validation currently enforces `100000..1000000`; this intentionally includes 600000 and rejects weak/extreme values.
 - Future algorithm/metadata changes should use a new format version (e.g., `v2`) instead of loosening `v1`.
+
+## Task 3 Review Findings Fix (2026-11-28)
+
+### Changes Applied
+- Updated `src\Questify.Infrastructure\Authentication\PasswordHasher.cs`:
+  - `TryDecodeBase64` now requires an expected decoded length and rejects anything else.
+  - Salt decode must be exactly `16` bytes.
+  - Hash decode must be exactly `32` bytes.
+- Updated `tests\Questify.UnitTests\Infrastructure\PasswordHasherTests.cs`:
+  - Added strict check that encoded iteration segment is exactly `600000`.
+  - Added malformed-length cases for salt (`14`, `17` bytes) and hash (`29`, `30` bytes).
+
+### Validation Commands and Exact Results
+1. Focused PasswordHasher tests
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release --filter FullyQualifiedName~PasswordHasher
+```
+```text
+Aprovado!  – Com falha:     0, Aprovado:    15, Ignorado:     0, Total:    15, Duração: 239 ms - Questify.UnitTests.dll (net8.0)
+```
+
+2. Full unit test suite
+```powershell
+dotnet test tests\Questify.UnitTests --configuration Release
+```
+```text
+Aprovado!  – Com falha:     0, Aprovado:    74, Ignorado:     0, Total:    74, Duração: 380 ms - Questify.UnitTests.dll (net8.0)
+```
+
+### Self-Review (Fix Pass)
+- ✅ Review finding addressed: decoded salt/hash lengths are now exact (`16`/`32`) instead of non-empty.
+- ✅ Regression coverage added for malformed decoded lengths and fixed iteration segment check (`600000`).
+- ✅ Behavior preserved for valid hashes and invalid format handling (`false` for malformed inputs).
+- ✅ Focused and full test runs are green after the fix.

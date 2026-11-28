@@ -69,7 +69,7 @@ public sealed class PasswordHasher : IPasswordHasher
             return false;
         }
 
-        if (!TryDecodeBase64(parts[2], out var salt) || !TryDecodeBase64(parts[3], out var hash))
+        if (!TryDecodeBase64(parts[2], SaltSize, out var salt) || !TryDecodeBase64(parts[3], HashSize, out var hash))
         {
             return false;
         }
@@ -78,12 +78,12 @@ public sealed class PasswordHasher : IPasswordHasher
         return true;
     }
 
-    private static bool TryDecodeBase64(string value, out byte[] decoded)
+    private static bool TryDecodeBase64(string value, int expectedLength, out byte[] decoded)
     {
         try
         {
             decoded = Convert.FromBase64String(value);
-            return decoded.Length > 0;
+            return decoded.Length == expectedLength;
         }
         catch (FormatException)
         {
