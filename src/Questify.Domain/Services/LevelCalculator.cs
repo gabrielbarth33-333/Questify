@@ -27,7 +27,7 @@ public static class LevelCalculator
         var progressPercent = decimal.Round(
             (decimal)xpIntoLevel * 100m / xpForNextLevel,
             2,
-            MidpointRounding.ToEven);
+            MidpointRounding.AwayFromZero);
 
         return new LevelCalculationResult(
             level,
