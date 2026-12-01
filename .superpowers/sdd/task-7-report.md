@@ -81,3 +81,18 @@ O feed privado `NeoNuget@Local` continua inacessível no ambiente local e
 produz `NU1900` como erro durante o comando exigido antes do restore de
 contingência. Isso é uma limitação de infraestrutura de restauração, não uma
 falha da implementação da Fase 2.
+
+## Nota de correção do artefato de revisão
+
+O arquivo `.superpowers/sdd/task-7-review.md` foi substituído por uma narrativa
+concisa e baseada em evidências da revisão integral de `57c5249..HEAD`.
+A narrativa registra PASS/FAIL e referências concretas para invariantes,
+recorrência, XP/arredondamento, `UserProgress`, fusos/DST, quality rules e
+dependências. O artefato não contém um diff bruto.
+
+### Validação da alteração documental
+
+- `git diff --check -- .superpowers/sdd/task-7-review.md .superpowers/sdd/task-7-report.md`: sem erros.
+- Verificado que a revisão contém as sete áreas solicitadas e que não contém
+  cabeçalhos `diff --git`.
+- Nenhum arquivo de produto ou teste foi modificado por esta correção.
