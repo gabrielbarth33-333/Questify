@@ -83,7 +83,7 @@
 - Produces `Difficulty.Create(int value) -> Difficulty`.
 - Cada value object expõe `int Value { get; }`, igualdade por valor e conversão explícita para `int`.
 
-- [ ] **Step 1: Escrever os testes de fábrica e igualdade**
+- [x] **Step 1: Escrever os testes de fábrica e igualdade**
 
 ```csharp
 [Theory]
@@ -113,7 +113,7 @@ public void CreateWeight_RejectsValuesOutsideRange(int value)
 Duplicar os mesmos casos para `Difficulty`. Adicionar testes para valores iguais
 serem iguais e valores diferentes não serem iguais.
 
-- [ ] **Step 2: Executar os testes para confirmar a falha**
+- [x] **Step 2: Executar os testes para confirmar a falha**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~ValueObjects"
@@ -121,7 +121,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: falha de compilação porque `Weight` e `Difficulty` ainda não existem.
 
-- [ ] **Step 3: Implementar os value objects**
+- [x] **Step 3: Implementar os value objects**
 
 ```csharp
 namespace Questify.Domain.ValueObjects;
@@ -146,7 +146,7 @@ public readonly record struct Weight
 Implementar `Difficulty` com a mesma forma e nome de tipo correspondente.
 Não adicionar construtor público que permita criar valor inválido.
 
-- [ ] **Step 4: Executar os testes direcionados**
+- [x] **Step 4: Executar os testes direcionados**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~ValueObjects"
@@ -154,7 +154,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: todos os testes de `Weight` e `Difficulty` passam.
 
-- [ ] **Step 5: Commitar**
+- [x] **Step 5: Commitar**
 
 ```powershell
 git add src\Questify.Domain\ValueObjects tests\Questify.UnitTests\Domain\ValueObjects
@@ -177,7 +177,7 @@ git commit -m "feat: add weight and difficulty value objects"
 - Exposes `RecurrenceType Type`, `DateOnly StartDate`, `DateOnly? EndDate`, `ImmutableArray<DayOfWeek> DaysOfWeek`, `int? DayOfMonth`.
 - `RecurrenceRule` é imutável e sua igualdade considera todos os campos normalizados.
 
-- [ ] **Step 1: Escrever testes de criação válida**
+- [x] **Step 1: Escrever testes de criação válida**
 
 ```csharp
 [Fact]
@@ -215,7 +215,7 @@ public void CreateWeekly_SortsAndDeduplicatesOnlyAfterRejectingDuplicates()
 O nome do teste deve deixar claro que duplicatas não são aceitas; a entrada
 válida acima não contém duplicatas.
 
-- [ ] **Step 2: Escrever testes de todas as violações**
+- [x] **Step 2: Escrever testes de todas as violações**
 
 Cobrir:
 
@@ -248,7 +248,7 @@ Adicionar casos para `StartDate < today`, `EndDate < StartDate`, `Weekly` sem
 dias, `Weekly` com duplicatas, `Monthly` sem dia, dia menor que `1` ou maior
 que `31`, tipo inválido e parâmetros proibidos nos demais tipos.
 
-- [ ] **Step 3: Executar os testes para confirmar a falha**
+- [x] **Step 3: Executar os testes para confirmar a falha**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~RecurrenceRuleTests"
@@ -256,7 +256,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: falha de compilação porque `RecurrenceRule` e `RecurrenceType` ainda não existem.
 
-- [ ] **Step 4: Implementar a regra imutável**
+- [x] **Step 4: Implementar a regra imutável**
 
 Usar `ImmutableArray<DayOfWeek>` e normalizar a entrada em uma cópia ordenada.
 Antes de construir a coleção, comparar a quantidade original com a quantidade
@@ -273,7 +273,7 @@ Os validadores devem ser aplicados nesta ordem:
 5. dias semanais não vazios e sem repetição;
 6. dia mensal entre `1` e `31`.
 
-- [ ] **Step 5: Executar testes direcionados e a regra de exceção**
+- [x] **Step 5: Executar testes direcionados e a regra de exceção**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~RecurrenceRuleTests|FullyQualifiedName~ExceptionContractTests"
@@ -281,7 +281,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: todos os testes de recorrência e contrato de `DomainException` passam.
 
-- [ ] **Step 6: Commitar**
+- [x] **Step 6: Commitar**
 
 ```powershell
 git add src\Questify.Domain\ValueObjects\RecurrenceType.cs src\Questify.Domain\ValueObjects\RecurrenceRule.cs tests\Questify.UnitTests\Domain\ValueObjects\RecurrenceRuleTests.cs
@@ -309,7 +309,7 @@ git commit -m "feat: add recurrence rule value object"
 - Produces `IRecurrenceStrategy.XpFactor(RecurrenceRule rule) -> decimal`.
 - Produces `RecurrenceStrategyResolver.Resolve(RecurrenceType type) -> IRecurrenceStrategy`.
 
-- [ ] **Step 1: Escrever testes de ocorrência**
+- [x] **Step 1: Escrever testes de ocorrência**
 
 Cobrir `None`, `Daily`, `Weekly` e `Monthly`:
 
@@ -344,7 +344,7 @@ Adicionar testes para:
 - fatores `1.00`, `0.90`, `0.80`, `0.70` e `0.60`;
 - resolver o tipo correto e rejeitar enum inválido.
 
-- [ ] **Step 2: Executar os testes para confirmar a falha**
+- [x] **Step 2: Executar os testes para confirmar a falha**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~RecurrenceStrategyTests"
@@ -352,7 +352,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: falha de compilação porque as estratégias e o resolver ainda não existem.
 
-- [ ] **Step 3: Implementar o contrato e as estratégias**
+- [x] **Step 3: Implementar o contrato e as estratégias**
 
 ```csharp
 public interface IRecurrenceStrategy
@@ -395,7 +395,7 @@ return date.Day == expectedDay;
 O resolver será uma classe estática com `Resolve(RecurrenceType type)` e
 retornará uma instância sem estado da estratégia correspondente.
 
-- [ ] **Step 4: Executar todos os testes de recorrência**
+- [x] **Step 4: Executar todos os testes de recorrência**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~Recurrence"
@@ -403,7 +403,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: testes de `RecurrenceRule` e de todas as estratégias passam.
 
-- [ ] **Step 5: Commitar**
+- [x] **Step 5: Commitar**
 
 ```powershell
 git add src\Questify.Domain\Interfaces\IRecurrenceStrategy.cs src\Questify.Domain\Services tests\Questify.UnitTests\Domain\RecurrenceStrategyTests.cs
@@ -426,7 +426,7 @@ git commit -m "feat: add recurrence strategies"
 - Produces `XpCalculator.Calculate(Weight weight, Difficulty difficulty, RecurrenceRule rule) -> int`.
 - `LevelCalculator.Calculate(long totalXp) -> LevelCalculationResult` continua sendo a API canônica.
 
-- [ ] **Step 1: Escrever os 11 testes de XP**
+- [x] **Step 1: Escrever os 11 testes de XP**
 
 ```csharp
 [Theory]
@@ -460,7 +460,7 @@ Para os casos semanais, `CreateRule` deve criar a quantidade de dias
 correspondente ao fator do exemplo. Adicionar teste específico de
 `MidpointRounding.AwayFromZero` para `7.5 -> 8` e `52.5 -> 53`.
 
-- [ ] **Step 2: Escrever testes de propriedades**
+- [x] **Step 2: Escrever testes de propriedades**
 
 Criar testes parametrizados que enumerem `weight = 1..5`, `difficulty = 1..5`
 e todas as categorias de fator semanal:
@@ -486,7 +486,7 @@ public void Calculate_AlwaysStaysBetweenSixAndOneHundred()
 Adicionar testes de monotonicidade: mantendo dificuldade/regra, aumentar peso
 não reduz XP; mantendo peso/regra, aumentar dificuldade não reduz XP.
 
-- [ ] **Step 3: Executar os testes para confirmar a falha**
+- [x] **Step 3: Executar os testes para confirmar a falha**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~XpCalculatorTests"
@@ -494,7 +494,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: falha de compilação porque `XpCalculator` ainda não existe.
 
-- [ ] **Step 4: Implementar o cálculo**
+- [x] **Step 4: Implementar o cálculo**
 
 ```csharp
 namespace Questify.Domain.Services;
@@ -535,7 +535,7 @@ Consolidar `LevelCalculator` para manter `long`, nível máximo 100 e
 `progressPercent` com duas casas. Os testes devem cobrir XP `0`, `99`, `100`,
 `299`, `300`, `4_499`, `4_500`, `495_000` e `1_000_000`.
 
-- [ ] **Step 5: Executar XP, nível e quality rules**
+- [x] **Step 5: Executar XP, nível e quality rules**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~XpCalculatorTests|FullyQualifiedName~LevelCalculatorTests|FullyQualifiedName~QualityRulesTests"
@@ -543,7 +543,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: todos os testes passam.
 
-- [ ] **Step 6: Commitar**
+- [x] **Step 6: Commitar**
 
 ```powershell
 git add src\Questify.Domain\Services tests\Questify.UnitTests\Domain
@@ -566,7 +566,7 @@ git commit -m "feat: add xp calculator and domain level rules"
 - Produces `UserProgress.RegisterActivityDay(DateOnly activityDate) -> void`.
 - Produces `ProgressUpdateResult(long PreviousTotalXp, long CurrentTotalXp, int PreviousLevel, int CurrentLevel, bool LeveledUp)`.
 
-- [ ] **Step 1: Escrever testes de `AddXp`**
+- [x] **Step 1: Escrever testes de `AddXp`**
 
 ```csharp
 [Fact]
@@ -590,7 +590,7 @@ public void AddXp_UpdatesTotalXpLevelAndReportsLevelUp()
 Adicionar casos para XP zero, XP negativo, vários incrementos, overflow de
 `long`, nível máximo sem queda e `UpdatedAt` em UTC.
 
-- [ ] **Step 2: Escrever testes de `RegisterActivityDay`**
+- [x] **Step 2: Escrever testes de `RegisterActivityDay`**
 
 Cobrir:
 
@@ -614,7 +614,7 @@ public void RegisterActivityDay_ConsecutiveDaysIncrementCurrentAndLongest()
 Adicionar casos para mesma data, data anterior ignorada, quebra reiniciando
 em `1`, atualização de maior streak e primeira atividade sem data anterior.
 
-- [ ] **Step 3: Executar os testes para confirmar a falha**
+- [x] **Step 3: Executar os testes para confirmar a falha**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~UserProgressTests"
@@ -622,7 +622,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: falha de compilação porque os métodos e `ProgressUpdateResult` ainda não existem.
 
-- [ ] **Step 4: Implementar `ProgressUpdateResult` e os métodos**
+- [x] **Step 4: Implementar `ProgressUpdateResult` e os métodos**
 
 ```csharp
 namespace Questify.Domain.Services;
@@ -650,7 +650,7 @@ repetição da mesma data, incrementar somente quando a data for exatamente um
 dia depois e reiniciar em `1` nos demais casos. Atualizar
 `LongestStreak = Math.Max(LongestStreak, CurrentStreak)`.
 
-- [ ] **Step 5: Executar a suíte de domínio**
+- [x] **Step 5: Executar a suíte de domínio**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~Domain"
@@ -658,7 +658,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: todos os testes de domínio passam.
 
-- [ ] **Step 6: Commitar**
+- [x] **Step 6: Commitar**
 
 ```powershell
 git add src\Questify.Domain\Entities\UserProgress.cs src\Questify.Domain\Services\ProgressUpdateResult.cs tests\Questify.UnitTests\Domain\UserProgressTests.cs
@@ -678,7 +678,7 @@ git commit -m "feat: add xp and streak progression to user progress"
 
 - Produces `LocalDateCalculator.GetDate(TimeProvider timeProvider, string timeZoneId) -> DateOnly`.
 
-- [ ] **Step 1: Escrever testes com `FakeTimeProvider`**
+- [x] **Step 1: Escrever testes com `FakeTimeProvider`**
 
 ```csharp
 [Fact]
@@ -697,7 +697,7 @@ Adicionar testes para `America/Sao_Paulo`, `Asia/Tokyo` e
 `Pacific/Auckland`, virada de dia em sentidos opostos, `America/New_York` no
 horário de verão e identificador inválido.
 
-- [ ] **Step 2: Executar os testes para confirmar a falha**
+- [x] **Step 2: Executar os testes para confirmar a falha**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~LocalDateCalculatorTests"
@@ -705,7 +705,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: falha de compilação porque `LocalDateCalculator` ainda não existe.
 
-- [ ] **Step 3: Implementar resolução de timezone e data local**
+- [x] **Step 3: Implementar resolução de timezone e data local**
 
 ```csharp
 public static DateOnly GetDate(TimeProvider timeProvider, string timeZoneId)
@@ -728,7 +728,7 @@ Windows e Windows → IANA, capturando somente `TimeZoneNotFoundException` e
 `InvalidTimeZoneException`. Se nenhuma resolução funcionar, lançar
 `ArgumentException` com `timeZoneId`.
 
-- [ ] **Step 4: Executar testes de data e domínio**
+- [x] **Step 4: Executar testes de data e domínio**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~LocalDateCalculatorTests|FullyQualifiedName~Domain"
@@ -736,7 +736,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: todos os testes passam.
 
-- [ ] **Step 5: Commitar**
+- [x] **Step 5: Commitar**
 
 ```powershell
 git add src\Questify.Domain\Services\LocalDateCalculator.cs tests\Questify.UnitTests\Domain\LocalDateCalculatorTests.cs
@@ -752,7 +752,7 @@ git commit -m "feat: add deterministic local date calculator"
 - Modify: `Docs\FASE_2_DESIGN.md` somente para registrar decisões aprovadas durante a execução.
 - Modify: `Docs\FASE_2_IMPLEMENTATION_PLAN.md` para marcar os passos concluídos.
 
-- [ ] **Step 1: Executar toda a suíte unitária em Release**
+- [x] **Step 1: Executar toda a suíte unitária em Release**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore
@@ -760,7 +760,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: todos os testes passam.
 
-- [ ] **Step 2: Compilar os projetos**
+- [x] **Step 2: Compilar os projetos**
 
 ```powershell
 dotnet build src\Questify.Domain\Questify.Domain.csproj --configuration Release --no-restore
@@ -769,7 +769,7 @@ dotnet build tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration 
 
 Expected: compilação sem erros ou avisos.
 
-- [ ] **Step 3: Validar higiene do diff**
+- [x] **Step 3: Validar higiene do diff**
 
 ```powershell
 git diff --check
@@ -780,7 +780,7 @@ Confirmar que somente Domain, testes unitários e os documentos da Fase 2 foram
 alterados; nenhuma migração, dependência externa, segredo, `bin` ou `obj` foi
 adicionado.
 
-- [ ] **Step 4: Executar revisão ampla**
+- [x] **Step 4: Executar revisão ampla**
 
 Criar um pacote de revisão desde o commit `57c5249` até `HEAD` e revisar:
 
@@ -791,7 +791,7 @@ Criar um pacote de revisão desde o commit `57c5249` até `HEAD` e revisar:
 - fusos e horário de verão;
 - quality rules e ausência de dependências externas.
 
-- [ ] **Step 5: Marcar o todo da Fase 2 como concluído**
+- [x] **Step 5: Marcar o todo da Fase 2 como concluído**
 
 Após todos os testes e a revisão ampla passarem, atualizar o todo
 `phase-2-domain-core` para `done` com os números reais de testes e commits.
