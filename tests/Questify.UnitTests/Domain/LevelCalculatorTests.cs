@@ -13,6 +13,7 @@ public sealed class LevelCalculatorTests
     [InlineData(299L, 2, 199L, 200L, 99.5)]
     [InlineData(300L, 3, 0L, 300L, 0)]
     [InlineData(4499L, 9, 899L, 900L, 99.89)]
+    [InlineData(2801L, 8, 1L, 800L, 0.12)]
     [InlineData(4500L, 10, 0L, 1000L, 0)]
     [InlineData(495000L, 100, 0L, null, null)]
     [InlineData(1000000L, 100, 505000L, null, null)]
