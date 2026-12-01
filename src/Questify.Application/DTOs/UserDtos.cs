@@ -11,11 +11,17 @@ public sealed record UserProfileResponse(
     string DisplayName,
     string TimeZoneId);
 
-public sealed record UserProgressResponse(
-    long TotalXp,
-    int Level,
-    long XpIntoLevel,
-    long? XpForNextLevel,
-    decimal? ProgressPercent,
-    int CurrentStreak,
-    int LongestStreak);
+public sealed record UserProgressResponse
+{
+    public UserProgressResponse()
+    {
+    }
+
+    public long TotalXp { get; init; }
+    public int Level { get; init; }
+    public long XpIntoLevel { get; init; }
+    public long? XpForNextLevel { get; init; }
+    public decimal? ProgressPercent { get; init; }
+    public int CurrentStreak { get; init; }
+    public int LongestStreak { get; init; }
+}

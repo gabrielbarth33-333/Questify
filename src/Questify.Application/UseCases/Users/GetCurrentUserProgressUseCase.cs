@@ -46,14 +46,16 @@ public sealed class GetCurrentUserProgressUseCase
             progress.LastActiveDate,
             localDate);
 
-        return new UserProgressResponse(
-            progress.TotalXp,
-            level.Level,
-            level.XpIntoLevel,
-            level.XpForNextLevel,
-            level.ProgressPercent,
-            currentStreak,
-            progress.LongestStreak);
+        return new UserProgressResponse
+        {
+            TotalXp = progress.TotalXp,
+            Level = level.Level,
+            XpIntoLevel = level.XpIntoLevel,
+            XpForNextLevel = level.XpForNextLevel,
+            ProgressPercent = level.ProgressPercent,
+            CurrentStreak = currentStreak,
+            LongestStreak = progress.LongestStreak
+        };
     }
 
     private void EnsureAuthenticated()
