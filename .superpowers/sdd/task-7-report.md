@@ -96,3 +96,14 @@ dependências. O artefato não contém um diff bruto.
 - Verificado que a revisão contém as sete áreas solicitadas e que não contém
   cabeçalhos `diff --git`.
 - Nenhum arquivo de produto ou teste foi modificado por esta correção.
+
+### Correção de atribuição de commits (baixa severidade)
+
+A linha de value objects do artefato de revisão atribuía incorretamente os
+testes. Atribuição factual corrigida:
+
+- Testes de `Weight` e `Difficulty`: commit `41e6099`.
+- Testes de `RecurrenceRule`: commit `66e2100`.
+- Testes de estratégias de recorrência (`RecurrenceStrategyTests.cs`): commit `e7cdec1`.
+
+Apenas documentação foi alterada.
