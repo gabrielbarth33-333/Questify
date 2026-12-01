@@ -494,6 +494,10 @@ git commit -m "feat: add profile and progress use cases"
 
 ### Task 3: Estender persistência para perfil e progresso
 
+> **Decisão de execução:** esta tarefa cria os testes HTTP de validação da
+> persistência antes do controller. Eles podem falhar com `404` até a Task 4;
+> serão reexecutados após a implementação dos endpoints.
+
 **Files:**
 
 - Test: `tests\Questify.IntegrationTests\UserProfileTests.cs`
