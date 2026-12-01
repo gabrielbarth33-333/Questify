@@ -319,6 +319,8 @@ git commit -m "feat: add profile progress domain calculations"
 - Create: `src\Questify.Application\UseCases\Users\GetCurrentUserProgressUseCase.cs`
 - Modify: `src\Questify.Application\Validators\RegisterUserValidator.cs`
 - Modify: `src\Questify.Application\DependencyInjection.cs`
+- Modify: `src\Questify.Domain\Interfaces\IUserRepository.cs` — adicionar as consultas por usuário usadas pelos casos de uso.
+- Modify: `src\Questify.Infrastructure\Repositories\UserRepository.cs` — implementar as consultas rastreadas.
 - Test: `tests\Questify.UnitTests\Application\UpdateUserProfileValidatorTests.cs`
 - Test: `tests\Questify.UnitTests\Application\CurrentUserUseCaseTests.cs`
 
@@ -494,8 +496,6 @@ git commit -m "feat: add profile and progress use cases"
 
 **Files:**
 
-- Modify: `src\Questify.Domain\Interfaces\IUserRepository.cs`
-- Modify: `src\Questify.Infrastructure\Repositories\UserRepository.cs`
 - Test: `tests\Questify.IntegrationTests\UserProfileTests.cs`
 
 **Interfaces:**
@@ -536,9 +536,9 @@ dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --f
 
 Expected: falha de compilação ou `404`, pois os métodos do repositório e os endpoints ainda não existem.
 
-- [ ] **Step 3: Estender `IUserRepository`**
+- [ ] **Step 3: Validar o contrato de persistência já criado na Task 2**
 
-Adicionar:
+Confirmar que a Task 2 adicionou ao contrato:
 
 ```csharp
 Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken);
@@ -548,9 +548,9 @@ Task<UserProgress?> FindProgressByUserIdAsync(
     CancellationToken cancellationToken);
 ```
 
-- [ ] **Step 4: Implementar consultas rastreadas no `UserRepository`**
+- [ ] **Step 4: Validar as consultas rastreadas no `UserRepository`**
 
-Adicionar:
+Confirmar que a Task 2 implementou:
 
 ```csharp
 public Task<User?> FindByIdAsync(
