@@ -842,7 +842,7 @@ git commit -m "test: cover user profile and progress flows"
 - Modify: `Docs\FASE_1_DELIVERY_2_DESIGN.md` somente se a implementação exigir registrar uma decisão já aprovada.
 - Modify: `Docs\FASE_1_DELIVERY_2_IMPLEMENTATION_PLAN.md` para marcar os passos concluídos durante a execução.
 
-- [ ] **Step 1: Executar todos os testes unitários**
+- [x] **Step 1: Executar todos os testes unitários**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore
@@ -850,7 +850,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: todos os testes unitários passam.
 
-- [ ] **Step 2: Executar todos os testes de integração**
+- [x] **Step 2: Executar todos os testes de integração**
 
 ```powershell
 dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --configuration Release --no-restore
@@ -858,7 +858,7 @@ dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --c
 
 Expected: todos os testes de integração passam com PostgreSQL/Testcontainers.
 
-- [ ] **Step 3: Executar build e validações de infraestrutura**
+- [x] **Step 3: Executar build e validações de infraestrutura**
 
 ```powershell
 dotnet build 26E4_3.slnx --configuration Release --no-restore
@@ -868,7 +868,11 @@ git diff --check
 
 Expected: build sem erros, configuração Docker válida e nenhum erro de whitespace.
 
-- [ ] **Step 4: Revisar o diff**
+- Observação da execução: `26E4_3.slnx` não foi aceito pelo SDK atual (`MSB4068`).
+  Os seis projetos foram compilados individualmente em `Release` sem erros;
+  `docker compose config` e `git diff --check` também passaram.
+
+- [x] **Step 4: Revisar o diff**
 
 ```powershell
 git status --short
