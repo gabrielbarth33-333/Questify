@@ -66,6 +66,27 @@ public sealed class User
         };
     }
 
+    public void UpdateProfile(
+        string displayName,
+        string timeZoneId,
+        DateTimeOffset now)
+    {
+        ValidateRequired(displayName, nameof(displayName), "Display name is required.");
+        ValidateRequired(timeZoneId, nameof(timeZoneId), "Time zone is required.");
+
+        var normalizedDisplayName = displayName.Trim();
+        if (normalizedDisplayName.Length is < 2 or > 60)
+        {
+            throw new ArgumentException("Display name format is invalid.", nameof(displayName));
+        }
+
+        ValidateTimeZoneId(timeZoneId);
+
+        DisplayName = normalizedDisplayName;
+        TimeZoneId = timeZoneId.Trim();
+        UpdatedAt = now.UtcDateTime;
+    }
+
     private static void ValidateRequired(string value, string paramName, string message)
     {
         if (string.IsNullOrWhiteSpace(value))

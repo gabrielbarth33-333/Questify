@@ -164,4 +164,65 @@ public sealed class UserTests
 
         Assert.Equal("timeZoneId", exception.ParamName);
     }
+
+    [Fact]
+    public void UpdateProfile_UpdatesEditableFieldsAndUpdatedAtInUtc()
+    {
+        var createdAt = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
+        var updatedAt = new DateTimeOffset(2026, 12, 1, 21, 30, 0, TimeSpan.FromHours(-3));
+        var user = User.Create(
+            "ana@example.com",
+            "ana.silva",
+            "Ana Silva",
+            "v1.hash",
+            "America/Sao_Paulo",
+            createdAt);
+
+        user.UpdateProfile("  Ana Silva Souza  ", "  America/New_York  ", updatedAt);
+
+        Assert.Equal("Ana Silva Souza", user.DisplayName);
+        Assert.Equal("America/New_York", user.TimeZoneId);
+        Assert.Equal(createdAt.UtcDateTime, user.CreatedAt);
+        Assert.Equal(updatedAt.UtcDateTime, user.UpdatedAt);
+    }
+
+    [Theory]
+    [InlineData("A")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")]
+    public void UpdateProfile_RejectsInvalidDisplayName(string displayName)
+    {
+        var user = User.Create(
+            "ana@example.com",
+            "ana.silva",
+            "Ana Silva",
+            "v1.hash",
+            "America/Sao_Paulo",
+            DateTimeOffset.UtcNow);
+
+        var exception = Assert.Throws<ArgumentException>(() => user.UpdateProfile(
+            displayName,
+            "America/Sao_Paulo",
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("displayName", exception.ParamName);
+    }
+
+    [Fact]
+    public void UpdateProfile_RejectsInvalidTimeZoneId()
+    {
+        var user = User.Create(
+            "ana@example.com",
+            "ana.silva",
+            "Ana Silva",
+            "v1.hash",
+            "America/Sao_Paulo",
+            DateTimeOffset.UtcNow);
+
+        var exception = Assert.Throws<ArgumentException>(() => user.UpdateProfile(
+            "Ana Silva",
+            "Invalid/Timezone",
+            DateTimeOffset.UtcNow));
+
+        Assert.Equal("timeZoneId", exception.ParamName);
+    }
 }
