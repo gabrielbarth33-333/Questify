@@ -24,6 +24,6 @@ public sealed class MonthlyRecurrenceStrategy : IRecurrenceStrategy
     public decimal XpFactor(RecurrenceRule rule)
     {
         RecurrenceStrategyValidation.RequireType(rule, RecurrenceType.Monthly);
-        return 0.70m;
+        return 1.00m;
     }
 }

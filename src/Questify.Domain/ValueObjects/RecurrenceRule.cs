@@ -84,7 +84,7 @@ public sealed record RecurrenceRule
 
     private static void ValidateType(RecurrenceType type)
     {
-        if (!Enum.IsDefined(type) || type == RecurrenceType.None)
+        if (!Enum.IsDefined(type))
         {
             throw Invalid("The recurrence type is invalid.");
         }
@@ -113,10 +113,14 @@ public sealed record RecurrenceRule
         IReadOnlyCollection<DayOfWeek> days,
         int? dayOfMonth)
     {
-        if (type == RecurrenceType.Daily
-            && (endDate is not null || days.Count > 0 || dayOfMonth is not null))
+        if (type == RecurrenceType.None)
         {
-            throw Invalid("Daily recurrence does not accept additional parameters.");
+            ValidateNoneParameters(endDate, days, dayOfMonth);
+        }
+
+        if (type == RecurrenceType.Daily)
+        {
+            ValidateDailyParameters(days, dayOfMonth);
         }
 
         if (type == RecurrenceType.Weekly && dayOfMonth is not null)
@@ -127,6 +131,27 @@ public sealed record RecurrenceRule
         if (type == RecurrenceType.Monthly && days.Count > 0)
         {
             throw Invalid("Monthly recurrence does not accept days of week.");
+        }
+    }
+
+    private static void ValidateNoneParameters(
+        DateOnly? endDate,
+        IReadOnlyCollection<DayOfWeek> days,
+        int? dayOfMonth)
+    {
+        if (endDate is not null || days.Count > 0 || dayOfMonth is not null)
+        {
+            throw Invalid("None recurrence does not accept additional parameters.");
+        }
+    }
+
+    private static void ValidateDailyParameters(
+        IReadOnlyCollection<DayOfWeek> days,
+        int? dayOfMonth)
+    {
+        if (days.Count > 0 || dayOfMonth is not null)
+        {
+            throw Invalid("Daily recurrence does not accept days of week or a day of month.");
         }
     }
 

@@ -38,7 +38,6 @@ public sealed class RecurrenceRuleTests
     }
 
     [Theory]
-    [InlineData(RecurrenceType.None)]
     [InlineData((RecurrenceType)99)]
     public void Create_RejectsInvalidTypes(RecurrenceType type)
     {
@@ -67,10 +66,48 @@ public sealed class RecurrenceRuleTests
     }
 
     [Fact]
-    public void Create_RejectsEndDateForDaily()
+    public void Create_AllowsEndDateForDaily()
+    {
+        var rule = RecurrenceRule.Create(
+            RecurrenceType.Daily,
+            new DateOnly(2026, 12, 1),
+            new DateOnly(2026, 12, 2),
+            null,
+            null,
+            new DateOnly(2026, 12, 1));
+
+        Assert.Equal(new DateOnly(2026, 12, 2), rule.EndDate);
+    }
+
+    [Fact]
+    public void Create_AllowsNoneWithoutAdditionalParameters()
+    {
+        var rule = RecurrenceRule.Create(
+            RecurrenceType.None,
+            new DateOnly(2026, 12, 1),
+            null,
+            null,
+            null,
+            new DateOnly(2026, 12, 1));
+
+        Assert.Equal(RecurrenceType.None, rule.Type);
+    }
+
+    [Theory]
+    [MemberData(nameof(NoneAdditionalParameters))]
+    public void Create_RejectsAdditionalParametersForNone(
+        DateOnly? endDate,
+        IEnumerable<DayOfWeek>? days,
+        int? dayOfMonth)
     {
         var exception = Assert.Throws<DomainException>(() =>
-            RecurrenceRule.Create(RecurrenceType.Daily, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 2), null, null, new DateOnly(2026, 12, 1)));
+            RecurrenceRule.Create(
+                RecurrenceType.None,
+                new DateOnly(2026, 12, 1),
+                endDate,
+                days,
+                dayOfMonth,
+                new DateOnly(2026, 12, 1)));
 
         AssertInvalidRecurrence(exception);
     }
@@ -135,4 +172,11 @@ public sealed class RecurrenceRuleTests
     {
         Assert.Equal("invalid_recurrence", exception.Code);
     }
+
+    public static IEnumerable<object?[]> NoneAdditionalParameters =>
+    [
+        [new DateOnly(2026, 12, 2), null, null],
+        [null, new[] { DayOfWeek.Monday }, null],
+        [null, null, 1]
+    ];
 }

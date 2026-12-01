@@ -22,6 +22,13 @@ public sealed class WeeklyRecurrenceStrategy : IRecurrenceStrategy
     public decimal XpFactor(RecurrenceRule rule)
     {
         RecurrenceStrategyValidation.RequireType(rule, RecurrenceType.Weekly);
-        return 0.80m;
+        return rule.DaysOfWeek.Length switch
+        {
+            1 => 0.90m,
+            <= 3 => 0.80m,
+            <= 6 => 0.70m,
+            7 => 0.60m,
+            _ => throw new ArgumentException("Weekly recurrence must contain at most seven days.", nameof(rule))
+        };
     }
 }

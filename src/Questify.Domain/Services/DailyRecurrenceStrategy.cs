@@ -20,6 +20,6 @@ public sealed class DailyRecurrenceStrategy : IRecurrenceStrategy
     public decimal XpFactor(RecurrenceRule rule)
     {
         RecurrenceStrategyValidation.RequireType(rule, RecurrenceType.Daily);
-        return 0.90m;
+        return 0.60m;
     }
 }
