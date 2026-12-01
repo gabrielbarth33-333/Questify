@@ -16,6 +16,10 @@ public interface IUserRepository
 
     Task<User?> FindByLoginAsync(string emailOrUsername, CancellationToken cancellationToken);
 
+    Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<UserProgress?> FindProgressByUserIdAsync(Guid userId, CancellationToken cancellationToken);
+
     Task AddAsync(User user, CancellationToken cancellationToken);
 
     Task AddProgressAsync(UserProgress progress, CancellationToken cancellationToken);

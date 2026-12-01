@@ -30,6 +30,12 @@ public sealed class UserRepository(QuestifyDbContext dbContext) : IUserRepositor
             cancellationToken);
     }
 
+    public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken) =>
+        dbContext.Users.SingleOrDefaultAsync(user => user.Id == userId, cancellationToken);
+
+    public Task<UserProgress?> FindProgressByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
+        dbContext.UserProgresses.SingleOrDefaultAsync(progress => progress.UserId == userId, cancellationToken);
+
     public Task AddAsync(User user, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);

@@ -18,6 +18,8 @@ public sealed class AuthenticationContractTests
         AssertMethod(contract, nameof(IUserRepository.ExistsByEmailAsync), typeof(Task<bool>), typeof(string), typeof(CancellationToken));
         AssertMethod(contract, nameof(IUserRepository.ExistsByUsernameAsync), typeof(Task<bool>), typeof(string), typeof(CancellationToken));
         AssertMethod(contract, nameof(IUserRepository.FindByLoginAsync), typeof(Task<User>), typeof(string), typeof(CancellationToken));
+        AssertMethod(contract, nameof(IUserRepository.FindByIdAsync), typeof(Task<User>), typeof(Guid), typeof(CancellationToken));
+        AssertMethod(contract, nameof(IUserRepository.FindProgressByUserIdAsync), typeof(Task<UserProgress>), typeof(Guid), typeof(CancellationToken));
         AssertMethod(contract, nameof(IUserRepository.AddAsync), typeof(Task), typeof(User), typeof(CancellationToken));
         AssertMethod(contract, nameof(IUserRepository.ClassifyRegistrationConflict), typeof(UserRegistrationConflict?), typeof(Exception));
     }

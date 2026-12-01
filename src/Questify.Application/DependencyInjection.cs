@@ -11,6 +11,9 @@ public static class ApplicationServiceCollectionExtensions
 
         services.AddScoped<RegisterUserUseCase>();
         services.AddScoped<LoginUseCase>();
+        services.AddScoped<GetCurrentUserProfileUseCase>();
+        services.AddScoped<UpdateCurrentUserProfileUseCase>();
+        services.AddScoped<GetCurrentUserProgressUseCase>();
 
         return services;
     }

@@ -93,59 +93,9 @@ public static partial class RegisterUserValidator
 
     private static void ValidateTimeZoneId(string timeZoneId)
     {
-        if (!IsValidIanaTimeZone(timeZoneId))
+        if (!TimeZoneIdValidator.IsValid(timeZoneId))
         {
             throw new ValidationException("validation_error", "Time zone inválido.");
-        }
-    }
-
-    private static bool IsValidIanaTimeZone(string timeZoneId)
-    {
-        if (string.IsNullOrWhiteSpace(timeZoneId))
-        {
-            return false;
-        }
-
-        return HasWindowsMapping(timeZoneId) || IsKnownIanaId(timeZoneId);
-    }
-
-    [SuppressMessage("Reliability", "CA1416:Validate platform compatibility", Justification = "TryConvertIanaIdToWindowsId is used only for validation fallback.")]
-    private static bool HasWindowsMapping(string timeZoneId)
-    {
-        try
-        {
-            if (TimeZoneInfo.TryConvertIanaIdToWindowsId(timeZoneId, out var windowsId)
-                && !string.IsNullOrWhiteSpace(windowsId))
-            {
-                return true;
-            }
-        }
-        catch (InvalidTimeZoneException)
-        {
-            return false;
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return false;
-        }
-
-        return false;
-    }
-
-    private static bool IsKnownIanaId(string timeZoneId)
-    {
-        try
-        {
-            _ = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-            return timeZoneId.Contains('/', StringComparison.Ordinal);
-        }
-        catch (InvalidTimeZoneException)
-        {
-            return false;
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return false;
         }
     }
 
