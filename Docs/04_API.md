@@ -129,6 +129,35 @@ Não há cabeçalho de idempotência. A unicidade é natural: concluir a mesma o
 | GET | `/users/me/invitations` | Convites pendentes (não expirados) recebidos | 200 |
 | GET | `/achievements` | Catálogo de conquistas | 200 |
 
+### `GET /users/me`
+
+```json
+{
+  "id": "5c08689a-ec6f-4d4a-9df5-6dca5cb64818",
+  "email": "ana@exemplo.com",
+  "username": "ana.silva",
+  "displayName": "Ana Silva",
+  "timeZoneId": "America/Sao_Paulo"
+}
+```
+
+Erros: `401` para ausência ou invalidade do token Bearer.
+
+### `PUT /users/me`
+
+Request:
+
+```json
+{
+  "displayName": "Ana Silva",
+  "timeZoneId": "America/Sao_Paulo"
+}
+```
+
+Resposta `200`: mesmo payload de `GET /users/me`.
+
+Erros: `400` para campos inválidos e `401` para ausência ou invalidade do token Bearer.
+
 ### `GET /users/me/progress`
 
 ```json
@@ -144,6 +173,7 @@ Não há cabeçalho de idempotência. A unicidade é natural: concluir a mesma o
 ```
 
 No nível 100: `xpForNextLevel` e `progressPercent` são `null`. `currentStreak` é o streak **efetivo** (seção 5 de `03`).
+Erros: `401` para ausência ou invalidade do token Bearer.
 
 ### `GET /users/me/agenda`
 
