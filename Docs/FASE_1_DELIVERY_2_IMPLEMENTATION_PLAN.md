@@ -888,7 +888,7 @@ Confirmar que:
 - os endpoints usam somente o usuário autenticado;
 - `progressPercent` e timezone seguem o contrato.
 
-- [ ] **Step 5: Marcar o todo da entrega como concluído**
+- [x] **Step 5: Marcar o todo da entrega como concluído**
 
 Após todos os testes passarem, atualizar o todo `phase-1-delivery-2` para
 `done` com a evidência dos comandos executados. Não marcar como concluído
