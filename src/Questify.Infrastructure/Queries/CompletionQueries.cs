@@ -15,21 +15,23 @@ public sealed class CompletionQueries(QuestifyDbContext dbContext) : ICompletion
         var page = NormalizePage(filter.Page);
         var query = ApplyFilter(filter);
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(completion => completion.CompletedAt)
-            .ThenByDescending(completion => completion.Id)
-            .Skip(page.Skip)
-            .Take(page.PageSize)
-            .Select(completion => new CompletionHistoryItem(
-                completion.Id,
-                completion.ActivityId,
-                completion.OccurrenceDate,
-                completion.CompletedAt,
-                completion.CompletedOnLocalDate,
-                completion.XpAwarded,
-                completion.DurationMinutesSnapshot,
-                completion.CategorySnapshot))
-            .ToListAsync(cancellationToken);
+        var items = page.Skip is null
+            ? []
+            : await query
+                .OrderByDescending(completion => completion.CompletedAt)
+                .ThenByDescending(completion => completion.Id)
+                .Skip(page.Skip.Value)
+                .Take(page.PageSize)
+                .Select(completion => new CompletionHistoryItem(
+                    completion.Id,
+                    completion.ActivityId,
+                    completion.OccurrenceDate,
+                    completion.CompletedAt,
+                    completion.CompletedOnLocalDate,
+                    completion.XpAwarded,
+                    completion.DurationMinutesSnapshot,
+                    completion.CategorySnapshot))
+                .ToListAsync(cancellationToken);
 
         return new PagedResult<CompletionHistoryItem>(
             items,
@@ -62,9 +64,10 @@ public sealed class CompletionQueries(QuestifyDbContext dbContext) : ICompletion
         return query;
     }
 
-    private static (int Page, int PageSize, int Skip) NormalizePage(PageRequest page)
+    private static (int Page, int PageSize, int? Skip) NormalizePage(PageRequest page)
     {
         var pageSize = Math.Clamp(page.PageSize, 1, 100);
-        return (page.Page, pageSize, checked((page.Page - 1) * pageSize));
+        var skip = ((long)page.Page - 1) * pageSize;
+        return (page.Page, pageSize, skip > int.MaxValue ? null : (int)skip);
     }
 }

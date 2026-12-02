@@ -15,18 +15,20 @@ public sealed class XpTransactionQueries(QuestifyDbContext dbContext) : IXpTrans
         var page = NormalizePage(filter.Page);
         var query = ApplyFilter(filter);
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(transaction => transaction.OccurredAt)
-            .ThenByDescending(transaction => transaction.Id)
-            .Skip(page.Skip)
-            .Take(page.PageSize)
-            .Select(transaction => new XpTransactionHistoryItem(
-                transaction.Id,
-                transaction.Type,
-                transaction.Amount,
-                transaction.SourceCompletionId,
-                transaction.OccurredAt))
-            .ToListAsync(cancellationToken);
+        var items = page.Skip is null
+            ? []
+            : await query
+                .OrderByDescending(transaction => transaction.OccurredAt)
+                .ThenByDescending(transaction => transaction.Id)
+                .Skip(page.Skip.Value)
+                .Take(page.PageSize)
+                .Select(transaction => new XpTransactionHistoryItem(
+                    transaction.Id,
+                    transaction.Type,
+                    transaction.Amount,
+                    transaction.SourceCompletionId,
+                    transaction.OccurredAt))
+                .ToListAsync(cancellationToken);
 
         return new PagedResult<XpTransactionHistoryItem>(
             items,
@@ -48,7 +50,7 @@ public sealed class XpTransactionQueries(QuestifyDbContext dbContext) : IXpTrans
                 transaction.OccurredAt >= fromUtc);
         }
 
-        if (filter.To is { } to)
+        if (filter.To is { } to && to != DateOnly.MaxValue)
         {
             var toUtcExclusive = ToUtcStart(to.AddDays(1));
             query = query.Where(transaction =>
@@ -58,10 +60,11 @@ public sealed class XpTransactionQueries(QuestifyDbContext dbContext) : IXpTrans
         return query;
     }
 
-    private static (int Page, int PageSize, int Skip) NormalizePage(PageRequest page)
+    private static (int Page, int PageSize, int? Skip) NormalizePage(PageRequest page)
     {
         var pageSize = Math.Clamp(page.PageSize, 1, 100);
-        return (page.Page, pageSize, checked((page.Page - 1) * pageSize));
+        var skip = ((long)page.Page - 1) * pageSize;
+        return (page.Page, pageSize, skip > int.MaxValue ? null : (int)skip);
     }
 
     private static DateTime ToUtcStart(DateOnly date) =>

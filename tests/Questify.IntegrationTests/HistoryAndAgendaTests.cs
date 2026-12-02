@@ -111,6 +111,57 @@ public sealed class HistoryAndAgendaTests : IClassFixture<QuestifyApiFactory>, I
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
+    [Fact]
+    public async Task CompletionHistory_WhenPageIsBeyondSkipRange_ReturnsEmptyPage()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+
+        using var response = await client.GetAsync(
+            new Uri(
+                "/api/v1/users/me/completions?page=2147483647&pageSize=100",
+                UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.Equal(2147483647, body!.RootElement.GetProperty("page").GetInt32());
+        Assert.Equal(100, body.RootElement.GetProperty("pageSize").GetInt32());
+        Assert.Equal(0, body.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Empty(body.RootElement.GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task XpHistory_WhenPageIsBeyondSkipRange_ReturnsEmptyPage()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+
+        using var response = await client.GetAsync(
+            new Uri(
+                "/api/v1/users/me/xp-transactions?page=2147483647&pageSize=100",
+                UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.Equal(2147483647, body!.RootElement.GetProperty("page").GetInt32());
+        Assert.Equal(100, body.RootElement.GetProperty("pageSize").GetInt32());
+        Assert.Equal(0, body.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Empty(body.RootElement.GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task XpHistory_AllowsDateOnlyMaxValueAsInclusiveUpperBound()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+
+        using var response = await client.GetAsync(
+            new Uri(
+                "/api/v1/users/me/xp-transactions?to=9999-12-31",
+                UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.Equal(0, body!.RootElement.GetProperty("totalCount").GetInt32());
+    }
+
     private async Task<HttpClient> CreateAuthenticatedClientAsync()
     {
         var client = _factory.CreateClient();
