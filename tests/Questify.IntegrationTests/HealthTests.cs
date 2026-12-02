@@ -97,6 +97,31 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
     }
 
     [Fact]
+    public async Task AiEvaluationUnavailable_MapsToGenericPortugueseDetailWithoutProviderMessage()
+    {
+        const string providerMessage = "Anthropic API key sk-secret-provider-detail was rejected.";
+        var middleware = new ExceptionHandlingMiddleware(
+            _ => throw new ExternalServiceUnavailableException(
+                "ai_evaluation_unavailable",
+                providerMessage));
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context, NullLogger<ExceptionHandlingMiddleware>.Instance);
+
+        context.Response.Body.Position = 0;
+        var payload = await JsonDocument.ParseAsync(context.Response.Body);
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
+        Assert.Equal("Serviço indisponível", payload.RootElement.GetProperty("title").GetString());
+        Assert.Equal(
+            "O avaliador de atividades está indisponível.",
+            payload.RootElement.GetProperty("detail").GetString());
+        Assert.Equal("ai_evaluation_unavailable", payload.RootElement.GetProperty("code").GetString());
+        Assert.DoesNotContain(providerMessage, payload.RootElement.GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task UnexpectedException_MapsTo500_WithoutLeakingOriginalMessage()
     {
         const string leakedMessage = "sql-password-exposed";

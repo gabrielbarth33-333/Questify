@@ -97,7 +97,14 @@ public sealed class ExceptionHandlingMiddleware
                 new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, conflict.Code, "Regra de negócio violada", conflict.Message),
             ConflictException conflict => new ProblemMetadata(StatusCodes.Status409Conflict, conflict.Code, "Conflito", conflict.Message),
             DomainException domain => new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, domain.Code, "Regra de domínio violada", domain.Message),
-            ExternalServiceUnavailableException externalServiceUnavailable => new ProblemMetadata(StatusCodes.Status503ServiceUnavailable, "ai_evaluation_unavailable", "Serviço indisponível", externalServiceUnavailable.Message),
+            ExternalServiceUnavailableException externalServiceUnavailable when externalServiceUnavailable.Code == "ai_evaluation_unavailable" =>
+                new ProblemMetadata(
+                    StatusCodes.Status503ServiceUnavailable,
+                    externalServiceUnavailable.Code,
+                    "Serviço indisponível",
+                    "O avaliador de atividades está indisponível."),
+            ExternalServiceUnavailableException externalServiceUnavailable =>
+                new ProblemMetadata(StatusCodes.Status503ServiceUnavailable, externalServiceUnavailable.Code, "Serviço indisponível", externalServiceUnavailable.Message),
             _ => CreateUnknownProblem()
         };
     }

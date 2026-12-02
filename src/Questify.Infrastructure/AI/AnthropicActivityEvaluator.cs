@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -107,34 +108,98 @@ public sealed class AnthropicActivityEvaluator : IActivityEvaluator
         object body,
         CancellationToken cancellationToken)
     {
-        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
+        var totalTimeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+        using var overallTimeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        overallTimeoutSource.CancelAfter(totalTimeout);
+        var stopwatch = Stopwatch.StartNew();
+
         for (var attempt = 0; ; attempt++)
         {
-            try
-            {
-                return await SendAndParseAsync(body, attempt, timeoutSource.Token);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
-            catch (OperationCanceledException) when (!timeoutSource.IsCancellationRequested && attempt < options.MaxRetries)
-            {
-                await Task.Delay(RetryBackoffMilliseconds, timeoutSource.Token);
-            }
-            catch (OperationCanceledException)
-            {
+            var remaining = totalTimeout - stopwatch.Elapsed;
+            if (remaining <= TimeSpan.Zero)
                 throw Unavailable("Anthropic evaluation request timed out.");
-            }
-            catch (HttpRequestException) when (attempt < options.MaxRetries && !timeoutSource.IsCancellationRequested)
-            {
-                await Task.Delay(RetryBackoffMilliseconds, timeoutSource.Token);
-            }
-            catch (HttpRequestException)
-            {
-                throw Unavailable("Anthropic evaluation request failed.");
-            }
+
+            var attemptsRemaining = options.MaxRetries - attempt + 1;
+            var attemptTimeout = TimeSpan.FromTicks(Math.Max(1, remaining.Ticks / attemptsRemaining));
+            var result = await SendAttemptAsync(new RetryAttempt(
+                body,
+                attempt,
+                attemptTimeout,
+                cancellationToken,
+                overallTimeoutSource.Token));
+            if (result is not null)
+                return result;
+        }
+    }
+
+    private async Task<ActivityEvaluationResult?> SendAttemptAsync(
+        RetryAttempt retryAttempt)
+    {
+        using var attemptTimeoutSource = CreateAttemptTimeoutSource(retryAttempt);
+
+        try
+        {
+            return await SendAndParseAsync(retryAttempt.Body, retryAttempt.Attempt, attemptTimeoutSource.Token);
+        }
+        catch (OperationCanceledException) when (retryAttempt.CallerCancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(retryAttempt.CallerCancellationToken);
+        }
+        catch (OperationCanceledException)
+            when (!retryAttempt.OverallTimeoutToken.IsCancellationRequested
+                && retryAttempt.Attempt < options.MaxRetries)
+        {
+            return await RetryAfterTransientFailureAsync(retryAttempt);
+        }
+        catch (OperationCanceledException)
+        {
+            throw Unavailable("Anthropic evaluation request timed out.");
+        }
+        catch (HttpRequestException)
+            when (retryAttempt.Attempt < options.MaxRetries
+                && !retryAttempt.OverallTimeoutToken.IsCancellationRequested)
+        {
+            return await RetryAfterTransientFailureAsync(retryAttempt);
+        }
+        catch (HttpRequestException)
+        {
+            throw Unavailable("Anthropic evaluation request failed.");
+        }
+    }
+
+    private static CancellationTokenSource CreateAttemptTimeoutSource(RetryAttempt retryAttempt)
+    {
+        var source = CancellationTokenSource.CreateLinkedTokenSource(
+            retryAttempt.CallerCancellationToken,
+            retryAttempt.OverallTimeoutToken);
+        source.CancelAfter(retryAttempt.Timeout);
+        return source;
+    }
+
+    private static async Task<ActivityEvaluationResult?> RetryAfterTransientFailureAsync(
+        RetryAttempt retryAttempt)
+    {
+        await DelayBeforeRetryAsync(
+            retryAttempt.CallerCancellationToken,
+            retryAttempt.OverallTimeoutToken);
+        return null;
+    }
+
+    private static async Task DelayBeforeRetryAsync(
+        CancellationToken callerCancellationToken,
+        CancellationToken overallTimeoutToken)
+    {
+        try
+        {
+            await Task.Delay(RetryBackoffMilliseconds, overallTimeoutToken);
+        }
+        catch (OperationCanceledException) when (callerCancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(callerCancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw Unavailable("Anthropic evaluation request timed out.");
         }
     }
 
@@ -196,4 +261,11 @@ public sealed class AnthropicActivityEvaluator : IActivityEvaluator
 
     private static ExternalServiceUnavailableException Unavailable(string message) =>
         new("ai_evaluation_unavailable", message);
+
+    private sealed record RetryAttempt(
+        object Body,
+        int Attempt,
+        TimeSpan Timeout,
+        CancellationToken CallerCancellationToken,
+        CancellationToken OverallTimeoutToken);
 }

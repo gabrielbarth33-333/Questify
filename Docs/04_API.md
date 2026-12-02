@@ -19,19 +19,6 @@
 | Documentação | Swagger UI em `/swagger` (somente fora de produção) |
 | Health check | `GET /health` (público, sem prefixo de versão) |
 
-### Paginação
-
-Query: `page` (padrão 1) e `pageSize` (padrão 20, máximo 100). Resposta:
-
-```json
-{
-  "items": [],
-  "page": 1,
-  "pageSize": 20,
-  "totalCount": 0
-}
-```
-
 ### Formato de erro (ProblemDetails, RFC 9457)
 
 ```json
@@ -231,7 +218,7 @@ Exemplo de cálculo do `xpReward` acima: `10 × 3 × 1,75 × 0,80 = 42`.
 | Método | Rota | Descrição | Sucesso | Erros principais |
 |---|---|---|---|---|
 | POST | `/activities` | Cria atividade **pessoal** (dispara avaliação de IA) | 201 + `Location` | 400, 422 (`invalid_recurrence`, `activity_limit_reached`), 429, 503 |
-| GET | `/activities` | Lista atividades pessoais (paginado). Filtros: `status` (padrão `Active`), `category` | 200 | — |
+| GET | `/activities` | Lista atividades pessoais em array. Filtros: `status` (padrão `Active`), `category` | 200 | — |
 | GET | `/activities/{id}` | Detalhe de atividade pessoal do usuário autenticado | 200 | 404 |
 | PUT | `/activities/{id}` | Edita atividade **pessoal** (substituição completa) | 200 | 400, 404, 422, 429, 503 |
 | POST | `/activities/{id}/archive` | Arquiva atividade **pessoal** | 204 | 404, 422 |

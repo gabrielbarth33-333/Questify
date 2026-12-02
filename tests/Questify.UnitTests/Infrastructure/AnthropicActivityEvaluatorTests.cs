@@ -189,10 +189,38 @@ public sealed class AnthropicActivityEvaluatorTests
     public async Task EvaluateAsync_RetriesTimeoutOnceThenUnavailable()
     {
         var handler = new StubHttpMessageHandler(
-            (_, _) => throw new TaskCanceledException("timeout"));
+            async (_, cancellationToken) =>
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                throw new TaskCanceledException("timeout");
+            });
 
         await Assert.ThrowsAsync<ExternalServiceUnavailableException>(() =>
             CreateEvaluator(handler).EvaluateAsync(Request(), CancellationToken.None));
+
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_RetriesWhenPerAttemptTimeoutCancelsRequest()
+    {
+        var requests = 0;
+        var handler = new StubHttpMessageHandler(async (_, cancellationToken) =>
+        {
+            requests++;
+            if (requests == 1)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                throw new TaskCanceledException("timeout");
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(AnthropicResponseJson(3, 3), Encoding.UTF8, "application/json")
+            };
+        });
+
+        await CreateEvaluator(handler).EvaluateAsync(Request(), CancellationToken.None);
 
         Assert.Equal(2, handler.RequestCount);
     }
@@ -264,6 +292,7 @@ public sealed class AnthropicActivityEvaluatorTests
     {
         private readonly Queue<(HttpStatusCode StatusCode, string Body)> responses;
         private readonly Func<HttpRequestMessage, CancellationToken, HttpResponseMessage>? responseFactory;
+        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? asyncResponseFactory;
 
         public StubHttpMessageHandler(HttpStatusCode statusCode, string body)
             : this(new[] { (statusCode, body) })
@@ -281,6 +310,12 @@ public sealed class AnthropicActivityEvaluatorTests
             this.responseFactory = responseFactory;
         }
 
+        public StubHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responseFactory)
+        {
+            responses = new Queue<(HttpStatusCode StatusCode, string Body)>();
+            asyncResponseFactory = responseFactory;
+        }
+
         public HttpRequestMessage? LastRequest { get; private set; }
         public string LastRequestBody { get; private set; } = string.Empty;
         public int RequestCount { get; private set; }
@@ -296,6 +331,8 @@ public sealed class AnthropicActivityEvaluatorTests
             RequestTimes.Add(DateTimeOffset.UtcNow);
             if (responseFactory is not null)
                 return responseFactory(request, cancellationToken);
+            if (asyncResponseFactory is not null)
+                return await asyncResponseFactory(request, cancellationToken);
             var response = responses.Count > 1 ? responses.Dequeue() : responses.Peek();
             return new HttpResponseMessage(response.StatusCode)
             {
