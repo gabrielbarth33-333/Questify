@@ -62,8 +62,42 @@ Pre-existing working-tree changes in `.superpowers\sdd\delivery2-task-1-report.m
 ## Self-review
 
 The final review is recorded in `.superpowers\sdd\phase3-final-review.md`.
-No production code, tests, dependencies, migrations, secrets, `bin`, `obj`,
-or unrelated pre-existing files were changed by Task 9.
+Task 9 changed only the five files listed above; it did not change production
+code, tests, dependencies, migrations, secrets, `bin`, or `obj`. The working
+tree also contained pre-existing, unstaged changes in the four report files
+listed above; those were not part of Task 9 and were not staged.
+
+## Working-tree evidence
+
+The actual `git status --short` captured while the Task 9 fix was pending was:
+
+```text
+ M .superpowers/sdd/delivery2-task-1-report.md
+ M .superpowers/sdd/phase3-task-9-report.md
+ M .superpowers/sdd/task-1-report.md
+ M .superpowers/sdd/task-2-report.md
+ M .superpowers/sdd/task-4-report.md
+ M Docs/04_API.md
+ M Docs/FASE_3_IMPLEMENTATION_PLAN.md
+```
+
+The four report-only entries outside the Task 9 file are pre-existing
+working-tree changes. The two `Docs` entries and this report entry were the
+Task 9 fix changes at capture time; they are the only files included in the
+fix commit. Consequently, repository-wide cleanliness cannot be claimed while
+the four pre-existing report modifications remain.
+
+## Fix evidence and self-review
+
+- Replaced the plan's misleading full-completion wording with explicit
+  `PASS`, `PARCIAL`, and `BLOQUEADO` statuses; unit/build successes remain
+  recorded, while integration and migration limitations remain visible.
+- Renumbered `Docs\04_API.md` headings sequentially through section 6.
+- Rechecked the report scope against the captured status output; no
+  pre-existing report modification was staged.
+- Documentation hygiene checks passed: `git diff --check` and the
+  placeholder/heading scan found no new placeholder and no skipped API
+  section number.
 
 ## Concerns
 

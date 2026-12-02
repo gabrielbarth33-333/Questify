@@ -873,8 +873,11 @@ git commit -m "feat: add activity management endpoints"
 
 ### Task 9: Validar a Fase 3 e atualizar documentação
 
-Status: concluída; os resultados e limitações ambientais estão registrados em
-`.superpowers\sdd\phase3-task-9-report.md`.
+Status: parcial; a suíte unitária e os builds dos projetos passaram, mas a
+integração ainda tem duas falhas conhecidas e a validação da migration ficou
+bloqueada por limitação ambiental. Os resultados estão registrados em
+`.superpowers\sdd\phase3-task-9-report.md`; portanto, não há aceitação integral
+da Fase 3 neste ambiente.
 
 **Files:**
 
@@ -883,7 +886,7 @@ Status: concluída; os resultados e limitações ambientais estão registrados e
 - Modify: `Docs\FASE_3_IMPLEMENTATION_PLAN.md` to mark completed steps.
 - Create: `.superpowers\sdd\phase3-final-review.md` as a local review artifact.
 
-- [x] **Step 1: Executar toda a suíte unitária**
+- [x] **Step 1: Executar toda a suíte unitária — PASS**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore
@@ -891,7 +894,10 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: todos passam, sem testes ignorados.
 
-- [x] **Step 2: Executar integração com PostgreSQL**
+- [~] **Step 2: Executar integração com PostgreSQL — PARCIAL**
+
+Executado com PostgreSQL/Testcontainers: 52 aprovados, 2 falhas conhecidas e
+0 ignorados. A suíte não atingiu o resultado esperado de aprovação integral.
 
 ```powershell
 dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --configuration Release --no-restore
@@ -900,7 +906,7 @@ dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --c
 Expected: todos os testes de autenticação, perfil e atividades passam; Docker
 Desktop deve estar disponível para Testcontainers.
 
-- [x] **Step 3: Compilar projetos afetados**
+- [x] **Step 3: Compilar projetos afetados — PASS**
 
 ```powershell
 dotnet build src\Questify.Domain\Questify.Domain.csproj --configuration Release --no-restore
@@ -913,7 +919,11 @@ dotnet build tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --
 
 Expected: zero errors e zero warnings.
 
-- [x] **Step 4: Validar migration e higiene**
+- [~] **Step 4: Validar migration e higiene — PARCIAL/BLOQUEADO**
+
+A geração do script idempotente ficou bloqueada pela indisponibilidade do feed
+privado durante `NU1900`; `git diff --check` passou. A higiene do diff foi
+validada, mas a validação da migration não foi concluída.
 
 ```powershell
 dotnet ef migrations script --idempotent --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release
@@ -924,7 +934,7 @@ git status --short
 Confirmar que nenhum segredo, chave, `bin`, `obj` ou arquivo fora do escopo
 foi incluído.
 
-- [x] **Step 5: Fazer revisão ampla da Fase 3**
+- [x] **Step 5: Fazer revisão ampla da Fase 3 — REGISTRADA COM LIMITAÇÕES**
 
 Registrar em `.superpowers\sdd\phase3-final-review.md` os resultados de:
 
@@ -937,14 +947,14 @@ Registrar em `.superpowers\sdd\phase3-final-review.md` os resultados de:
 - migration, `xmin`, índices e constraints;
 - cobertura dos critérios de aceite.
 
-- [x] **Step 6: Atualizar documentação e marcar o plano**
+- [x] **Step 6: Atualizar documentação e marcar o plano — PASS**
 
 Atualizar `Docs\04_API.md` somente com contratos implementados, atualizar
 `Docs\05_AVALIACAO_IA.md` com qualquer diferença confirmada no provedor,
 marcar os passos executados neste plano e registrar os números reais dos
 testes no ledger SDD.
 
-- [x] **Step 7: Commitar validação**
+- [x] **Step 7: Commitar validação — PASS**
 
 ```powershell
 git add Docs\04_API.md Docs\05_AVALIACAO_IA.md Docs\FASE_3_IMPLEMENTATION_PLAN.md .superpowers\sdd\phase3-final-review.md

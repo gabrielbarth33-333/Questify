@@ -258,7 +258,7 @@ Excedido → 429 com `Retry-After` e `code = rate_limit_exceeded`.
 
 ---
 
-## 8. Cabeçalhos e segurança
+## 6. Cabeçalhos e segurança
 
 - `Location` em respostas 201 que criam uma atividade.
 - Não retornar `passwordHash` nem qualquer dado sensível em nenhuma resposta.
