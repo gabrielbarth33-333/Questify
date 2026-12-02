@@ -14,14 +14,18 @@ Data: 2026-12-01
 | `dotnet build src\Questify.API\Questify.API.csproj --configuration Release --no-restore` | **PASS** — 0 warnings, 0 errors |
 | `dotnet build tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore` | **PASS** — 0 warnings, 0 errors |
 | `dotnet build tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --configuration Release --no-restore` | **PASS** — 0 warnings, 0 errors |
-| `dotnet ef migrations script --idempotent --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release` | **BLOCKED** — project metadata retrieval failed after `NU1900`; the configured private Azure Artifacts feed was unavailable for vulnerability data |
+| `dotnet ef migrations script --idempotent --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release --no-build` | **PASS** — existing migration script inspection completed successfully |
+| `dotnet ef migrations script --idempotent --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release` | **BLOCKED** — restore/project metadata retrieval remains unavailable after `NU1900`; the configured private Azure Artifacts feed was unavailable for vulnerability data |
 | `git diff --check` | **PASS** |
 
-## Integration failures and environmental limitations
+## Validation status and environmental limitations
 
-The integration test process ran against Testcontainers/PostgreSQL with no
-Docker/Testcontainers startup failure. The migration script command was
-separately blocked by the unavailable private NuGet feed (`NU1900`).
+The integration test process ran against Testcontainers/PostgreSQL and completed
+with **55/55 passing**, 0 failures, and 0 ignored tests. The migration script
+was inspected successfully with `--no-build`; only restore/project metadata
+validation remains blocked by the unavailable private NuGet feed (`NU1900`).
+The repository `.slnx` format is unsupported by the installed SDK, so no
+solution-level validation is claimed.
 
 ## Files changed by Task 9
 
@@ -78,8 +82,8 @@ the four pre-existing report modifications remain.
 ## Fix evidence and self-review
 
 - Replaced the plan's misleading full-completion wording with explicit
-  `PASS`, `PARCIAL`, and `BLOQUEADO` statuses; unit/build successes remain
-  recorded, while integration and migration limitations remain visible.
+  `PASS`, `PARCIAL`, and `BLOQUEADO` statuses; unit/build/integration successes
+  remain recorded, while the restore limitation remains visible.
 - Renumbered `Docs\04_API.md` headings sequentially through section 6.
 - Rechecked the report scope against the captured status output; no
   pre-existing report modification was staged.
@@ -89,10 +93,8 @@ the four pre-existing report modifications remain.
 
 ## Concerns
 
-- Integration suite remains non-green because of the two unrelated existing
-  contract failures listed above.
-- Idempotent migration SQL could not be emitted in this environment because
-  the private feed vulnerability endpoint was unavailable and warnings are
-  treated as errors.
+- Restore/project metadata validation for migration generation remains blocked
+  by the private feed vulnerability endpoint (`NU1900`); the existing script
+  inspection with `--no-build` passed.
 - No unsupported `.slnx` validation is claimed; project-level Release builds
   are the recorded build evidence.

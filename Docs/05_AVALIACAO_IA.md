@@ -247,7 +247,7 @@ Se `Ai:Provider = Anthropic` e `Ai:ApiKey` estiver vazia, a aplicação deve **f
 | 4xx de autenticação/configuração (401/403) | **503** sem retentativa; log de erro de configuração (sem expor a chave) |
 | Qualquer falha | **Nada** é criado ou alterado; nunca existe atividade com XP não validado |
 
-A resposta 503 deve incluir `Retry-After` (ex.: 30 s) e mensagem PT-BR genérica ("Não foi possível avaliar a atividade agora. Tente novamente em instantes.").
+A resposta 503 deve incluir `Retry-After` (ex.: 30 s) e mensagem PT-BR genérica ("O avaliador de atividades está indisponível.").
 
 ## 11. Segurança, privacidade e custo
 
