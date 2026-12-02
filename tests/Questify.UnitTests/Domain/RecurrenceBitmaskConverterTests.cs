@@ -39,6 +39,18 @@ public sealed class RecurrenceBitmaskConverterTests
     }
 
     [Theory]
+    [MemberData(nameof(AllValidMasks))]
+    public void AllValidMasks_ConvertToExpectedDaysAndRoundTrip(
+        short mask,
+        DayOfWeek[] expectedDays)
+    {
+        var actualDays = RecurrenceBitmaskConverter.FromBitmask(mask);
+
+        Assert.Equal(expectedDays, actualDays);
+        Assert.Equal(mask, RecurrenceBitmaskConverter.ToBitmask(actualDays));
+    }
+
+    [Theory]
     [InlineData(-1)]
     [InlineData(128)]
     [InlineData(255)]
@@ -53,5 +65,28 @@ public sealed class RecurrenceBitmaskConverterTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(
             () => RecurrenceBitmaskConverter.ToBitmask([(DayOfWeek)7]));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => RecurrenceBitmaskConverter.ToBitmask([(DayOfWeek)(-1)]));
     }
+
+    public static IEnumerable<object[]> AllValidMasks =>
+        Enumerable.Range(0, 128)
+            .Select(mask =>
+                new object[]
+                {
+                    (short)mask,
+                    new[]
+                    {
+                        (mask & 1) != 0 ? DayOfWeek.Monday : (DayOfWeek?)null,
+                        (mask & 2) != 0 ? DayOfWeek.Tuesday : null,
+                        (mask & 4) != 0 ? DayOfWeek.Wednesday : null,
+                        (mask & 8) != 0 ? DayOfWeek.Thursday : null,
+                        (mask & 16) != 0 ? DayOfWeek.Friday : null,
+                        (mask & 32) != 0 ? DayOfWeek.Saturday : null,
+                        (mask & 64) != 0 ? DayOfWeek.Sunday : null
+                    }
+                        .Where(day => day.HasValue)
+                        .Select(day => day!.Value)
+                        .ToArray()
+                });
 }

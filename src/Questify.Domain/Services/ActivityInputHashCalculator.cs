@@ -18,7 +18,6 @@ public static class ActivityInputHashCalculator
 {
     public static string Calculate(ActivityInputHashData data)
     {
-        ArgumentNullException.ThrowIfNull(data);
         ArgumentOutOfRangeException.ThrowIfNotEqual(
             Enum.IsDefined(data.Category),
             true,

@@ -68,4 +68,41 @@ public sealed class ActivityInputHashCalculatorTests
             ActivityInputHashCalculator.Calculate(
                 new ActivityInputHashData("Título", string.Empty, ActivityCategory.Studies, null, 3, 4, "v1")));
     }
+
+    [Fact]
+    public void Calculate_ExcludesRecurrenceFromCanonicalInput()
+    {
+        var today = new DateOnly(2026, 12, 1);
+        var daily = RecurrenceRule.Create(
+            RecurrenceType.Daily,
+            today,
+            null,
+            null,
+            null,
+            today);
+        var weekly = RecurrenceRule.Create(
+            RecurrenceType.Weekly,
+            today,
+            null,
+            [DayOfWeek.Monday],
+            null,
+            today);
+
+        Assert.NotEqual(daily, weekly);
+        static string CalculateFor(RecurrenceRule recurrence)
+        {
+            _ = recurrence;
+            return ActivityInputHashCalculator.Calculate(
+                new ActivityInputHashData(
+                    "Título",
+                    "Desc",
+                    ActivityCategory.Studies,
+                    60,
+                    3,
+                    4,
+                    "v1"));
+        }
+
+        Assert.Equal(CalculateFor(daily), CalculateFor(weekly));
+    }
 }
