@@ -34,6 +34,18 @@ public sealed class ActivityTests
         Assert.Throws<ArgumentException>(() => Activity.Create(ActivityDraftFactory.Create(createdByUserId: Guid.Empty), FixedNow));
     }
 
+    [Fact]
+    public void Create_RejectsDifferentOwnerAndCreator()
+    {
+        var exception = Assert.Throws<DomainException>(() => Activity.Create(
+            ActivityDraftFactory.Create(
+                ownerUserId: Guid.NewGuid(),
+                createdByUserId: Guid.NewGuid()),
+            FixedNow));
+
+        Assert.Equal("activity_identity_mismatch", exception.Code);
+    }
+
     [Theory]
     [InlineData("ab")]
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
@@ -141,15 +153,18 @@ public sealed class ActivityTests
             int xpReward = 50,
             RecurrenceRule? recurrence = null) =>
             new(
-                ownerUserId ??= Guid.NewGuid(),
-                createdByUserId ?? ownerUserId.Value,
-                title,
-                description,
-                category ?? ActivityCategory.Studies,
-                weight ?? Weight.Create(3),
-                difficulty ?? Difficulty.Create(3),
-                estimatedDurationMinutes,
-                xpReward,
-                recurrence ?? CreateDailyRule());
+                new ActivityIdentity(
+                    ownerUserId ??= Guid.NewGuid(),
+                    createdByUserId ?? ownerUserId.Value),
+                new ActivityDetails(
+                    title,
+                    description,
+                    category ?? ActivityCategory.Studies,
+                    weight ?? Weight.Create(3),
+                    difficulty ?? Difficulty.Create(3)),
+                new ActivitySchedule(
+                    estimatedDurationMinutes,
+                    xpReward,
+                    recurrence ?? CreateDailyRule()));
     }
 }

@@ -120,6 +120,13 @@ public sealed class Activity
         {
             throw new ArgumentException("O criador é obrigatório.", nameof(draft));
         }
+
+        if (draft.OwnerUserId != draft.CreatedByUserId)
+        {
+            throw new DomainException(
+                "activity_identity_mismatch",
+                "O proprietário e o criador devem ser o mesmo usuário.");
+        }
     }
 
     private static void ValidateText(ActivityDraft draft)

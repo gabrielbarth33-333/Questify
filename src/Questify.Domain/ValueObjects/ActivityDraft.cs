@@ -1,13 +1,54 @@
 namespace Questify.Domain.ValueObjects;
 
-public sealed record ActivityDraft(
-    Guid OwnerUserId,
-    Guid CreatedByUserId,
+public sealed record ActivityIdentity(Guid OwnerUserId, Guid CreatedByUserId);
+
+public sealed record ActivityDetails(
     string Title,
     string? Description,
     ActivityCategory Category,
     Weight Weight,
-    Difficulty Difficulty,
+    Difficulty Difficulty);
+
+public sealed record ActivitySchedule(
     int? EstimatedDurationMinutes,
     int XpReward,
     RecurrenceRule RecurrenceRule);
+
+public sealed class ActivityDraft
+{
+    public ActivityDraft(ActivityIdentity identity, ActivityDetails details, ActivitySchedule schedule)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(details);
+        ArgumentNullException.ThrowIfNull(schedule);
+        Identity = identity;
+        Details = details;
+        Schedule = schedule;
+    }
+
+    public ActivityIdentity Identity { get; }
+
+    public ActivityDetails Details { get; }
+
+    public ActivitySchedule Schedule { get; }
+
+    public Guid OwnerUserId => Identity.OwnerUserId;
+
+    public Guid CreatedByUserId => Identity.CreatedByUserId;
+
+    public string Title => Details.Title;
+
+    public string? Description => Details.Description;
+
+    public ActivityCategory Category => Details.Category;
+
+    public Weight Weight => Details.Weight;
+
+    public Difficulty Difficulty => Details.Difficulty;
+
+    public int? EstimatedDurationMinutes => Schedule.EstimatedDurationMinutes;
+
+    public int XpReward => Schedule.XpReward;
+
+    public RecurrenceRule RecurrenceRule => Schedule.RecurrenceRule;
+}

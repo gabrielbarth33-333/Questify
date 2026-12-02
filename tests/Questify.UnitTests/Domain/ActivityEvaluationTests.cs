@@ -12,18 +12,14 @@ public sealed class ActivityEvaluationTests
     {
         var evaluation = ActivityEvaluation.Create(
             new ActivityEvaluationDraft(
-                RequestedWeight: 3,
-                RequestedDifficulty: 3,
-                AcceptedWeight: 2,
-                AcceptedDifficulty: 4,
-                WasAdjusted: true,
-                Justification: "A dificuldade foi ajustada.",
-                Confidence: 0.9m,
-                Provider: "Fake",
-                ModelId: "fake-1",
-                CriteriaVersion: "v1",
-                InputHash: new string('a', 64),
-                XpRewardCalculated: 42),
+                new ActivityEvaluationValues(3, 3, 2, 4, true),
+                new ActivityEvaluationMetadata(
+                    "A dificuldade foi ajustada.",
+                    0.9m,
+                    "Fake",
+                    "fake-1",
+                    "v1"),
+                new ActivityEvaluationResult(new string('a', 64), 42)),
             FixedNow);
 
         Assert.Equal(3, evaluation.RequestedWeight);
@@ -79,16 +75,17 @@ public sealed class ActivityEvaluationTests
         decimal? confidence = 0.9m,
         string inputHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") =>
         new(
-            requestedWeight,
-            requestedDifficulty,
-            acceptedWeight,
-            acceptedDifficulty,
-            true,
-            justification,
-            confidence,
-            "Fake",
-            "fake-1",
-            "v1",
-            inputHash,
-            42);
+            new ActivityEvaluationValues(
+                requestedWeight,
+                requestedDifficulty,
+                acceptedWeight,
+                acceptedDifficulty,
+                true),
+            new ActivityEvaluationMetadata(
+                justification,
+                confidence,
+                "Fake",
+                "fake-1",
+                "v1"),
+            new ActivityEvaluationResult(inputHash, 42));
 }

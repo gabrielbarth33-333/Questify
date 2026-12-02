@@ -2,19 +2,67 @@ using Questify.Domain.ValueObjects;
 
 namespace Questify.Domain.Entities;
 
-public sealed record ActivityEvaluationDraft(
+public sealed record ActivityEvaluationValues(
     int RequestedWeight,
     int RequestedDifficulty,
     int AcceptedWeight,
     int AcceptedDifficulty,
-    bool WasAdjusted,
+    bool WasAdjusted);
+
+public sealed record ActivityEvaluationMetadata(
     string Justification,
     decimal? Confidence,
     string Provider,
     string ModelId,
-    string CriteriaVersion,
-    string InputHash,
-    int XpRewardCalculated);
+    string CriteriaVersion);
+
+public sealed record ActivityEvaluationResult(string InputHash, int XpRewardCalculated);
+
+public sealed class ActivityEvaluationDraft
+{
+    public ActivityEvaluationDraft(
+        ActivityEvaluationValues values,
+        ActivityEvaluationMetadata metadata,
+        ActivityEvaluationResult result)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(metadata);
+        ArgumentNullException.ThrowIfNull(result);
+        Values = values;
+        Metadata = metadata;
+        Result = result;
+    }
+
+    public ActivityEvaluationValues Values { get; }
+
+    public ActivityEvaluationMetadata Metadata { get; }
+
+    public ActivityEvaluationResult Result { get; }
+
+    public int RequestedWeight => Values.RequestedWeight;
+
+    public int RequestedDifficulty => Values.RequestedDifficulty;
+
+    public int AcceptedWeight => Values.AcceptedWeight;
+
+    public int AcceptedDifficulty => Values.AcceptedDifficulty;
+
+    public bool WasAdjusted => Values.WasAdjusted;
+
+    public string Justification => Metadata.Justification;
+
+    public decimal? Confidence => Metadata.Confidence;
+
+    public string Provider => Metadata.Provider;
+
+    public string ModelId => Metadata.ModelId;
+
+    public string CriteriaVersion => Metadata.CriteriaVersion;
+
+    public string InputHash => Result.InputHash;
+
+    public int XpRewardCalculated => Result.XpRewardCalculated;
+}
 
 public sealed class ActivityEvaluation
 {
