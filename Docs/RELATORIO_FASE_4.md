@@ -49,7 +49,7 @@ ocorrências e agenda retornam arrays 200; históricos retornam o envelope
 | Hoje e `completedOnLocalDate` usam o fuso do usuário | `ActivityCompletionTests` e testes de virada com `FakeTimeProvider` |
 | Progresso e ledger são atualizados atomicamente; a unicidade impede duplicação de XP | `CompleteOccurrenceUseCaseTests` e `ActivityCompletionTests`; não há teste de integração que faça uma soma independente do ledger |
 | Snapshots permanecem estáveis após edição | `HistoryAndAgendaTests` |
-| Ocorrências são calculadas sem persistência | `OccurrenceResolverTests` e `ActivityCompletionTests` |
+| Ocorrências são calculadas sem persistência; intervalo inválido retorna 400 com código específico, ausência retorna lista vazia e atividade invisível retorna 404 | `OccurrenceResolverTests` e `ActivityCompletionTests` |
 | Progresso expõe XP, nível e streak efetivo | `UserProfileTests` e `CurrentUserUseCaseTests` |
 | Históricos têm filtros, paginação, ordenação e limites | `HistoryUseCaseTests` e `HistoryAndAgendaTests` |
 | Agenda expõe `Pending`, `Completed`, `Upcoming` e `Missed`, incluindo única atrasada como `Pending` hoje após a correção da Task 7 | `HistoryAndAgendaTests`; `AgendaTests` cobre a matriz do resolvedor |
@@ -86,8 +86,9 @@ ocorrências e agenda retornam arrays 200; históricos retornam o envelope
 6. A migração prepara `source_achievement_id` e seu índice parcial, mas não
    cria FK para `achievements`, que pertence a fase posterior.
 7. O comando realmente executado foi `dotnet build --no-restore` na raiz e
-   concluiu com sucesso (0 avisos, 0 erros); não foi necessário fallback por
-   projeto nem há limitação `.slnx` a registrar nesta execução.
+   concluiu com sucesso (0 avisos, 0 erros). O SDK aceitou a solução no
+   formato presente, portanto não houve fallback por projeto nem limitação de
+   `.slnx` nesta execução.
 8. A validade do script EF depende de um PostgreSQL acessível no ambiente de
    execução; a geração idempotente é validada pelo comando registrado abaixo.
 

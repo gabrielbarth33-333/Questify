@@ -50,7 +50,7 @@ Erros de validação (400) adicionam `errors`: `{ "campo": ["mensagem", …] }`.
 | 409 | `concurrency_conflict` | Conflito de concorrência não resolvido após as retentativas |
 | 422 | `invalid_recurrence` | Regra de recorrência inválida |
 | 422 | `occurrence_not_available` | Ocorrência fora da janela de conclusão |
-| 409/422 | `activity_archived` | 409 ao concluir; 422 ao editar |
+| 409 (conclusão), 422 (edição) | `activity_archived` | Atividade arquivada |
 | 422 | `activity_limit_reached` | Limite de atividades ativas |
 | 422 | `group_full` | Grupo atingiu `MaxMembersPerGroup` |
 | 422 | `group_limit_reached` | Usuário atingiu `MaxGroupsPerUser` |
@@ -313,7 +313,7 @@ Exemplo de cálculo do `xpReward` acima: `10 × 3 × 1,75 × 0,80 = 42`.
 | POST | `/activities/{id}/archive` | Arquiva atividade **pessoal** | 204 | 404, 422 |
 | GET | `/activities/{id}/evaluations` | Histórico de avaliações (mais recente primeiro) | 200 | 400, 404 |
 | POST | `/activities/{id}/completions` | Conclui a ocorrência válida de hoje | 201 | 401, 404, 409, 422 |
-| GET | `/activities/{id}/occurrences` | Calcula ocorrências no intervalo | 200 | 400, 401, 404, 422 |
+| GET | `/activities/{id}/occurrences` | Calcula ocorrências no intervalo | 200 | 400, 401, 404 |
 
 ### `POST /activities/{id}/completions`
 

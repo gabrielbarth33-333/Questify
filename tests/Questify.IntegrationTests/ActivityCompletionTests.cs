@@ -159,11 +159,48 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
             $"/api/v1/activities/{_activityId}/occurrences?from=not-a-date&to={today:yyyy-MM-dd}",
             UriKind.Relative));
         Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        Assert.Equal("invalid_date", await ReadProblemCodeAsync(malformed));
+
+        var inverted = await client.GetAsync(new Uri(
+            $"/api/v1/activities/{_activityId}/occurrences?from={today.AddDays(1):yyyy-MM-dd}&to={today:yyyy-MM-dd}",
+            UriKind.Relative));
+        Assert.Equal(HttpStatusCode.BadRequest, inverted.StatusCode);
+        Assert.Equal("invalid_occurrence_interval", await ReadProblemCodeAsync(inverted));
 
         var tooLarge = await client.GetAsync(new Uri(
             $"/api/v1/activities/{_activityId}/occurrences?from={today:yyyy-MM-dd}&to={today.AddDays(32):yyyy-MM-dd}",
             UriKind.Relative));
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, tooLarge.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, tooLarge.StatusCode);
+        Assert.Equal("invalid_occurrence_interval", await ReadProblemCodeAsync(tooLarge));
+    }
+
+    [Fact]
+    public async Task Occurrences_WhenNoOccurrenceExists_ReturnsEmptyList()
+    {
+        using var client = await CreateDirectlyAuthenticatedClientAsync();
+        var tomorrow = LocalDate.AddDays(1);
+        _activityId = await CreateActivityAsync(client, tomorrow);
+
+        var response = await client.GetAsync(new Uri(
+            $"/api/v1/activities/{_activityId}/occurrences?from={LocalDate:yyyy-MM-dd}&to={LocalDate:yyyy-MM-dd}",
+            UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = await response.Content.ReadFromJsonAsync<OccurrenceResponse[]>();
+        Assert.Empty(items!);
+    }
+
+    [Fact]
+    public async Task Occurrences_WhenActivityIsMissing_ReturnsNotFound()
+    {
+        using var client = await CreateDirectlyAuthenticatedClientAsync();
+
+        var response = await client.GetAsync(new Uri(
+            $"/api/v1/activities/{Guid.NewGuid()}/occurrences?from={LocalDate:yyyy-MM-dd}&to={LocalDate:yyyy-MM-dd}",
+            UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(response));
     }
 
     [Fact]

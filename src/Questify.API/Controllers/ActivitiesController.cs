@@ -146,7 +146,6 @@ public sealed class ActivitiesController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<IReadOnlyList<OccurrenceResponse>>> Occurrences(
         Guid id,
         [FromQuery] OccurrenceRangeRequest range,
@@ -155,12 +154,6 @@ public sealed class ActivitiesController(
         ArgumentNullException.ThrowIfNull(range);
         var fromDate = ParseDate(range.From, nameof(range.From));
         var toDate = ParseDate(range.To, nameof(range.To));
-        if (toDate.DayNumber - fromDate.DayNumber > 31)
-        {
-            throw new Questify.Domain.Exceptions.DomainException(
-                "occurrence_interval_too_large",
-                "O intervalo de ocorrências não pode exceder 31 dias.");
-        }
 
         var result = await getOccurrences.ExecuteAsync(
             new ApplicationDtos.GetOccurrencesQuery(id, fromDate, toDate),

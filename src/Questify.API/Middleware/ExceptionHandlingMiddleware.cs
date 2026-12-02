@@ -94,7 +94,7 @@ public sealed class ExceptionHandlingMiddleware
     {
         return exception switch
         {
-            ValidationException validation => new ProblemMetadata(StatusCodes.Status400BadRequest, "validation_error", "Requisição inválida", validation.Message),
+            ValidationException validation => new ProblemMetadata(StatusCodes.Status400BadRequest, validation.Code, "Requisição inválida", validation.Message),
             UnauthorizedException unauthorized => new ProblemMetadata(StatusCodes.Status401Unauthorized, "unauthorized", "Não autorizado", unauthorized.Message),
             ForbiddenException forbidden => new ProblemMetadata(StatusCodes.Status403Forbidden, "forbidden", "Acesso negado", forbidden.Message),
             NotFoundException notFound => new ProblemMetadata(StatusCodes.Status404NotFound, "not_found", "Recurso não encontrado", notFound.Message),

@@ -2,8 +2,9 @@
 
 ## Status
 
-Concluída. A documentação foi alinhada ao comportamento implementado pelas
-Tasks 1–7, sem alterar código de produção e preservando os quatro relatórios
+Concluída. O contrato de occurrences foi harmonizado no controller e no
+middleware, os testes foram atualizados, e a documentação foi alinhada ao
+comportamento implementado pelas Tasks 1–7, preservando os quatro relatórios
 SDD pré-existentes já modificados.
 
 ## Arquivos atualizados
@@ -15,6 +16,9 @@ SDD pré-existentes já modificados.
 - `Docs/RELATORIO_FASE_4.md`
 - `.superpowers/sdd/progress.md`
 - `.superpowers/sdd/phase4-task-8-report.md`
+- `src/Questify.API/Controllers/ActivitiesController.cs`
+- `src/Questify.API/Middleware/ExceptionHandlingMiddleware.cs`
+- `tests/Questify.IntegrationTests/ActivityCompletionTests.cs`
 
 O relatório de fase registra rotas, classes, critérios de aceite mapeados a
 testes, RN-02/RN-03/RN-05/RN-10/RN-22/RN-26/RN-27/RN-29/RN-36/RN-37,
@@ -39,6 +43,10 @@ hoje como `Pending`.
 - As rotas de conclusão, ocorrências, progresso, históricos e agenda possuem
   metadados `ProducesResponseType` compatíveis com o comportamento observado.
 - Os endpoints propagam `CancellationToken` para os casos de uso e consultas.
+- `GET /activities/{id}/occurrences` valida datas no controller e intervalos no
+  caso de uso, preservando `invalid_date`/`invalid_occurrence_interval` como
+  erros HTTP 400; o middleware preserva os códigos específicos das
+  `ValidationException`.
 - A documentação registra a decisão de filtros de XP em UTC, limite diário de
   500 XP, `pageSize` máximo de 100, paginação segura, retry de até três
   tentativas e publicação pós-commit.
@@ -49,7 +57,7 @@ hoje como `Pending`.
 2. `dotnet build --no-restore` — sucesso; 0 avisos, 0 erros.
 3. `dotnet test tests\Questify.UnitTests --no-restore` — 512 aprovados,
    0 falhas, 0 ignorados.
-4. `dotnet test tests\Questify.IntegrationTests --no-restore` — 73 aprovados,
+4. `dotnet test tests\Questify.IntegrationTests --no-restore` — 75 aprovados,
    0 falhas, 0 ignorados.
 5. `dotnet ef migrations script --idempotent --no-build
    --project src\Questify.Infrastructure
@@ -63,14 +71,9 @@ hoje como `Pending`.
   `Jwt:Secret must be configured with at least 32 bytes` ao tentar carregar
   os serviços da aplicação; continuou pelo fallback do contexto e gerou o
   script idempotente completo. Nenhum segredo foi adicionado.
-- Há uma divergência a acompanhar entre camadas: o pré-check atual de
-  `ActivitiesController` ainda usa `occurrence_interval_too_large`/HTTP 422
-  para um intervalo acima do limite, enquanto o caso de uso e os testes de
-  validação usam `invalid_occurrence_interval`/HTTP 400. A documentação segue
-  o contrato do caso de uso/testes solicitado para esta revisão; a
-  harmonização do controller não foi feita nesta tarefa documental.
 - O SDK instalado aceitou `dotnet build --no-restore` diretamente; não houve
-  necessidade de fallback por projeto ou limitação de `.slnx`.
+  necessidade de fallback por projeto. A execução real terminou sem avisos ou
+  erros de compilação.
 - PostgreSQL não foi alterado pela Task 8; a evidência desta etapa é a
   geração do script e as suítes de teste já executadas no ambiente.
 - A Fase 4 permanece deliberadamente pessoal: grupos, conquistas, ranking e
@@ -80,5 +83,4 @@ hoje como `Pending`.
 
 - `4825280` — `docs(phase-4): document completion, history and agenda delivery`
 - `207edc5` — `docs(phase-4): record task 8 validation ledger`
-- O commit de fechamento das correções documentais desta revisão será
-  registrado após a validação final.
+- `bd5a14b` — `fix(phase-4): align occurrence error contract`
