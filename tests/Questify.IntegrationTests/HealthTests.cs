@@ -118,6 +118,7 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
             "O avaliador de atividades está indisponível.",
             payload.RootElement.GetProperty("detail").GetString());
         Assert.Equal("ai_evaluation_unavailable", payload.RootElement.GetProperty("code").GetString());
+        Assert.Equal("30", context.Response.Headers["Retry-After"].ToString());
         Assert.DoesNotContain(providerMessage, payload.RootElement.GetProperty("detail").GetString(), StringComparison.Ordinal);
     }
 

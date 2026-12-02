@@ -26,7 +26,8 @@ Data: 2026-12-01
 
 ## Validation
 
-- UnitTests Release: **469 passed, 0 failed, 0 skipped**.
+- UnitTests Release: **470 passed, 0 failed, 0 skipped**.
+- IntegrationTests Release: **55 passed, 0 failed, 0 skipped**.
 - `Questify.Infrastructure` Release build: **0 warnings, 0 errors**.
 - `Questify.API` Release build: **0 warnings, 0 errors**.
 - `git diff --check`: **PASS**.

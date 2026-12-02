@@ -10,6 +10,7 @@ public sealed class ExceptionHandlingMiddleware
 {
     private const string ProblemJsonContentType = "application/problem+json";
     private const string TraceIdItemKey = "traceId";
+    private const string AiEvaluationUnavailableCode = "ai_evaluation_unavailable";
     private static readonly Action<ILogger, string, Exception?> LogUnhandledAfterResponseStartedCore =
         LoggerMessage.Define<string>(
             LogLevel.Error,
@@ -81,6 +82,10 @@ public sealed class ExceptionHandlingMiddleware
 
         context.Response.StatusCode = problem.Status;
         context.Response.ContentType = ProblemJsonContentType;
+        if (problem.Code == AiEvaluationUnavailableCode)
+        {
+            context.Response.Headers["Retry-After"] = "30";
+        }
 
         await JsonSerializer.SerializeAsync(context.Response.Body, payload, JsonOptions);
     }
@@ -97,7 +102,7 @@ public sealed class ExceptionHandlingMiddleware
                 new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, conflict.Code, "Regra de negócio violada", conflict.Message),
             ConflictException conflict => new ProblemMetadata(StatusCodes.Status409Conflict, conflict.Code, "Conflito", conflict.Message),
             DomainException domain => new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, domain.Code, "Regra de domínio violada", domain.Message),
-            ExternalServiceUnavailableException externalServiceUnavailable when externalServiceUnavailable.Code == "ai_evaluation_unavailable" =>
+            ExternalServiceUnavailableException externalServiceUnavailable when externalServiceUnavailable.Code == AiEvaluationUnavailableCode =>
                 new ProblemMetadata(
                     StatusCodes.Status503ServiceUnavailable,
                     externalServiceUnavailable.Code,

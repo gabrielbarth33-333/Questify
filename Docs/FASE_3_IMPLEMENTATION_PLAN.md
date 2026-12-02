@@ -873,11 +873,10 @@ git commit -m "feat: add activity management endpoints"
 
 ### Task 9: Validar a Fase 3 e atualizar documentação
 
-Status: parcial; a suíte unitária e os builds dos projetos passaram, mas a
-integração ainda tem duas falhas conhecidas e a validação da migration ficou
-bloqueada por limitação ambiental. Os resultados estão registrados em
-`.superpowers\sdd\phase3-task-9-report.md`; portanto, não há aceitação integral
-da Fase 3 neste ambiente.
+Status: concluído, com a validação da migration explicitamente bloqueada por
+limitação ambiental. Os resultados estão registrados em
+`.superpowers\sdd\phase3-task-9-report.md`; a suíte unitária e a integração
+passaram integralmente.
 
 **Files:**
 
@@ -894,10 +893,9 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: todos passam, sem testes ignorados.
 
-- [~] **Step 2: Executar integração com PostgreSQL — PARCIAL**
+- [x] **Step 2: Executar integração com PostgreSQL — PASS**
 
-Executado com PostgreSQL/Testcontainers: 52 aprovados, 2 falhas conhecidas e
-0 ignorados. A suíte não atingiu o resultado esperado de aprovação integral.
+Executado com PostgreSQL/Testcontainers: 55 aprovados, 0 falhas e 0 ignorados.
 
 ```powershell
 dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --configuration Release --no-restore
@@ -921,9 +919,10 @@ Expected: zero errors e zero warnings.
 
 - [~] **Step 4: Validar migration e higiene — PARCIAL/BLOQUEADO**
 
-A geração do script idempotente ficou bloqueada pela indisponibilidade do feed
-privado durante `NU1900`; `git diff --check` passou. A higiene do diff foi
-validada, mas a validação da migration não foi concluída.
+A inspeção SQL com `--no-build` foi executada; a geração/restore do script
+idempotente permanece bloqueada pela indisponibilidade do feed privado durante
+`NU1900`. `git diff --check` passou. A higiene do diff foi validada, mas não se
+afirma uma validação de solução `.slnx`.
 
 ```powershell
 dotnet ef migrations script --idempotent --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release

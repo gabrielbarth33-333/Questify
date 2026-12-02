@@ -48,6 +48,5 @@ diferença adicional no envelope Anthropic (a versão enviada continua
 
 Builds Release dos projetos de API e Infrastructure passaram sem warnings ou
 erros. A suíte unitária passou integralmente (470/470, 0 ignorados). A suíte de
-integração executou 55 testes, com 55 aprovados e 0 ignorados. A falha de
-solução `.slnx`, quando aplicável ao ambiente, é limitação do SDK instalado,
-não regressão dos projetos compilados individualmente.
+integração executou 55 testes, com 55 aprovados e 0 ignorados. Não se afirma
+validação da solução `.slnx`; a evidência de build é dos projetos individuais.
