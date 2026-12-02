@@ -98,7 +98,7 @@ Configuração em `Ai:*` (ver seção 9). O provedor é escolhido por `Ai:Provid
 
 - `POST https://api.anthropic.com/v1/messages`
 - Cabeçalhos: `x-api-key: <Ai:ApiKey>`, `anthropic-version: 2023-06-01`, `content-type: application/json`.
-- Implementação com **`HttpClient` tipado** (`IHttpClientFactory`) e `Microsoft.Extensions.Http.Resilience` (timeout total + 1 retentativa). Um SDK oficial em C# pode ser usado **se existir e estiver estável**, desde que permaneça atrás de `IActivityEvaluator` e seja testável sem rede.
+- Implementação com **`HttpClient` tipado** (`IHttpClientFactory`) e timeout total (incluindo a única retentativa). A retentativa usa um backoff curto antes da segunda chamada. Um SDK oficial em C# pode ser usado **se existir e estiver estável**, desde que permaneça atrás de `IActivityEvaluator` e seja testável sem rede.
 - **Modelo:** configurável em `Ai:Model`. Padrão sugerido: `claude-sonnet-5-5`. O modelo configurado **deve** suportar *structured outputs*; confirmar na documentação. Modelos menores (ex.: `claude-haiku-5-5`) podem ser avaliados para reduzir custo/latência depois de validados pelos testes de contrato.
 - Corpo (estrutura):
 
@@ -209,8 +209,8 @@ Antes de usar qualquer valor da IA, o backend verifica **todas** as condições;
 1. JSON válido e todos os campos obrigatórios presentes, sem campos extras relevantes.
 2. `recommended_weight` e `recommended_difficulty` inteiros em **[1, 5]**.
 3. `justification` não vazia; remover caracteres de controle; se exceder 500 caracteres, truncar em 500.
-4. `confidence` (se presente) em **[0, 1]**; fora da faixa → descartar o valor (gravar `NULL`) sem invalidar a resposta.
-5. `ModelId` e `CriteriaVersion` preenchidos.
+4. Para a resposta Anthropic, `confidence` é obrigatório e deve ser numérico; ausente ou com tipo incorreto invalida a resposta. Quando numérico, valor fora de **[0, 1]** é descartado (gravar `NULL`) sem invalidar a resposta. O contrato compartilhado mantém `decimal?` para o Fake e para a normalização.
+5. `ModelId` e `CriteriaVersion` preenchidos e consistentes (`Anthropic` usa o modelo configurado e `v1`).
 
 Aplicação dos valores (RN-08, RN-09):
 

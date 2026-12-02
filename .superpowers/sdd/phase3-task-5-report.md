@@ -36,3 +36,27 @@ Implementação concluída no branch atual, limitada ao evaluator Anthropic, con
 - A documentação oficial consultada mudou o exemplo de versão do header para `2026-10-21`; o código mantém `2023-06-01` por exigência explícita do contrato aprovado e isso deve ser revisitado antes de produção.
 - Não foi alterado `Questify.Infrastructure.csproj`: `Microsoft.Extensions.Http.Resilience` já estava disponível, embora a implementação use retry explícito para manter exatamente uma tentativa e permitir testes determinísticos com handler falso.
 - O relatório não inclui alterações pré-existentes do working tree.
+
+## Evidência de correção dos findings da revisão
+
+- **Confidence estrito no Anthropic:** o schema enviado agora inclui `confidence` em `required`; o parser Anthropic rejeita campo ausente ou não numérico, mas mantém `decimal?` no contrato compartilhado e continua normalizando valores numéricos fora de `0..1` para `null`.
+- **Rubrica e prompt injection:** o prompt de sistema agora é a rubrica v1 documentada na seção 7, incluindo escalas, regras de avaliação e a delimitação de `title`/`description` como dados não confiáveis. Os campos continuam sendo enviados somente no JSON da mensagem do usuário.
+- **Timeout e retry:** o timeout é controlado por um único token vinculado ao cancelamento do chamador, cobrindo a chamada inicial, backoff e uma única retentativa. O `HttpClient` registrado no DI não aplica um timeout independente por tentativa.
+- **Backoff e classificação:** a retentativa usa backoff curto de 50 ms e permanece limitada a uma repetição para rede, timeout, 429, 5xx e JSON inválido. Respostas 401/403 não são repetidas.
+- **Metadados:** o parser rejeita `modelId` ausente e versões de critério diferentes de `v1`; o resultado Anthropic é construído com `Provider = "Anthropic"`, modelo configurado e `CriteriaVersion = "v1"`.
+- **Testes adicionados:** confidence ausente/string, dificuldade 6, 500 persistente, 403 sem retry, headers/content-type, rubrica e versão, cancelamento sem retry e backoff determinístico.
+
+## Validação desta correção
+
+- Fase RED: os novos testes falharam antes da implementação por confidence permissivo, prompt curto e ausência de backoff.
+- Anthropic + QualityRules Release: **25 aprovados, 0 falhas**.
+- UnitTests Release completo: **453 aprovados, 0 falhas**.
+- `Questify.Infrastructure` Release build: **0 avisos, 0 erros**.
+- `Questify.API` Release build: **0 avisos, 0 erros**.
+
+## Self-review da correção
+
+- Nenhum teste usa rede; todos os contratos HTTP usam handler falso.
+- O cancelamento do chamador é distinguido do timeout interno e não é convertido em indisponibilidade nem repetido.
+- A chave não é incluída no prompt, corpo de erro ou logs adicionados.
+- As alterações ficam limitadas ao evaluator/parser, DI, documentação, testes e este relatório; alterações pré-existentes do working tree permanecem fora do commit.

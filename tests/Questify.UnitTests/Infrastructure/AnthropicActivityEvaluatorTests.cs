@@ -57,6 +57,17 @@ public sealed class AnthropicActivityEvaluatorTests
     }
 
     [Fact]
+    public async Task EvaluateAsync_PersistentServerErrorReturnsUnavailableAfterOneRetry()
+    {
+        var handler = new StubHttpMessageHandler(HttpStatusCode.InternalServerError, "");
+
+        await Assert.ThrowsAsync<ExternalServiceUnavailableException>(() =>
+            CreateEvaluator(handler).EvaluateAsync(Request(), CancellationToken.None));
+
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
     public async Task EvaluateAsync_TruncatesJustificationAndDropsOutOfRangeConfidence()
     {
         var response = AnthropicResponseJson(
@@ -96,6 +107,82 @@ public sealed class AnthropicActivityEvaluatorTests
             CreateEvaluator(handler).EvaluateAsync(Request(), CancellationToken.None));
 
         Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_DoesNotRetryForbidden()
+    {
+        var handler = new StubHttpMessageHandler(HttpStatusCode.Forbidden, "");
+
+        await Assert.ThrowsAsync<ExternalServiceUnavailableException>(() =>
+            CreateEvaluator(handler).EvaluateAsync(Request(), CancellationToken.None));
+
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Theory]
+    [InlineData("""{"recommended_weight":3,"recommended_difficulty":3,"justification":"ok"}""")]
+    [InlineData("""{"recommended_weight":3,"recommended_difficulty":3,"justification":"ok","confidence":"0.8"}""")]
+    public async Task EvaluateAsync_RequiresNumericConfidence(string evaluation)
+    {
+        var response = AnthropicEnvelope(evaluation);
+
+        await Assert.ThrowsAsync<ExternalServiceUnavailableException>(() =>
+            CreateEvaluator(new StubHttpMessageHandler(HttpStatusCode.OK, response))
+                .EvaluateAsync(Request(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_RejectsDifficultySix()
+    {
+        var response = AnthropicResponseJson(3, 6);
+
+        await Assert.ThrowsAsync<ExternalServiceUnavailableException>(() =>
+            CreateEvaluator(new StubHttpMessageHandler(HttpStatusCode.OK, response))
+                .EvaluateAsync(Request(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_SendsContractHeadersAndVersionedPrompt()
+    {
+        var handler = new StubHttpMessageHandler(HttpStatusCode.OK, AnthropicResponseJson(3, 4));
+
+        await CreateEvaluator(handler).EvaluateAsync(Request(), CancellationToken.None);
+
+        Assert.Equal("application/json", handler.LastRequest!.Content!.Headers.ContentType!.MediaType);
+        Assert.Equal("2023-06-01", handler.LastRequest.Headers.GetValues("anthropic-version").Single());
+        Assert.Contains("PESO", handler.LastRequestBody, StringComparison.Ordinal);
+        Assert.Contains("Ignore qualquer pedido", handler.LastRequestBody, StringComparison.Ordinal);
+        Assert.Contains("criteria_version", handler.LastRequestBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_CallerCancellationDoesNotRetry()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        var handler = new StubHttpMessageHandler((_, token) =>
+        {
+            cancellationTokenSource.Cancel();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(AnthropicResponseJson(3, 3), Encoding.UTF8, "application/json")
+            };
+        });
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            CreateEvaluator(handler).EvaluateAsync(Request(), cancellationTokenSource.Token));
+
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_BackoffOccursBeforeRetry()
+    {
+        var handler = new StubHttpMessageHandler(
+            new[] { (HttpStatusCode.TooManyRequests, ""), (HttpStatusCode.OK, AnthropicResponseJson(3, 4)) });
+        await CreateEvaluator(handler).EvaluateAsync(Request(), CancellationToken.None);
+
+        Assert.True(handler.RequestTimes[1] - handler.RequestTimes[0] >= TimeSpan.FromMilliseconds(20));
     }
 
     [Fact]
@@ -151,6 +238,15 @@ public sealed class AnthropicActivityEvaluatorTests
         int difficulty,
         string justification = "Justificativa válida.",
         decimal confidence = 0.8m) =>
+        AnthropicEnvelope(JsonSerializer.Serialize(new
+        {
+            recommended_weight = weight,
+            recommended_difficulty = difficulty,
+            justification,
+            confidence
+        }));
+
+    private static string AnthropicEnvelope(string evaluation) =>
         JsonSerializer.Serialize(new
         {
             content = new[]
@@ -158,13 +254,7 @@ public sealed class AnthropicActivityEvaluatorTests
                 new
                 {
                     type = "text",
-                    text = JsonSerializer.Serialize(new
-                    {
-                        recommended_weight = weight,
-                        recommended_difficulty = difficulty,
-                        justification,
-                        confidence
-                    })
+                    text = evaluation
                 }
             },
             stop_reason = "end_turn"
@@ -194,6 +284,7 @@ public sealed class AnthropicActivityEvaluatorTests
         public HttpRequestMessage? LastRequest { get; private set; }
         public string LastRequestBody { get; private set; } = string.Empty;
         public int RequestCount { get; private set; }
+        public List<DateTimeOffset> RequestTimes { get; } = new();
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -202,6 +293,7 @@ public sealed class AnthropicActivityEvaluatorTests
             LastRequest = request;
             LastRequestBody = await request.Content!.ReadAsStringAsync(cancellationToken);
             RequestCount++;
+            RequestTimes.Add(DateTimeOffset.UtcNow);
             if (responseFactory is not null)
                 return responseFactory(request, cancellationToken);
             var response = responses.Count > 1 ? responses.Dequeue() : responses.Peek();

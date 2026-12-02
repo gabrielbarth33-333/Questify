@@ -5,14 +5,19 @@ namespace Questify.Infrastructure.AI;
 
 public sealed class AnthropicResponseParser
 {
-    public static ActivityEvaluationResult Parse(string responseJson, string modelId)
+    public static ActivityEvaluationResult Parse(
+        string responseJson,
+        string modelId,
+        string criteriaVersion = "v1")
     {
+        if (string.IsNullOrWhiteSpace(modelId) || !string.Equals(criteriaVersion, "v1", StringComparison.Ordinal))
+            throw new FormatException("Anthropic evaluation metadata is invalid.");
         using var response = JsonDocument.Parse(responseJson);
         var text = ExtractText(response.RootElement);
         var payload = JsonDocument.Parse(text);
         using (payload)
         {
-            return BuildResult(payload.RootElement, modelId);
+            return BuildResult(payload.RootElement, modelId, criteriaVersion);
         }
     }
 
@@ -53,15 +58,18 @@ public sealed class AnthropicResponseParser
         return true;
     }
 
-    private static ActivityEvaluationResult BuildResult(JsonElement value, string modelId)
+    private static ActivityEvaluationResult BuildResult(
+        JsonElement value,
+        string modelId,
+        string criteriaVersion)
     {
         ValidateObject(value);
         var weight = RequiredInteger(value, "recommended_weight");
         var difficulty = RequiredInteger(value, "recommended_difficulty");
         var justification = RequiredJustification(value);
-        var confidence = OptionalConfidence(value);
+        var confidence = RequiredConfidence(value);
         return new ActivityEvaluationResult(
-            weight, difficulty, justification, confidence, "Anthropic", modelId, "v1");
+            weight, difficulty, justification, confidence, "Anthropic", modelId, criteriaVersion);
     }
 
     private static void ValidateObject(JsonElement value)
@@ -93,13 +101,12 @@ public sealed class AnthropicResponseParser
         return result.Length > 500 ? result[..500] : result;
     }
 
-    private static decimal? OptionalConfidence(JsonElement value)
+    private static decimal? RequiredConfidence(JsonElement value)
     {
-        if (value.TryGetProperty("confidence", out var element)
-            && element.ValueKind == JsonValueKind.Number
-            && element.TryGetDecimal(out var confidence)
-            && confidence is >= 0 and <= 1)
-            return confidence;
-        return null;
+        if (!value.TryGetProperty("confidence", out var element)
+            || element.ValueKind != JsonValueKind.Number
+            || !element.TryGetDecimal(out var confidence))
+            throw new FormatException("Anthropic confidence is required and must be numeric.");
+        return confidence is >= 0 and <= 1 ? confidence : null;
     }
 }

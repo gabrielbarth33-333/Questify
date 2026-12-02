@@ -32,7 +32,7 @@ public static class InfrastructureServiceCollectionExtensions
             services.AddHttpClient<AnthropicActivityEvaluator>((provider, client) =>
             {
                 client.BaseAddress = new Uri(provider.GetRequiredService<AiOptions>().BaseUrl);
-                client.Timeout = TimeSpan.FromSeconds(provider.GetRequiredService<AiOptions>().TimeoutSeconds);
+                client.Timeout = Timeout.InfiniteTimeSpan;
             });
             services.AddScoped<IActivityEvaluator>(provider =>
                 provider.GetRequiredService<AnthropicActivityEvaluator>());
