@@ -41,3 +41,16 @@ Implementação concluída na branch atual, preservando os quatro relatórios SD
 - O resolvedor recebe o contexto completo da matriz de status, incluindo o tipo de recorrência e o sinal de disponibilidade única; a projeção usa `OccurrenceResolver` para garantir que atividades únicas só tenham uma ocorrência.
 - O endpoint retorna `400` para datas inválidas, intervalo invertido ou intervalo acima do limite, `401` para chamadas não autenticadas e `200` com array para consultas válidas.
 - Não foram identificados concerns funcionais pendentes.
+
+## Correção posterior — atividade única atrasada
+
+Foi corrigido o gap identificado na revisão da Task 8: uma atividade `None` ativa,
+com `StartDate` anterior ao hoje local e ainda sem conclusão, agora é projetada
+como `Pending` na data de hoje. A conclusão continua usando a chave da ocorrência
+original (`activityId`, usuário e `StartDate`); depois de concluída, a projeção
+de hoje deixa de retornar a atividade. Atividades recorrentes não tiveram suas
+regras alteradas e nenhuma ocorrência é persistida.
+
+O teste de integração `Agenda_ProjectsStatusesAndFiltersActivities` cobre a
+atividade única atrasada antes e depois da conclusão, usando o
+`FakeTimeProvider` da fábrica.

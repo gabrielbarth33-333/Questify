@@ -41,9 +41,18 @@ public sealed class AgendaQueries(
         var scope = new CompletionScope(
             currentUser.UserId,
             occurrences.Select(item => item.Activity.Id).Distinct().ToArray(),
+            occurrences
+                .Where(item => item.IsOverdueUnique)
+                .Select(item => item.Activity.Id)
+                .Distinct()
+                .ToArray(),
             range);
         var completedKeys = await LoadCompletedKeys(scope, cancellationToken);
-        return Project(occurrences, completedKeys, range.Today);
+        var pendingOccurrences = occurrences
+            .Where(item => !item.IsOverdueUnique
+                || !completedKeys.Contains(item.CompletionKey))
+            .ToArray();
+        return Project(pendingOccurrences, completedKeys, range.Today);
     }
 
     private AgendaRange ResolveRange(AgendaQuery query, string timeZoneId)
@@ -65,10 +74,34 @@ public sealed class AgendaQueries(
         IReadOnlyList<Questify.Domain.Entities.Activity> activities,
         AgendaRange range) =>
         activities
-            .SelectMany(activity => OccurrenceResolver
-                .GetOccurrences(activity, range.From, range.To)
-                .Select(date => new ActivityOccurrence(activity, date)))
+            .SelectMany(activity => BuildActivityOccurrences(activity, range))
             .ToArray();
+
+    private static IReadOnlyList<ActivityOccurrence> BuildActivityOccurrences(
+        Questify.Domain.Entities.Activity activity,
+        AgendaRange range)
+    {
+        var isOverdueUnique = activity.RecurrenceRule.Type == RecurrenceType.None
+            && activity.RecurrenceRule.StartDate < range.Today
+            && range.Today >= range.From
+            && range.Today <= range.To;
+        if (isOverdueUnique)
+        {
+            return
+            [
+                new ActivityOccurrence(
+                    activity,
+                    range.Today,
+                    activity.RecurrenceRule.StartDate,
+                    true)
+            ];
+        }
+
+        return OccurrenceResolver
+            .GetOccurrences(activity, range.From, range.To)
+            .Select(date => new ActivityOccurrence(activity, date, date, false))
+            .ToArray();
+    }
 
     private async Task<IReadOnlySet<CompletionKey>> LoadCompletedKeys(
         CompletionScope scope,
@@ -77,8 +110,9 @@ public sealed class AgendaQueries(
                 .AsNoTracking()
                 .Where(completion => completion.UserId == scope.UserId
                     && scope.ActivityIds.Contains(completion.ActivityId)
-                    && completion.OccurrenceDate >= scope.Range.From
-                    && completion.OccurrenceDate <= scope.Range.To)
+                    && completion.OccurrenceDate <= scope.Range.To
+                    && (completion.OccurrenceDate >= scope.Range.From
+                        || scope.OverdueUniqueActivityIds.Contains(completion.ActivityId)))
                 .Select(completion => new CompletionKey(
                     completion.ActivityId,
                     completion.OccurrenceDate))
@@ -103,7 +137,7 @@ public sealed class AgendaQueries(
         DateOnly today)
     {
         var completed = completedKeys.Contains(
-            new CompletionKey(occurrence.Activity.Id, occurrence.Date));
+            occurrence.CompletionKey);
         var dayOffset = occurrence.Date.DayNumber - today.DayNumber;
         var isUniqueAvailableToday = occurrence.Activity.RecurrenceRule.Type == RecurrenceType.None
             && occurrence.Date == today;
@@ -125,11 +159,17 @@ public sealed class AgendaQueries(
     private sealed record CompletionScope(
         Guid UserId,
         IReadOnlyCollection<Guid> ActivityIds,
+        IReadOnlyCollection<Guid> OverdueUniqueActivityIds,
         AgendaRange Range);
 
     private sealed record ActivityOccurrence(
         Questify.Domain.Entities.Activity Activity,
-        DateOnly Date);
+        DateOnly Date,
+        DateOnly CompletionDate,
+        bool IsOverdueUnique)
+    {
+        public CompletionKey CompletionKey => new(Activity.Id, CompletionDate);
+    }
 
     private readonly record struct CompletionKey(Guid ActivityId, DateOnly OccurrenceDate);
 }

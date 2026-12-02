@@ -171,6 +171,7 @@ public sealed class HistoryAndAgendaTests : IClassFixture<QuestifyApiFactory>, I
             owner,
             "Agenda diária",
             recurrenceType: "Daily");
+        var overdueUniqueId = await CreateActivityAsync(owner, "Única atrasada");
         var archivedId = await CreateActivityAsync(
             owner,
             "Arquivada",
@@ -210,6 +211,31 @@ public sealed class HistoryAndAgendaTests : IClassFixture<QuestifyApiFactory>, I
         Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
 
         _factory.Clock.SetUtcNow(QuestifyApiFactory.DefaultUtcNow.AddDays(1));
+        using var overdueResponse = await owner.GetAsync(
+            new Uri(
+                "/api/v1/users/me/agenda?from=2030-12-02&to=2030-12-02",
+                UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, overdueResponse.StatusCode);
+        using var overdueBody = await overdueResponse.Content.ReadFromJsonAsync<JsonDocument>();
+        var overdueItem = overdueBody!.RootElement.EnumerateArray()
+            .Single(item => item.GetProperty("title").GetString() == "Única atrasada");
+        Assert.Equal("Pending", overdueItem.GetProperty("status").GetString());
+
+        using var overdueCompletion = await owner.PostAsync(
+            new Uri($"/api/v1/activities/{overdueUniqueId}/completions", UriKind.Relative),
+            content: null);
+        Assert.Equal(HttpStatusCode.Created, overdueCompletion.StatusCode);
+        using var completedOverdueResponse = await owner.GetAsync(
+            new Uri(
+                "/api/v1/users/me/agenda?from=2030-12-02&to=2030-12-02",
+                UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, completedOverdueResponse.StatusCode);
+        using var completedOverdueBody =
+            await completedOverdueResponse.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.DoesNotContain(
+            completedOverdueBody!.RootElement.EnumerateArray(),
+            item => item.GetProperty("title").GetString() == "Única atrasada");
+
         await CreateActivityAsync(owner, "Única hoje");
         using var completion = await owner.PostAsync(
             new Uri($"/api/v1/activities/{recurringId}/completions", UriKind.Relative),
