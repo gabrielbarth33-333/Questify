@@ -161,12 +161,16 @@ Seja `hoje` = data local do **usuário que conclui** (RN-22).
 | Única (`None`) | `hoje ≥ StartDate` e ainda não concluída | `StartDate` |
 
 - Concluir ocorrência de outro dia (passado ou futuro) → `DomainException` `occurrence_not_available`.
-- Atividade arquivada → `activity_archived`.
+- Atividade arquivada → `activity_archived`; na API de conclusão, o conflito é
+  exposto como HTTP 409.
+- Atividade ausente ou não pertencente ao usuário → HTTP 404 com
+  `code = not_found`.
 - Segunda tentativa para a mesma chave → `ConflictException` `occurrence_already_completed` (HTTP 409), garantida pelo índice único (também sob concorrência).
 
 ### 4.4 Agenda (pendentes e próximas ocorrências)
 
-Para cada data D do intervalo e cada atividade **ativa** visível ao usuário (pessoais + de grupos em que é integrante) com ocorrência em D:
+Para cada data D do intervalo e cada atividade **ativa** visível ao usuário
+(na Fase 4, somente atividades pessoais) com ocorrência em D:
 
 | Status | Condição |
 |---|---|
@@ -175,7 +179,9 @@ Para cada data D do intervalo e cada atividade **ativa** visível ao usuário (p
 | `Upcoming` | `D > hoje` |
 | `Missed` | `D < hoje`, recorrente, sem conclusão (apenas informativo, sem penalidade — RN-27) |
 
-Intervalo padrão da agenda: hoje..hoje+6; máximo 31 dias. Atividades únicas pendentes e atrasadas aparecem **sempre em `hoje`** com status `Pending`.
+Intervalo padrão da agenda: hoje..hoje+6; máximo 31 dias. Atividades únicas
+pendentes e atrasadas aparecem **sempre em `hoje`** com status `Pending`, após
+a correção de agenda da Task 7.
 
 ### 4.5 Alterar a recorrência (RN-28)
 
@@ -243,7 +249,11 @@ Para cada integrante atual do grupo, considerando conclusões com `completed_at`
 
 ## 7. Conquistas (D-12, RN-23)
 
-Catálogo fixo (seed em `02_MODELO_DE_DADOS.md`). Cada conquista é uma implementação de `IAchievementCriterion` com os eventos que a disparam. São verificadas **dentro da mesma transação** do evento e concedidas uma única vez por usuário (PK `(user_id, achievement_id)`).
+Catálogo fixo (seed em `02_MODELO_DE_DADOS.md`). Cada conquista é uma
+implementação de `IAchievementCriterion` com os eventos que a disparam. A
+verificação dentro da mesma transação pertence à Fase 5; a Fase 4 apenas
+publica `ActivityCompleted` depois do commit e não executa handlers de
+conquistas.
 
 | `code` | Evento que dispara | Critério | Bônus |
 |---|---|---|---|

@@ -45,16 +45,16 @@ ocorrências e agenda retornam arrays 200; históricos retornam o envelope
 | Duplicidade sequencial retorna 409 | `ActivityCompletionTests` |
 | 20 chamadas concorrentes produzem uma conclusão e uma transação | `ActivityCompletionTests` |
 | Teto diário registra conclusão com XP zero e mantém streak | `CompleteOccurrenceUseCaseTests` e `ActivityCompletionTests` |
-| Arquivada, estrangeira e inexistente retornam os códigos previstos | `CompleteOccurrenceUseCaseTests` e `ActivityCompletionTests` |
+| Arquivada retorna 409 `activity_archived`; estrangeira/ausente retorna 404 `not_found` | `ActivityCompletionTests` (contrato HTTP); `CompleteOccurrenceUseCaseTests` cobre os códigos internos |
 | Hoje e `completedOnLocalDate` usam o fuso do usuário | `ActivityCompletionTests` e testes de virada com `FakeTimeProvider` |
-| `total_xp` corresponde ao ledger de XP | `CompleteOccurrenceUseCaseTests` e `XpTransactionTests` |
+| Progresso e ledger são atualizados atomicamente; a unicidade impede duplicação de XP | `CompleteOccurrenceUseCaseTests` e `ActivityCompletionTests`; não há teste de integração que faça uma soma independente do ledger |
 | Snapshots permanecem estáveis após edição | `HistoryAndAgendaTests` |
 | Ocorrências são calculadas sem persistência | `OccurrenceResolverTests` e `ActivityCompletionTests` |
-| Progresso expõe XP, nível e streak efetivo | `AgendaTests` e cobertura HTTP de progresso |
+| Progresso expõe XP, nível e streak efetivo | `UserProfileTests` e `CurrentUserUseCaseTests` |
 | Históricos têm filtros, paginação, ordenação e limites | `HistoryUseCaseTests` e `HistoryAndAgendaTests` |
-| Agenda expõe `Pending`, `Completed`, `Upcoming` e `Missed` | `AgendaTests` e `HistoryAndAgendaTests` |
+| Agenda expõe `Pending`, `Completed`, `Upcoming` e `Missed`, incluindo única atrasada como `Pending` hoje após a correção da Task 7 | `HistoryAndAgendaTests`; `AgendaTests` cobre a matriz do resolvedor |
 | Evento é publicado após commit, sem outbox | `EventDispatcherTests` e `CompleteOccurrenceUseCaseTests` |
-| Rotas e payloads estão documentados | `Docs/04_API.md` e testes HTTP de Fase 4 |
+| Rotas e payloads estão documentados | revisão manual contra controllers, contratos e testes HTTP; não é uma asserção automatizada |
 
 ## Regras cobertas
 
@@ -65,7 +65,8 @@ ocorrências e agenda retornam arrays 200; históricos retornam o envelope
 - **RN-26:** janela de conclusão e resolução de ocorrência.
 - **RN-27:** ocorrências perdidas aparecem na agenda sem penalidade.
 - **RN-29:** teto diário, inclusive conclusões com XP zero.
-- **RN-36:** `user_progress.total_xp = SUM(xp_transactions.amount)`.
+- **RN-36:** atualização atômica de progresso e ledger; a suíte não possui
+  um teste de integração independente que recompute a soma completa do ledger.
 - **RN-37:** nível não diminui e streak efetivo expira na leitura.
 
 ## Decisões e desvios documentados
@@ -84,8 +85,9 @@ ocorrências e agenda retornam arrays 200; históricos retornam o envelope
    modelo; as consultas da agenda filtram atividades pessoais ativas.
 6. A migração prepara `source_achievement_id` e seu índice parcial, mas não
    cria FK para `achievements`, que pertence a fase posterior.
-7. O SDK instalado não suporta o formato `.slnx`; a validação equivalente é
-   feita por projeto quando necessário.
+7. O comando realmente executado foi `dotnet build --no-restore` na raiz e
+   concluiu com sucesso (0 avisos, 0 erros); não foi necessário fallback por
+   projeto nem há limitação `.slnx` a registrar nesta execução.
 8. A validade do script EF depende de um PostgreSQL acessível no ambiente de
    execução; a geração idempotente é validada pelo comando registrado abaixo.
 

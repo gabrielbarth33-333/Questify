@@ -50,7 +50,7 @@ Erros de validação (400) adicionam `errors`: `{ "campo": ["mensagem", …] }`.
 | 409 | `concurrency_conflict` | Conflito de concorrência não resolvido após as retentativas |
 | 422 | `invalid_recurrence` | Regra de recorrência inválida |
 | 422 | `occurrence_not_available` | Ocorrência fora da janela de conclusão |
-| 422 | `activity_archived` | Atividade arquivada |
+| 409/422 | `activity_archived` | 409 ao concluir; 422 ao editar |
 | 422 | `activity_limit_reached` | Limite de atividades ativas |
 | 422 | `group_full` | Grupo atingiu `MaxMembersPerGroup` |
 | 422 | `group_limit_reached` | Usuário atingiu `MaxGroupsPerUser` |
@@ -61,7 +61,7 @@ Erros de validação (400) adicionam `errors`: `{ "campo": ["mensagem", …] }`.
 | 400 | `invalid_date` | Parâmetro de data não está em `yyyy-MM-dd` |
 | 400 | `invalid_date_range` | `from` é posterior a `to` |
 | 400 | `invalid_pagination` | `page` ou `pageSize` menor que 1 |
-| 422 | `occurrence_interval_too_large` | Intervalo de ocorrências excede 31 dias |
+| 400 | `invalid_occurrence_interval` | Intervalo de ocorrências invertido ou acima do limite |
 | 429 | `rate_limit_exceeded` | Limite de requisições (com `Retry-After`) |
 | 503 | `ai_evaluation_unavailable` | Avaliação por IA indisponível (nada foi criado/alterado) |
 | 500 | `internal_error` | Erro inesperado |
@@ -233,7 +233,9 @@ Resposta `200` é um array calculado sob demanda:
 
 `status` é `Pending`, `Completed`, `Upcoming` ou `Missed`. A agenda inclui
 somente atividades pessoais `Active` do usuário autenticado e não persiste
-ocorrências. Erros: 400 (`invalid_date`, `invalid_date_range`), 401.
+ocorrências. Uma atividade única cuja `StartDate` já passou e ainda não foi
+concluída é projetada em hoje como `Pending`. Erros: 400
+(`invalid_date`, `invalid_date_range`), 401.
 
 ### `GET /users/me/completions` e `GET /users/me/xp-transactions`
 
@@ -337,10 +339,10 @@ Resposta `201`:
 }
 ```
 
-Erros: 401 (`unauthorized`), 404 (`activity_not_found`), 409
-(`occurrence_already_completed`, `concurrency_conflict`) e 422
-(`occurrence_not_available`, `activity_archived`). O teto diário vigente é
-500 XP; quando o restante é zero, a resposta contém `xpAwarded: 0` e
+Erros: 401 (`unauthorized`), 404 (`not_found`) para atividade ausente ou
+estrangeira, 409 (`occurrence_already_completed`, `concurrency_conflict`,
+`activity_archived`) e 422 (`occurrence_not_available`). O teto diário vigente
+é 500 XP; quando o restante é zero, a resposta contém `xpAwarded: 0` e
 `xpCappedByDailyLimit: true`, mas a conclusão e o streak são persistidos.
 
 ### `GET /activities/{id}/occurrences`
@@ -356,9 +358,10 @@ um array, não cria linhas no banco e contém:
 ]
 ```
 
-Erros: 400 (`invalid_date`), 401, 404 (`activity_not_found`) e 422
-(`occurrence_interval_too_large`, `occurrence_not_available` quando
-aplicável).
+Se nenhuma ocorrência existir no intervalo, a resposta é `200` com uma lista
+vazia. Erros: 400 (`invalid_date`, `invalid_occurrence_interval`), 401 e
+404 (`not_found`) para atividade ausente ou estrangeira. Este endpoint não
+retorna `occurrence_not_available`.
 
 Atividades de grupo e suas rotas permanecem fora do escopo desta fase.
 

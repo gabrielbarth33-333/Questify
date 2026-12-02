@@ -146,12 +146,12 @@ validação final são fechadas pela Task 8.
 - [x] Segunda conclusão da mesma ocorrência → 409 `occurrence_already_completed`; **20 requisições concorrentes** idênticas resultam em exatamente 1 conclusão e XP concedido uma vez.
 - [x] Recorrente: concluir data passada/futura → 422 `occurrence_not_available`; dia sem ocorrência → 422.
 - [x] Única: pode concluir a qualquer momento a partir de `StartDate`; só uma vez.
-- [x] Atividade arquivada → 422 `activity_archived`; atividade de outro usuário → 404.
+- [x] Atividade arquivada → 409 `activity_archived`; atividade de outro usuário ou ausente → 404 `not_found`.
 - [x] Teto diário: ao atingir `DailyXpCap`, a conclusão é registrada com 0 XP, sem transação, `xpCappedByDailyLimit = true`; streak ainda conta.
 - [x] "Hoje" usa o fuso do usuário (teste com `FakeTimeProvider` cruzando a virada de dia).
 - [x] Invariante: após sequência variada de conclusões, `total_xp = SUM(xp_transactions.amount)` (cobertura unitária da unidade transacional e integração do fluxo).
 - [x] Editar a atividade depois não altera `xp_awarded` de conclusões anteriores.
-- [x] Agenda e `occurrences` mostram `Pending`/`Completed`/`Upcoming`/`Missed` corretamente.
+- [x] Agenda e `occurrences` mostram `Pending`/`Completed`/`Upcoming`/`Missed` corretamente; únicas atrasadas aparecem hoje como `Pending` após a correção da Task 7.
 - [x] Histórico paginado e filtrável por data local e atividade.
 
 **Evidências:** `CompleteOccurrenceUseCaseTests`, `ActivityCompletionTests`,

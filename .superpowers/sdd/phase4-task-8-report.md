@@ -14,10 +14,20 @@ SDD pré-existentes já modificados.
 - `Docs/06_PLANO_DE_IMPLEMENTACAO.md`
 - `Docs/RELATORIO_FASE_4.md`
 - `.superpowers/sdd/progress.md`
+- `.superpowers/sdd/phase4-task-8-report.md`
 
 O relatório de fase registra rotas, classes, critérios de aceite mapeados a
 testes, RN-02/RN-03/RN-05/RN-10/RN-22/RN-26/RN-27/RN-29/RN-36/RN-37,
 decisões, desvios e os comandos reais.
+
+Após a revisão, os contratos foram ajustados para refletir o comportamento
+observado nos testes: conclusão de atividade arquivada retorna HTTP 409
+(`activity_archived`), atividade ausente ou estrangeira retorna HTTP 404
+(`not_found`), e `GET /activities/{id}/occurrences` retorna lista vazia quando
+não há ocorrência. Os códigos documentados para validação desse endpoint são
+`invalid_date` e `invalid_occurrence_interval`; `occurrence_not_available` não
+é retornado por ele. A agenda documenta também que uma única atrasada aparece
+hoje como `Pending`.
 
 ## Self-review
 
@@ -53,6 +63,12 @@ decisões, desvios e os comandos reais.
   `Jwt:Secret must be configured with at least 32 bytes` ao tentar carregar
   os serviços da aplicação; continuou pelo fallback do contexto e gerou o
   script idempotente completo. Nenhum segredo foi adicionado.
+- Há uma divergência a acompanhar entre camadas: o pré-check atual de
+  `ActivitiesController` ainda usa `occurrence_interval_too_large`/HTTP 422
+  para um intervalo acima do limite, enquanto o caso de uso e os testes de
+  validação usam `invalid_occurrence_interval`/HTTP 400. A documentação segue
+  o contrato do caso de uso/testes solicitado para esta revisão; a
+  harmonização do controller não foi feita nesta tarefa documental.
 - O SDK instalado aceitou `dotnet build --no-restore` diretamente; não houve
   necessidade de fallback por projeto ou limitação de `.slnx`.
 - PostgreSQL não foi alterado pela Task 8; a evidência desta etapa é a
@@ -63,5 +79,6 @@ decisões, desvios e os comandos reais.
 ## Commits
 
 - `4825280` — `docs(phase-4): document completion, history and agenda delivery`
-- O relatório desta Task 8 e o ledger SDD são registrados no commit de
-  fechamento subsequente.
+- `207edc5` — `docs(phase-4): record task 8 validation ledger`
+- O commit de fechamento das correções documentais desta revisão será
+  registrado após a validação final.
