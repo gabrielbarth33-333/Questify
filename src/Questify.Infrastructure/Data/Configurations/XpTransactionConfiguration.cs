@@ -55,7 +55,11 @@ public sealed class XpTransactionConfiguration : IEntityTypeConfiguration<XpTran
         builder.HasIndex(transaction => transaction.SourceCompletionId)
             .IsUnique()
             .HasFilter("\"source_completion_id\" IS NOT NULL");
-        builder.HasIndex(transaction => transaction.SourceAchievementId)
+        builder.HasIndex(transaction => new
+        {
+            transaction.UserId,
+            transaction.SourceAchievementId
+        })
             .IsUnique()
             .HasFilter("\"source_achievement_id\" IS NOT NULL");
     }

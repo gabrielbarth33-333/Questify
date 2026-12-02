@@ -62,8 +62,29 @@ DONE_WITH_CONCERNS
 5. `git diff --check`
    - Nenhum erro de whitespace no diff.
 
+## Correção do finding da revisão
+
+O índice parcial de conquistas foi corrigido para ser único por usuário e conquista:
+
+- Configuração EF: `(user_id, source_achievement_id)` com filtro `source_achievement_id IS NOT NULL`.
+- Migration `20261202204900_AddCompletionsAndXpTransactions`.
+- Migration designer.
+- `QuestifyDbContextModelSnapshot`.
+- O índice único parcial de `source_completion_id` foi preservado.
+
+Comandos adicionais:
+
+1. `dotnet ef migrations remove --project src\Questify.Infrastructure --startup-project src\Questify.API --no-build`
+   - Não concluiu porque o ambiente PostgreSQL rejeitou a autenticação do usuário `questify`.
+2. Ajuste consistente dos artefatos EF, seguido de inspeção textual dos quatro arquivos.
+3. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~XpTransactionTests" --no-restore`
+   - 2 testes aprovados, 0 falhas.
+4. `dotnet build src\Questify.API\Questify.API.csproj --no-restore`
+   - Build concluído com 0 avisos e 0 erros.
+
 ## Concerns
 
 - A geração da migration exibiu a mensagem de fallback porque `Jwt:Secret` não estava configurado no ambiente de design-time. O comando concluiu com sucesso e a migration foi inspecionada.
+- A regeneração automática via `dotnet ef migrations remove` ficou bloqueada por autenticação PostgreSQL; os artefatos gerados foram ajustados manualmente de forma consistente e compilados.
 - `source_achievement_id` foi mantido como coluna e índice parcial para preservar o contrato do livro-razão, mas não recebeu FK porque a tabela de conquistas ainda não existe nesta fase.
 - A migration não foi aplicada a um PostgreSQL real nesta task; a validação executada foi geração, inspeção, compilação e suíte unitária.

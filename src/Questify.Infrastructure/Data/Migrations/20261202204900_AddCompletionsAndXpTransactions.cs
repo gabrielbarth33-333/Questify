@@ -106,7 +106,7 @@ namespace Questify.Infrastructure.Data.Migrations
             migrationBuilder.CreateIndex(
                 name: "ix_xp_transactions_source_achievement_id",
                 table: "xp_transactions",
-                column: "source_achievement_id",
+                columns: new[] { "user_id", "source_achievement_id" },
                 unique: true,
                 filter: "\"source_achievement_id\" IS NOT NULL");
 

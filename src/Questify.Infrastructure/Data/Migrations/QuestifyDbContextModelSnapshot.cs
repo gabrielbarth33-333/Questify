@@ -465,7 +465,7 @@ namespace Questify.Infrastructure.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_xp_transactions");
 
-                    b.HasIndex("SourceAchievementId")
+                    b.HasIndex("UserId", "SourceAchievementId")
                         .IsUnique()
                         .HasDatabaseName("ix_xp_transactions_source_achievement_id")
                         .HasFilter("\"source_achievement_id\" IS NOT NULL");
