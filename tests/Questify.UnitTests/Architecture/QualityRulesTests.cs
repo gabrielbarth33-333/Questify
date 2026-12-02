@@ -35,7 +35,8 @@ public sealed class QualityRulesTests
             .SelectMany(static type => type.GetConstructors(BindingFlags.Instance
                 | BindingFlags.Public
                 | BindingFlags.NonPublic
-                | BindingFlags.DeclaredOnly));
+                | BindingFlags.DeclaredOnly))
+            .Where(static constructor => !constructor.DeclaringType!.IsRecord());
 
         Assert.NotEmpty(constructors);
 

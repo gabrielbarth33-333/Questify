@@ -6,6 +6,7 @@ using Questify.Domain.Interfaces;
 using Questify.Infrastructure.Authentication;
 using Questify.Infrastructure.Data;
 using Questify.Infrastructure.Repositories;
+using Questify.Infrastructure.AI;
 
 namespace Questify.Infrastructure;
 
@@ -30,6 +31,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IActivityRepository, ActivityRepository>();
+        services.AddScoped<IActivityEvaluator, FakeActivityEvaluator>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddSingleton(jwtTokenConfiguration);
         services.AddScoped<ITokenService>(provider =>
