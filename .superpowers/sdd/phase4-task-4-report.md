@@ -15,6 +15,9 @@ CONCLUÍDA
   progresso e transações de XP.
 - Mantidas autenticação, autorização por proprietário, mensagens/códigos
   existentes, `ProblemDetails`, `CancellationToken` e limites arquiteturais.
+- A fábrica de integração expõe um `FakeTimeProvider` controlável para tornar
+  os testes HTTP de data local determinísticos sem alterar o relógio usado para
+  validar o tempo de vida dos JWTs.
 - Não foram implementados históricos, progresso novo ou agenda.
 - Os relatórios pré-existentes modificados em `.superpowers/sdd/` foram
   preservados sem alteração.
@@ -36,6 +39,7 @@ CONCLUÍDA
 - `src/Questify.API/Controllers/ActivitiesController.cs`
 - `src/Questify.Application/DependencyInjection.cs`
 - `src/Questify.Infrastructure/DependencyInjection.cs`
+- `tests/Questify.IntegrationTests/HealthTests.cs`
 
 ## TDD
 
@@ -46,17 +50,23 @@ CONCLUÍDA
 4. O ciclo foi expandido com testes de duplicidade, concorrência, autorização,
    atividade arquivada, ocorrência indisponível, daily cap e consulta de
    ocorrências.
+5. Após a revisão, foram adicionados testes determinísticos de virada de dia
+   no fuso `America/Sao_Paulo` e de propagação de cancelamento do request.
 
 ## Testes e comandos
 
 - `dotnet test tests\Questify.IntegrationTests --filter FullyQualifiedName~ActivityCompletionTests --no-restore`
-  - **8 aprovados, 0 falhas**
+  - **10 aprovados, 0 falhas**
   - Inclui 20 requisições simultâneas e verifica exatamente uma conclusão e
     uma transação de XP.
+- O teste de virada avança o `FakeTimeProvider` de 22:30 UTC para 03:30 UTC
+  e verifica a nova data local da ocorrência.
+- O teste de cancelamento usa `TestServer.SendAsync` e um repositório observador
+  que bloqueia até o `CancellationToken` ser cancelado.
 - `dotnet test tests\Questify.UnitTests --no-restore`
   - **502 aprovados, 0 falhas**
 - `dotnet test tests\Questify.IntegrationTests --no-restore`
-  - **63 aprovados, 0 falhas**
+  - **65 aprovados, 0 falhas**
 - `dotnet build src\Questify.API\Questify.API.csproj --no-restore`
   - **0 avisos, 0 erros**
 - `git diff --check`
@@ -74,6 +84,6 @@ executados contra o container PostgreSQL real.
 - A implementação de repositórios inclui os métodos contratuais de leitura
   necessários para a composição de dependências, mas nenhum endpoint de
   histórico foi exposto.
-- Não foi adicionada uma integração específica com relógio artificial para o
-  caso de meia-noite de timezone; o fluxo usa o `TimeProvider` registrado e a
-  lógica determinística existente foi preservada.
+- As fixtures de conclusão derivam todas as datas do instante controlado e do
+  fuso do usuário, sem uso direto de `DateTime.UtcNow`.
+- Não há concerns pendentes no escopo da Task 4.

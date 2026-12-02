@@ -3,9 +3,14 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Questify.API.Contracts.Activities;
+using Questify.Application.Abstractions;
+using Questify.Domain.Entities;
 using Questify.Infrastructure.Data;
+using Questify.Infrastructure.Authentication;
 using Xunit;
 
 namespace Questify.IntegrationTests;
@@ -84,7 +89,7 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
     {
         using var owner = await CreateAuthenticatedClientAsync();
         var activityId = await CreateActivityAsync(owner);
-        using var foreign = await CreateAuthenticatedClientAsync();
+        using var foreign = await CreateDirectlyAuthenticatedClientAsync();
 
         var response = await foreign.PostAsync(
             new Uri($"/api/v1/activities/{activityId}/completions", UriKind.Relative),
@@ -98,7 +103,7 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
     public async Task Complete_WhenOccurrenceIsUnavailable_ReturnsUnprocessableEntity()
     {
         using var client = await CreateAuthenticatedClientAsync();
-        _activityId = await CreateActivityAsync(client, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1));
+        _activityId = await CreateActivityAsync(client, LocalDate.AddDays(1));
 
         var response = await CompleteAsync(client);
 
@@ -115,7 +120,7 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
         {
             activityIds.Add(await CreateActivityAsync(
                 client,
-                DateOnly.FromDateTime(DateTime.UtcNow),
+                LocalDate,
                 weight: 5,
                 difficulty: 5));
         }
@@ -136,7 +141,7 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
     public async Task Occurrences_ReturnCompletedStatusAndRejectInvalidRanges()
     {
         using var client = await CreateAuthenticatedClientWithActivityAsync();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = LocalDate;
 
         var completion = await CompleteAsync(client);
         Assert.Equal(HttpStatusCode.Created, completion.StatusCode);
@@ -159,7 +164,55 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
         Assert.Equal(HttpStatusCode.UnprocessableEntity, tooLarge.StatusCode);
     }
 
+    [Fact]
+    public async Task Complete_AtLocalMidnight_UsesTheNewLocalDate()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+        _activityId = await CreateActivityAsync(
+            client,
+            LocalDate,
+            recurrenceType: "Daily");
+
+        _factory.Clock.SetUtcNow(QuestifyApiFactory.DefaultUtcNow.AddHours(5));
+        var expectedLocalDate = LocalDate;
+
+        var response = await CompleteAsync(client);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<CompletionResponse>();
+        Assert.Equal(expectedLocalDate, body?.OccurrenceDate);
+    }
+
+    [Fact]
+    public async Task Complete_PropagatesRequestCancellationToken()
+    {
+        using var client = await CreateAuthenticatedClientWithActivityAsync();
+        _factory.CancellationProbe.BlockUntilCancellation = true;
+        using var cancellation = new CancellationTokenSource();
+        var token = client.DefaultRequestHeaders.Authorization!.Parameter!;
+        var requestTask = _factory.Server.SendAsync(context =>
+        {
+            context.Request.Method = HttpMethods.Post;
+            context.Request.Path = $"/api/v1/activities/{_activityId}/completions";
+            context.Request.Headers.Authorization = $"Bearer {token}";
+        }, cancellation.Token);
+        await _factory.CancellationProbe.WaitUntilObservedAsync();
+
+        await cancellation.CancelAsync();
+
+        await requestTask;
+        Assert.True(_factory.CancellationProbe.CancellationWasObserved);
+    }
+
     private Guid _activityId;
+
+    private DateOnly LocalDate =>
+        DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTimeBySystemTimeZoneId(
+                _factory.Clock.GetUtcNow(),
+                UserTimeZoneId).DateTime);
+
+    private const string UserTimeZoneId = "America/Sao_Paulo";
 
     private async Task<HttpClient> CreateAuthenticatedClientAsync()
     {
@@ -180,6 +233,31 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
         return client;
     }
 
+    private async Task<HttpClient> CreateDirectlyAuthenticatedClientAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var user = User.Create(
+            $"foreign.{suffix}@example.com",
+            $"foreign_{suffix}",
+            "Estrangeiro",
+            "unused-password-hash",
+            UserTimeZoneId,
+            _factory.Clock.GetUtcNow());
+        dbContext.Users.Add(user);
+        dbContext.UserProgresses.Add(UserProgress.Create(user.Id, _factory.Clock.GetUtcNow()));
+        await dbContext.SaveChangesAsync();
+
+        var token = scope.ServiceProvider
+            .GetRequiredService<ITokenService>()
+            .CreateToken(user)
+            .AccessToken;
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
     private async Task<HttpClient> CreateAuthenticatedClientWithActivityAsync()
     {
         var client = await CreateAuthenticatedClientAsync();
@@ -187,11 +265,12 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
         return client;
     }
 
-    private static async Task<Guid> CreateActivityAsync(
+    private async Task<Guid> CreateActivityAsync(
         HttpClient client,
         DateOnly? startDate = null,
         int weight = 3,
-        int difficulty = 3)
+        int difficulty = 3,
+        string recurrenceType = "None")
     {
         var activity = await client.PostAsJsonAsync("/api/v1/activities", new
         {
@@ -203,8 +282,8 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
             estimatedDurationMinutes = 30,
             recurrence = new
             {
-                type = "None",
-                startDate = startDate ?? DateOnly.FromDateTime(DateTime.UtcNow),
+                type = recurrenceType,
+                startDate = startDate ?? LocalDate,
                 endDate = (DateOnly?)null,
                 daysOfWeek = (DayOfWeek[]?)null,
                 dayOfMonth = (int?)null
@@ -226,7 +305,70 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
         return payload!.RootElement.GetProperty("code").GetString();
     }
 
-    public Task InitializeAsync() => _factory.ResetDatabaseAsync();
+    public Task InitializeAsync()
+    {
+        _factory.Clock.SetUtcNow(QuestifyApiFactory.DefaultUtcNow);
+        _factory.CancellationProbe.Reset();
+        return _factory.ResetDatabaseAsync();
+    }
 
     public Task DisposeAsync() => Task.CompletedTask;
+}
+
+internal sealed class CancellationObservingCompletionRepository(
+    ICompletionRepository inner,
+    QuestifyApiFactory.CancellationProbeState probe) : ICompletionRepository
+{
+    public Task AddAsync(ActivityCompletion completion, CancellationToken cancellationToken) =>
+        inner.AddAsync(completion, cancellationToken);
+
+    public async Task<ActivityCompletion?> GetByOccurrenceAsync(
+        Guid activityId,
+        Guid userId,
+        DateOnly occurrenceDate,
+        CancellationToken cancellationToken)
+    {
+        probe.Observe(cancellationToken);
+        if (probe.BlockUntilCancellation)
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                probe.MarkCancellationObserved();
+                throw;
+            }
+        }
+
+        return await inner.GetByOccurrenceAsync(
+            activityId,
+            userId,
+            occurrenceDate,
+            cancellationToken);
+    }
+
+    public Task<bool> ExistsAsync(
+        Guid activityId,
+        Guid userId,
+        DateOnly occurrenceDate,
+        CancellationToken cancellationToken) =>
+        inner.ExistsAsync(activityId, userId, occurrenceDate, cancellationToken);
+
+    public Task<int> SumXpAwardedOnLocalDateAsync(
+        Guid userId,
+        DateOnly localDate,
+        CancellationToken cancellationToken) =>
+        inner.SumXpAwardedOnLocalDateAsync(userId, localDate, cancellationToken);
+
+    public Task<int> CountAsync(
+        CompletionHistoryFilter filter,
+        CancellationToken cancellationToken) =>
+        inner.CountAsync(filter, cancellationToken);
+
+    public Task<IReadOnlyList<ActivityCompletion>> ListAsync(
+        CompletionHistoryFilter filter,
+        CancellationToken cancellationToken) =>
+        inner.ListAsync(filter, cancellationToken);
 }

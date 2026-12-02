@@ -27,7 +27,9 @@ using Questify.Application.Abstractions;
 using Questify.Application.DTOs;
 using Questify.Application.Exceptions;
 using Questify.Infrastructure.AI;
+using Questify.Infrastructure.Authentication;
 using Questify.Infrastructure.Data;
+using Questify.Infrastructure.Repositories;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -421,6 +423,9 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
 
 public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public static readonly DateTimeOffset DefaultUtcNow =
+        new(DateTime.UtcNow.Date.AddHours(22.5), TimeSpan.Zero);
+
     private readonly PostgreSqlContainer _postgresContainer = new PostgreSqlBuilder()
         .WithImage("postgres:16")
         .WithDatabase($"questify_tests_{Guid.NewGuid():N}")
@@ -428,6 +433,8 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncL
         .WithPassword("questify")
         .Build();
     public CountingActivityEvaluator Evaluator { get; } = new();
+    internal FakeTimeProvider Clock { get; } = new(DefaultUtcNow);
+    internal CancellationProbeState CancellationProbe { get; } = new();
     private bool _containerDisposed;
 
     public QuestifyApiFactory()
@@ -460,6 +467,19 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncL
         {
             services.RemoveAll<IActivityEvaluator>();
             services.AddSingleton<IActivityEvaluator>(Evaluator);
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
+            services.RemoveAll<ITokenService>();
+            services.AddScoped<ITokenService>(serviceProvider =>
+                new JwtTokenService(
+                    serviceProvider.GetRequiredService<JwtTokenConfiguration>(),
+                    TimeProvider.System));
+            services.RemoveAll<ICompletionRepository>();
+            services.AddScoped<CompletionRepository>();
+            services.AddScoped<ICompletionRepository>(serviceProvider =>
+                new CancellationObservingCompletionRepository(
+                    serviceProvider.GetRequiredService<CompletionRepository>(),
+                    CancellationProbe));
         });
     }
 
@@ -511,6 +531,48 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncL
         using var scope = Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
         await dbContext.Database.ExecuteSqlRawAsync("TRUNCATE TABLE \"user_progress\", \"users\" RESTART IDENTITY CASCADE;");
+    }
+
+    internal sealed class FakeTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        private DateTimeOffset _utcNow = utcNow;
+
+        public override DateTimeOffset GetUtcNow() => _utcNow;
+
+        public void SetUtcNow(DateTimeOffset utcNow) => _utcNow = utcNow;
+    }
+
+    internal sealed class CancellationProbeState
+    {
+        private TaskCompletionSource<object?> _observed =
+            CreateCompletionSource();
+
+        public bool BlockUntilCancellation { get; set; }
+
+        public bool CancellationWasObserved { get; private set; }
+
+        public Task WaitUntilObservedAsync() => _observed.Task;
+
+        public void Observe(CancellationToken cancellationToken)
+        {
+            _observed.TrySetResult(null);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                CancellationWasObserved = true;
+            }
+        }
+
+        public void MarkCancellationObserved() => CancellationWasObserved = true;
+
+        public void Reset()
+        {
+            BlockUntilCancellation = false;
+            CancellationWasObserved = false;
+            _observed = CreateCompletionSource();
+        }
+
+        private static TaskCompletionSource<object?> CreateCompletionSource() =>
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private void DisposeContainerSync()
