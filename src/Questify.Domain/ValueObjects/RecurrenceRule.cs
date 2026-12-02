@@ -157,6 +157,11 @@ public sealed record RecurrenceRule
 
     private static void ValidateDays(RecurrenceType type, IReadOnlyCollection<DayOfWeek> days)
     {
+        if (days.Any(day => !Enum.IsDefined(day)))
+        {
+            throw Invalid("The recurrence contains an invalid day of week.");
+        }
+
         if (type == RecurrenceType.Weekly && days.Count == 0)
         {
             throw Invalid("Weekly recurrence requires at least one day of week.");

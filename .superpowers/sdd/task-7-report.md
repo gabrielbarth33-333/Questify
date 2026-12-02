@@ -117,3 +117,13 @@ comportamento, fatores de XP desatualizados (`Daily 0.90`, `Weekly 0.80`,
 2–3 = `0.80`, 4–6 = `0.70`, 7 = `0.60`); Monthly `1.00`. O histórico de
 correções posteriores foi preservado. Nenhum código de produto ou teste foi
 alterado.
+
+### Correção dos achados importantes da revisão final
+
+- `Weight` e `Difficulty` continuam `readonly record struct`, mas agora
+  validam o valor também ao acessar `Value`. Assim, instâncias produzidas por
+  `default(...)` não podem alcançar cálculos de domínio silenciosamente com
+  valor zero; testes de regressão cobrem ambos os value objects.
+- `RecurrenceRule` agora valida cada `DayOfWeek` com `Enum.IsDefined` e
+  rejeita valores indefinidos com `DomainException` de código
+  `invalid_recurrence`; um teste focado cobre o caso.

@@ -4,9 +4,19 @@ namespace Questify.Domain.ValueObjects;
 
 public readonly record struct Difficulty
 {
-    private Difficulty(int value) => Value = value;
+    private readonly int _value;
 
-    public int Value { get; }
+    private Difficulty(int value) => _value = value;
+
+    public int Value
+    {
+        get
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(_value, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(_value, 5);
+            return _value;
+        }
+    }
 
     public static Difficulty Create(int value)
     {

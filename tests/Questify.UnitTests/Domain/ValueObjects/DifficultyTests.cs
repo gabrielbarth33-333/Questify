@@ -42,4 +42,10 @@ public sealed class DifficultyTests
 
         Assert.Equal(4, value);
     }
+
+    [Fact]
+    public void DefaultDifficulty_IsRejectedWhenValueIsUsed()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = default(Difficulty).Value);
+    }
 }

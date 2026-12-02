@@ -131,6 +131,21 @@ public sealed class RecurrenceRuleTests
     }
 
     [Fact]
+    public void Create_RejectsUndefinedDaysOfWeek()
+    {
+        var exception = Assert.Throws<DomainException>(() =>
+            RecurrenceRule.Create(
+                RecurrenceType.Weekly,
+                new DateOnly(2026, 12, 1),
+                null,
+                [(DayOfWeek)99],
+                null,
+                new DateOnly(2026, 12, 1)));
+
+        AssertInvalidRecurrence(exception);
+    }
+
+    [Fact]
     public void Create_RejectsDayOfWeekForDaily()
     {
         var exception = Assert.Throws<DomainException>(() =>
