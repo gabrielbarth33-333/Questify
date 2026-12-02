@@ -145,6 +145,7 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
 
         var completion = await CompleteAsync(client);
         Assert.Equal(HttpStatusCode.Created, completion.StatusCode);
+        var completionsBeforeRead = await CountCompletionsAsync();
 
         var occurrences = await client.GetAsync(new Uri(
             $"/api/v1/activities/{_activityId}/occurrences?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}",
@@ -152,6 +153,7 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
         Assert.Equal(HttpStatusCode.OK, occurrences.StatusCode);
         var items = await occurrences.Content.ReadFromJsonAsync<OccurrenceResponse[]>();
         Assert.Contains(items!, item => item.Date == today && item.IsCompleted);
+        Assert.Equal(completionsBeforeRead, await CountCompletionsAsync());
 
         var malformed = await client.GetAsync(new Uri(
             $"/api/v1/activities/{_activityId}/occurrences?from=not-a-date&to={today:yyyy-MM-dd}",
@@ -298,6 +300,13 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
         client.PostAsync(
             new Uri($"/api/v1/activities/{_activityId}/completions", UriKind.Relative),
             content: null);
+
+    private async Task<int> CountCompletionsAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        return await dbContext.ActivityCompletions.CountAsync();
+    }
 
     private static async Task<string?> ReadProblemCodeAsync(HttpResponseMessage response)
     {

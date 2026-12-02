@@ -43,6 +43,7 @@ public sealed class UsersController(
     [HttpGet("me/progress")]
     [ProducesResponseType(typeof(UserProgressResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserProgressResponse>> GetProgress(
         CancellationToken cancellationToken)
     {

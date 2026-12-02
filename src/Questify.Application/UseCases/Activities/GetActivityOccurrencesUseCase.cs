@@ -10,8 +10,8 @@ public sealed class GetActivityOccurrencesUseCase(
     IActivityRepository activityRepository,
     ICompletionRepository completionRepository)
 {
-    public async Task<IReadOnlyList<OccurrenceItem>> ExecuteAsync(
-        GetActivityOccurrencesQuery query,
+    public async Task<IReadOnlyList<OccurrenceResponse>> ExecuteAsync(
+        GetOccurrencesQuery query,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -27,24 +27,25 @@ public sealed class GetActivityOccurrencesUseCase(
         {
             dates = OccurrenceResolver.GetOccurrences(activity, query.From, query.To);
         }
-        catch (ArgumentOutOfRangeException exception)
+        catch (ArgumentOutOfRangeException)
         {
+            var message = query.From > query.To
+                ? "A data inicial não pode ser posterior à data final."
+                : "O intervalo de ocorrências não pode exceder 31 dias.";
             throw new ValidationException(
                 "invalid_occurrence_interval",
-                exception.Message);
+                message);
         }
 
-        var result = new List<OccurrenceItem>(dates.Count);
-        foreach (var date in dates)
-        {
-            var completed = await completionRepository.ExistsAsync(
-                activity.Id,
-                currentUser.UserId,
-                date,
-                cancellationToken);
-            result.Add(new OccurrenceItem(date, completed));
-        }
+        var completedDates = await completionRepository.ListCompletedOccurrenceDatesAsync(
+            activity.Id,
+            currentUser.UserId,
+            query.From,
+            query.To,
+            cancellationToken);
 
-        return result;
+        return dates
+            .Select(date => new OccurrenceResponse(date, completedDates.Contains(date)))
+            .ToArray();
     }
 }

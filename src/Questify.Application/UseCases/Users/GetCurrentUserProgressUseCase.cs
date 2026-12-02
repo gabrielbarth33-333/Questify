@@ -3,7 +3,6 @@ using Questify.Application.DTOs;
 using Questify.Application.Exceptions;
 using Questify.Domain.Interfaces;
 using Questify.Domain.Services;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Questify.Application.UseCases.Users;
 
@@ -39,7 +38,7 @@ public sealed class GetCurrentUserProgressUseCase
             throw new NotFoundException("progress_not_found", "Progresso do usuário não encontrado.");
         }
 
-        var localDate = ResolveLocalDate(user.TimeZoneId, _timeProvider.GetUtcNow());
+        var localDate = LocalDateCalculator.GetDate(_timeProvider, user.TimeZoneId);
         var level = LevelCalculator.Calculate(progress.TotalXp);
         var currentStreak = EffectiveStreakCalculator.Calculate(
             progress.CurrentStreak,
@@ -68,54 +67,4 @@ public sealed class GetCurrentUserProgressUseCase
         }
     }
 
-    private static DateOnly ResolveLocalDate(string timeZoneId, DateTimeOffset utcNow)
-    {
-        var timeZone = ResolveTimeZone(timeZoneId);
-        var localNow = TimeZoneInfo.ConvertTime(utcNow, timeZone);
-        return DateOnly.FromDateTime(localNow.DateTime);
-    }
-
-    private static TimeZoneInfo ResolveTimeZone(string timeZoneId)
-    {
-        if (TryFindById(timeZoneId, out var timeZone))
-        {
-            return timeZone;
-        }
-
-        if (TryConvertIanaToWindows(timeZoneId, out var windowsId)
-            && TryFindById(windowsId, out timeZone))
-        {
-            return timeZone;
-        }
-
-        throw new InvalidOperationException($"Time zone '{timeZoneId}' is invalid for conversion.");
-    }
-
-    private static bool TryFindById(string timeZoneId, out TimeZoneInfo timeZone)
-    {
-        try
-        {
-            timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-            return true;
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            timeZone = null!;
-            return false;
-        }
-        catch (InvalidTimeZoneException)
-        {
-            timeZone = null!;
-            return false;
-        }
-    }
-
-    private static bool TryConvertIanaToWindows(
-        string timeZoneId,
-        [NotNullWhen(true)] out string? windowsId)
-    {
-#pragma warning disable CA1416
-        return TimeZoneInfo.TryConvertIanaIdToWindowsId(timeZoneId, out windowsId);
-#pragma warning restore CA1416
-    }
 }

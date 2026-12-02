@@ -163,7 +163,7 @@ public sealed class ActivitiesController(
         }
 
         var result = await getOccurrences.ExecuteAsync(
-            new ApplicationDtos.GetActivityOccurrencesQuery(id, fromDate, toDate),
+            new ApplicationDtos.GetOccurrencesQuery(id, fromDate, toDate),
             cancellationToken);
         return Ok(result.Select(item => new OccurrenceResponse(item.Date, item.IsCompleted)).ToArray());
     }

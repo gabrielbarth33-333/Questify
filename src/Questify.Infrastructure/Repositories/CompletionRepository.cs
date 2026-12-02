@@ -35,6 +35,24 @@ public sealed class CompletionRepository(QuestifyDbContext dbContext) : IComplet
                 && completion.OccurrenceDate == occurrenceDate,
             cancellationToken);
 
+    async Task<IReadOnlySet<DateOnly>> ICompletionRepository.ListCompletedOccurrenceDatesAsync(
+        Guid activityId,
+        Guid userId,
+        DateOnly from,
+        DateOnly toDate,
+        CancellationToken cancellationToken)
+    {
+        return (await dbContext.ActivityCompletions
+                .AsNoTracking()
+                .Where(completion => completion.ActivityId == activityId
+                    && completion.UserId == userId
+                    && completion.OccurrenceDate >= from
+                    && completion.OccurrenceDate <= toDate)
+                .Select(completion => completion.OccurrenceDate)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+    }
+
     public async Task<int> SumXpAwardedOnLocalDateAsync(
         Guid userId,
         DateOnly localDate,
