@@ -156,6 +156,23 @@ Erros: `400` para campos inválidos e `401` para ausência ou invalidade do toke
 No nível 100: `xpForNextLevel` e `progressPercent` são `null`. `currentStreak` é o streak **efetivo** (seção 5 de `03`).
 Erros: `401` para ausência ou invalidade do token Bearer.
 
+### Históricos paginados
+
+| Método | Rota | Filtros | Sucesso | Erros |
+|---|---|---|---|---|
+| GET | `/users/me/completions` | `page`, `pageSize`, `from`, `to`, `activityId` | 200 | 400, 401 |
+| GET | `/users/me/xp-transactions` | `page`, `pageSize`, `from`, `to` | 200 | 400, 401 |
+
+As páginas começam em `1`; `pageSize` padrão é `20` e valores acima de `100`
+são limitados a `100`. Os resultados são ordenados do mais recente para o
+mais antigo e sempre filtrados pelo usuário autenticado. `from` e `to` usam
+`yyyy-MM-dd` e intervalos invertidos retornam `400`.
+
+No histórico de conclusões, os filtros de data usam `completedOnLocalDate`.
+No histórico de XP, os filtros usam o dia-calendário UTC de `occurredAt`;
+isso mantém a comparação consistente com o timestamp armazenado, sem aplicar
+o fuso horário do usuário.
+
 ---
 
 ## 4. Atividades

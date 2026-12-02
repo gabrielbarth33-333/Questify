@@ -8,6 +8,7 @@ using Questify.Infrastructure.Data;
 using Questify.Infrastructure.Events;
 using Questify.Infrastructure.Repositories;
 using Questify.Infrastructure.AI;
+using Questify.Infrastructure.Queries;
 
 namespace Questify.Infrastructure;
 
@@ -30,6 +31,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ICompletionRepository, CompletionRepository>();
         services.AddScoped<IProgressRepository, ProgressRepository>();
         services.AddScoped<IXpTransactionRepository, XpTransactionRepository>();
+        services.AddScoped<ICompletionQueries, CompletionQueries>();
+        services.AddScoped<IXpTransactionQueries, XpTransactionQueries>();
         var aiOptions = AiOptions.FromConfiguration(configuration);
         services.AddSingleton(aiOptions);
         ConfigureActivityEvaluator(services, aiOptions);

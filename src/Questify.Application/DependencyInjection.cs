@@ -18,6 +18,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GetCurrentUserProfileUseCase>();
         services.AddScoped<UpdateCurrentUserProfileUseCase>();
         services.AddScoped<GetCurrentUserProgressUseCase>();
+        services.AddScoped<GetCompletionHistoryUseCase>();
+        services.AddScoped<GetXpTransactionHistoryUseCase>();
         services.AddScoped<CreateActivityUseCase>();
         services.AddScoped<ListActivitiesUseCase>();
         services.AddScoped<GetActivityUseCase>();
