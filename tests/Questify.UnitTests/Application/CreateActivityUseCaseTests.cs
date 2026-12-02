@@ -304,7 +304,10 @@ public sealed class CreateActivityUseCaseTests
             CancellationToken cancellationToken) =>
             Task.FromResult<ActivityEvaluation?>(null);
 
-        public Task AddEvaluationAsync(ActivityEvaluation evaluation, CancellationToken cancellationToken) =>
+        public Task AddEvaluationAsync(
+            Guid activityId,
+            ActivityEvaluation evaluation,
+            CancellationToken cancellationToken) =>
             Task.CompletedTask;
     }
 

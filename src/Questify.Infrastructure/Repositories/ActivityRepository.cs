@@ -84,10 +84,14 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
             .OrderByDescending(evaluation => evaluation.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
-    public Task AddEvaluationAsync(ActivityEvaluation evaluation, CancellationToken cancellationToken)
+    public async Task AddEvaluationAsync(
+        Guid activityId,
+        ActivityEvaluation evaluation,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(evaluation);
-        return dbContext.ActivityEvaluations.AddAsync(evaluation, cancellationToken).AsTask();
+        await dbContext.ActivityEvaluations.AddAsync(evaluation, cancellationToken);
+        dbContext.Entry(evaluation).Property<Guid>("ActivityId").CurrentValue = activityId;
     }
 
     private IQueryable<ActivityEvaluation> EvaluationQuery(Guid ownerUserId, Guid activityId) =>

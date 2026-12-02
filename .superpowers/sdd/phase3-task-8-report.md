@@ -72,3 +72,67 @@ Their reports and source were not modified.
   tests listed above.
 - The repository uses PostgreSQL `xmin` as the existing concurrency token;
   concurrency conflicts are normalized by the unit-of-work layer.
+
+## Review-fix evidence
+
+- **Nullable recurrence:** added an explicit null guard in
+  `UpdateActivityUseCase` before recurrence normalization or `StartDate`
+  access. It raises the existing application `ValidationException`, which the
+  standard middleware maps to HTTP 400 with `validation_error`; no default
+  recurrence is synthesized.
+- **Evaluation relationship:** update-created evaluations now receive the
+  activity identifier through the repository contract, preserving the
+  activity/history foreign-key relationship and allowing immutable history to
+  remain queryable after relevant updates.
+- **Focused behavior tests:** `ActivityManagementTests` now covers recurrence-only
+  XP recalculation without a new history row, unchanged input behavior,
+  relevant updates and newest-first history, evaluator failure atomicity,
+  archived and other-owner isolation errors, recurrence start-date clamping,
+  active/status/category list behavior, archive idempotency, and the HTTP
+  nullable-recurrence regression.
+- **Response metadata:** management actions now declare applicable 400/404/422,
+  429, and 503 responses in addition to their documented success responses.
+
+## Review-fix validation
+
+TDD regression sequence:
+
+1. `UpdateWithNullRecurrence_ReturnsBadRequestInsteadOfServerError` failed
+   RED with HTTP 500 before the guard.
+2. The guard was implemented and the same test passed GREEN with HTTP 400 and
+   `validation_error`.
+
+Focused validation:
+
+```powershell
+dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~UpdateActivityUseCaseTests"
+```
+
+Result: **1 passed, 0 failed**.
+
+```powershell
+dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~ActivityManagementTests"
+```
+
+Result: **7 passed, 0 failed**.
+
+Full validation:
+
+- Unit suite: **466 passed, 0 failed**.
+- Integration suite: **50 passed, 2 pre-existing failures** in the same
+  `UserProfileTests` and `LoginTests` cases documented above.
+- Release builds for Application and API: passed with zero warnings/errors.
+- The repository `.slnx` cannot be built by the installed SDK because this
+  SDK does not recognize the solution-file format; project-level Release
+  builds passed.
+
+## Review-fix self-review
+
+- Null recurrence is rejected before any dereference, evaluator call, entity
+  mutation, or transaction.
+- Update-created evaluations are explicitly associated with the updated
+  activity; recurrence-only and unchanged-input paths do not add history.
+- Existing owner filtering, archived-update rejection, archive idempotency,
+  newest-first history, and response omission of evaluation remain unchanged.
+- Controller metadata changes are declarative only and do not alter runtime
+  response handling.

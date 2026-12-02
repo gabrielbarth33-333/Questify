@@ -35,5 +35,8 @@ public interface IActivityRepository
         Guid activityId,
         CancellationToken cancellationToken);
 
-    Task AddEvaluationAsync(ActivityEvaluation evaluation, CancellationToken cancellationToken);
+    Task AddEvaluationAsync(
+        Guid activityId,
+        ActivityEvaluation evaluation,
+        CancellationToken cancellationToken);
 }

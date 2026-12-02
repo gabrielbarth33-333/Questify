@@ -48,6 +48,11 @@ public sealed class UpdateActivityUseCase(
         var user = await services.UserRepository.FindByIdAsync(currentUser.UserId, cancellationToken)
             ?? throw new NotFoundException("user_not_found", "Usuário não encontrado.");
         var localToday = LocalDateCalculator.GetDate(timeProvider, user.TimeZoneId);
+        if (command.Recurrence is null)
+        {
+            throw new ValidationException("validation_error", "A recorrência é obrigatória.");
+        }
+
         var normalized = NormalizeRecurrence(command, localToday.AddDays(1), localToday);
         normalized = new ActivityRequestValidator(localToday).ValidateAndNormalize(normalized);
         var latest = await repository.FindLatestEvaluationAsync(
@@ -101,7 +106,7 @@ public sealed class UpdateActivityUseCase(
                             evaluation.XpRewardCalculated,
                             recurrence),
                         now);
-                    return AddEvaluationAsync(evaluation, cancellationToken);
+                    return AddEvaluationAsync(activity.Id, evaluation, cancellationToken);
                 },
                 cancellationToken);
             return ActivityUseCaseSupport.Map(activity, ActivityUseCaseSupport.Map(evaluation));
@@ -123,8 +128,11 @@ public sealed class UpdateActivityUseCase(
         return ActivityUseCaseSupport.Map(activity);
     }
 
-    private Task AddEvaluationAsync(ActivityEvaluation evaluation, CancellationToken cancellationToken) =>
-        repository.AddEvaluationAsync(evaluation, cancellationToken);
+    private Task AddEvaluationAsync(
+        Guid activityId,
+        ActivityEvaluation evaluation,
+        CancellationToken cancellationToken) =>
+        repository.AddEvaluationAsync(activityId, evaluation, cancellationToken);
 
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
         Justification = "The draft contains the complete activity update contract.")]
