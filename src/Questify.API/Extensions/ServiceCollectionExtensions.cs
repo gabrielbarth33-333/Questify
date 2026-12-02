@@ -1,10 +1,12 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using System.Security.Claims;
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -16,6 +18,10 @@ using Questify.Infrastructure.Authentication;
 
 namespace Questify.API.Extensions;
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Maintainability",
+    "CA1506:Avoid excessive class coupling",
+    Justification = "This composition root intentionally configures the API framework and infrastructure boundaries.")]
 public static class ServiceCollectionExtensions
 {
     public const string CorsPolicyName = "questify-default";
@@ -35,7 +41,12 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(environment);
 
         services
-            .AddControllers()
+            .AddControllers(options => options.Filters.Add(new ProducesAttribute("application/json")))
+            .AddJsonOptions(options =>
+            {
+                options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            })
             .Services
             .AddApplication()
             .AddInfrastructure(configuration)
@@ -44,12 +55,37 @@ public static class ServiceCollectionExtensions
             .AddSingleton(TimeProvider.System);
 
         ConfigureAuthentication(services, configuration);
+        ConfigureApiBehavior(services);
         ConfigureAuthorization(services);
         ConfigureCors(services, configuration);
         ConfigureRateLimiting(services);
         ConfigureSwagger(services, environment);
 
         return services;
+    }
+
+    private static void ConfigureApiBehavior(IServiceCollection services)
+    {
+        services.Configure<ApiBehaviorOptions>(options =>
+        {
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var traceId = ResolveTraceId(context.HttpContext);
+                var payload = new
+                {
+                    type = "https://questify.local/errors/validation_error",
+                    title = "Requisição inválida",
+                    status = StatusCodes.Status400BadRequest,
+                    detail = "A requisição contém dados inválidos.",
+                    code = "validation_error",
+                    traceId
+                };
+                return new BadRequestObjectResult(payload)
+                {
+                    ContentTypes = { ProblemJsonContentType }
+                };
+            };
+        });
     }
 
     private static void ConfigureAuthentication(IServiceCollection services, IConfiguration configuration)
@@ -152,7 +188,7 @@ public static class ServiceCollectionExtensions
             type = "https://questify.local/errors/rate_limit_exceeded",
             title = "Limite de requisições excedido",
             status = StatusCodes.Status429TooManyRequests,
-            detail = "Muitas tentativas de autenticação. Tente novamente em instantes.",
+            detail = "Limite de requisições excedido.",
             code = "rate_limit_exceeded",
             traceId
         };

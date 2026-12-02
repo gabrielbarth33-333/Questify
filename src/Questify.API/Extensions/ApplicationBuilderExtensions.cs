@@ -19,9 +19,9 @@ public static class ApplicationBuilderExtensions
 
         app.UseHttpsRedirection();
         app.UseCors(ServiceCollectionExtensions.CorsPolicyName);
-        app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseRateLimiter();
         app.MapControllers();
 
         return app;
