@@ -15,24 +15,24 @@ public sealed class CreateActivityUseCase
     private const int MaximumActiveActivities = 100;
     private readonly ICurrentUser _currentUser;
     private readonly IActivityRepository _repository;
-    private readonly IActivityEvaluator _evaluator;
+    private readonly IActivityEvaluationService _evaluationService;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly IActivityEvaluationResultValidator _evaluationValidator;
+    private readonly TimeProvider _timeProvider;
 
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
         Justification = "Use case dependencies are explicit by design.")]
     public CreateActivityUseCase(
         ICurrentUser currentUser,
         IActivityRepository repository,
-        IActivityEvaluator evaluator,
+        IActivityEvaluationService evaluationService,
         IUnitOfWork unitOfWork,
-        IActivityEvaluationResultValidator evaluationValidator)
+        TimeProvider timeProvider)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
-        _evaluator = evaluator ?? throw new ArgumentNullException(nameof(evaluator));
+        _evaluationService = evaluationService ?? throw new ArgumentNullException(nameof(evaluationService));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
-        _evaluationValidator = evaluationValidator ?? throw new ArgumentNullException(nameof(evaluationValidator));
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
     public async Task<ActivityResponse> ExecuteAsync(
@@ -40,7 +40,7 @@ public sealed class CreateActivityUseCase
         CancellationToken cancellationToken)
     {
         EnsureAuthenticated();
-        var now = TimeProvider.System.GetUtcNow();
+        var now = _timeProvider.GetUtcNow();
         var normalized = new ActivityRequestValidator(DateOnly.FromDateTime(now.UtcDateTime))
             .ValidateAndNormalize(command);
         await EnsureActiveLimitAsync(cancellationToken);
@@ -52,21 +52,13 @@ public sealed class CreateActivityUseCase
             normalized.EstimatedDurationMinutes,
             normalized.Weight,
             normalized.Difficulty);
-        var result = await EvaluateAsync(evaluationRequest, cancellationToken);
+        var result = await _evaluationService.EvaluateAsync(evaluationRequest, cancellationToken);
         var (activity, evaluation) = BuildEntities(normalized, result, now);
 
         await _unitOfWork.ExecuteInTransactionAsync(
             token => _repository.AddAsync(activity, evaluation, token),
             cancellationToken);
         return Map(activity, evaluation);
-    }
-
-    private async Task<EvaluationResult> EvaluateAsync(
-        ActivityEvaluationRequest request,
-        CancellationToken cancellationToken)
-    {
-        var evaluated = await _evaluator.EvaluateAsync(request, cancellationToken);
-        return _evaluationValidator.ValidateAndNormalize(evaluated);
     }
 
     private (Activity Activity, ActivityEvaluation Evaluation) BuildEntities(

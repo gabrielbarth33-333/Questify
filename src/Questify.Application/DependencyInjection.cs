@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using Questify.Application.Abstractions;
 using Questify.Application.UseCases.Activities;
 using Questify.Application.UseCases.Users;
 using Questify.Application.Validators;
+using Questify.Application.Services;
 
 namespace Questify.Application;
 
@@ -17,6 +19,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<UpdateCurrentUserProfileUseCase>();
         services.AddScoped<GetCurrentUserProgressUseCase>();
         services.AddScoped<CreateActivityUseCase>();
+        services.AddScoped<IActivityEvaluationService, ActivityEvaluationService>();
         services.AddSingleton<ActivityEvaluationResultValidator>();
         services.AddSingleton<IActivityEvaluationResultValidator>(
             serviceProvider => serviceProvider.GetRequiredService<ActivityEvaluationResultValidator>());

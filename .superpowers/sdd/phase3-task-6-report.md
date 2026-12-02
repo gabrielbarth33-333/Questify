@@ -140,3 +140,40 @@ Release builds for Application, Infrastructure and API all completed with
 management behavior changes, unrelated dependency changes, or unresolved
 review findings. The only build limitation remains the pre-existing
 `.slnx` incompatibility documented above.
+
+## Remaining review-fix evidence — injected time provider
+
+`CreateActivityUseCase` now consumes the registered `TimeProvider` and uses
+`GetUtcNow()` for request date handling and entity timestamps; the direct
+`TimeProvider.System` call was removed. Because the constructor dependency
+quality rule allows at most five parameters, evaluator invocation and result
+validation are composed behind the new `IActivityEvaluationService`, while
+the existing evaluator/validator DI registrations remain intact.
+
+The regression test
+`ExecuteAsync_UsesInjectedTimeProviderForTimestampsAndDateHandling` uses
+`FixedTimeProvider` and asserts deterministic UTC `CreatedAt` and `UpdatedAt`
+values.
+
+Verification:
+
+```powershell
+dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~CreateActivityUseCaseTests"
+```
+
+Result: **12 passed, 0 failed**.
+
+```powershell
+dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~QualityRulesTests"
+```
+
+Result: **4 passed, 0 failed**.
+
+```powershell
+dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore
+```
+
+Result: **465 passed, 0 failed**.
+
+Application, Infrastructure and API Release builds completed with **0
+warnings and 0 errors**.

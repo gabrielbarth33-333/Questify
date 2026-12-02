@@ -3,6 +3,7 @@ using Questify.Application.DTOs;
 using Questify.Application.Exceptions;
 using Questify.Application.UseCases.Activities;
 using Questify.Application.Validators;
+using Questify.Application.Services;
 using Questify.Domain.Entities;
 using Questify.Domain.Services;
 using Questify.Domain.ValueObjects;
@@ -14,7 +15,23 @@ namespace Questify.UnitTests.Application;
 public sealed class CreateActivityUseCaseTests
 {
     private static readonly DateTimeOffset FixedNow =
-        new(2026, 12, 1, 21, 0, 0, TimeSpan.FromHours(-3));
+        new(2027, 1, 1, 1, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task ExecuteAsync_UsesInjectedTimeProviderForTimestampsAndDateHandling()
+    {
+        var repository = new FakeActivityRepository();
+        var useCase = CreateUseCase(
+            new FakeEvaluator(new EvaluationResult(3, 3, "Valid.", 1m, "Fake", "fake-1", "v1")),
+            repository,
+            new FakeUnitOfWork(),
+            timeProvider: new FixedTimeProvider(FixedNow));
+
+        await useCase.ExecuteAsync(CreateCommand(), CancellationToken.None);
+
+        Assert.Equal(FixedNow.UtcDateTime, repository.Activity!.CreatedAt);
+        Assert.Equal(FixedNow.UtcDateTime, repository.Activity.UpdatedAt);
+    }
 
     [Fact]
     public async Task ExecuteAsync_UsesAcceptedEvaluationValuesAndPersistsOneEvaluation()
@@ -190,13 +207,16 @@ public sealed class CreateActivityUseCaseTests
         FakeUnitOfWork unitOfWork,
         Guid? userId = null,
         FakeCurrentUser? currentUser = null,
-        IActivityEvaluationResultValidator? evaluationValidator = null) =>
+        IActivityEvaluationResultValidator? evaluationValidator = null,
+        TimeProvider? timeProvider = null) =>
         new(
             currentUser ?? new FakeCurrentUser(userId ?? Guid.NewGuid()),
             repository,
-            evaluator,
+            new ActivityEvaluationService(
+                evaluator,
+                evaluationValidator ?? new ActivityEvaluationResultValidator()),
             unitOfWork,
-            evaluationValidator ?? new ActivityEvaluationResultValidator());
+            timeProvider ?? new FixedTimeProvider(FixedNow));
 
     private static CreateActivityCommand CreateCommand(
         string title = "Estudar C#",
@@ -211,7 +231,7 @@ public sealed class CreateActivityUseCaseTests
             difficulty,
             new ActivityRecurrenceInput(
                 RecurrenceType.Daily,
-                new DateOnly(2026, 12, 2),
+                new DateOnly(2027, 1, 2),
                 null,
                 [],
                 null));
@@ -316,6 +336,11 @@ public sealed class CreateActivityUseCaseTests
         public Guid UserId { get; } = userId;
 
         public bool IsAuthenticated => isAuthenticated;
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
     private sealed class StubEvaluationResultValidator : IActivityEvaluationResultValidator
