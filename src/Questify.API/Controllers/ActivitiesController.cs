@@ -57,6 +57,7 @@ public sealed class ActivitiesController(
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<ActivityResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<IReadOnlyList<ActivityResponse>>> List(
         [FromQuery] ActivityStatus? status,
         [FromQuery] ActivityCategory? category,
@@ -70,6 +71,7 @@ public sealed class ActivitiesController(
     [ProducesResponseType(typeof(ActivityResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<ActivityResponse>> Get(Guid id, CancellationToken cancellationToken) =>
         Map(await management.GetAsync(id, cancellationToken));
 
@@ -78,8 +80,10 @@ public sealed class ActivitiesController(
     [ProducesResponseType(typeof(ActivityResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ActivityResponse>> Update(
         Guid id,
@@ -98,6 +102,7 @@ public sealed class ActivitiesController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Archive(Guid id, CancellationToken cancellationToken)
     {
         await management.ArchiveAsync(id, cancellationToken);
@@ -108,6 +113,7 @@ public sealed class ActivitiesController(
     [ProducesResponseType(typeof(IReadOnlyList<ActivityEvaluationResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<IReadOnlyList<ActivityEvaluationResponse>>> Evaluations(
         Guid id,
         CancellationToken cancellationToken)

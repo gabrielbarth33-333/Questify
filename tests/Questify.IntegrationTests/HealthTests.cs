@@ -18,11 +18,15 @@ using Questify.API;
 using Questify.API.Middleware;
 using Questify.Domain.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Questify.Application.Abstractions;
+using Questify.Application.DTOs;
 using Questify.Application.Exceptions;
+using Questify.Infrastructure.AI;
 using Questify.Infrastructure.Data;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -397,6 +401,7 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncL
         .WithUsername("questify")
         .WithPassword("questify")
         .Build();
+    public CountingActivityEvaluator Evaluator { get; } = new();
     private bool _containerDisposed;
 
     public QuestifyApiFactory()
@@ -425,6 +430,11 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncL
             });
         });
         builder.UseEnvironment("IntegrationTests");
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IActivityEvaluator>();
+            services.AddSingleton<IActivityEvaluator>(Evaluator);
+        });
     }
 
     protected override void Dispose(bool disposing)
@@ -487,6 +497,23 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncL
         Environment.SetEnvironmentVariable("ConnectionStrings__Default", null);
         _postgresContainer.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _containerDisposed = true;
+    }
+}
+
+public sealed class CountingActivityEvaluator : IActivityEvaluator
+{
+    private readonly FakeActivityEvaluator inner = new();
+
+    public int CallCount { get; private set; }
+
+    public void Reset() => CallCount = 0;
+
+    public Task<ActivityEvaluationResult> EvaluateAsync(
+        ActivityEvaluationRequest request,
+        CancellationToken cancellationToken)
+    {
+        CallCount++;
+        return inner.EvaluateAsync(request, cancellationToken);
     }
 }
 

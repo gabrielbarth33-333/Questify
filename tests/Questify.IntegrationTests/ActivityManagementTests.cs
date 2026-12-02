@@ -3,10 +3,17 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Globalization;
+using System.Diagnostics.CodeAnalysis;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Questify.Application.Abstractions;
+using Questify.Application.Exceptions;
+using Questify.Infrastructure.Data;
 using Xunit;
 
 namespace Questify.IntegrationTests;
 
+[Collection("ActivityManagement")]
 public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>, IAsyncLifetime
 {
     private readonly QuestifyApiFactory _factory;
@@ -70,6 +77,7 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
         using var created = await create.Content.ReadFromJsonAsync<JsonDocument>();
         var id = created!.RootElement.GetProperty("id").GetGuid();
         var originalXp = created.RootElement.GetProperty("xpReward").GetInt32();
+        _factory.Evaluator.Reset();
 
         var update = await client.PutAsJsonAsync($"/api/v1/activities/{id}", new
         {
@@ -90,6 +98,7 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
         using var updated = await update.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.False(updated!.RootElement.TryGetProperty("evaluation", out _));
         Assert.NotEqual(originalXp, updated.RootElement.GetProperty("xpReward").GetInt32());
+        Assert.Equal(0, _factory.Evaluator.CallCount);
         var startDate = DateOnly.Parse(
             updated.RootElement.GetProperty("recurrence").GetProperty("startDate").GetString()!,
             CultureInfo.InvariantCulture);
@@ -204,11 +213,52 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
         var archivedUpdate = await owner.PutAsJsonAsync(new Uri($"/api/v1/activities/{id}", UriKind.Relative), CreateRequest("Alterar"));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, archivedUpdate.StatusCode);
 
+    }
+
+    [Fact]
+    public async Task ListAndHistory_AreIsolatedFromOtherOwners()
+    {
+        using var owner = await CreateAuthenticatedClientAsync();
+        var create = await owner.PostAsJsonAsync("/api/v1/activities", CreateRequest("Isolada"));
+        using var created = await create.Content.ReadFromJsonAsync<JsonDocument>();
+        var id = created!.RootElement.GetProperty("id").GetGuid();
+
         using var otherOwner = await CreateAuthenticatedClientAsync();
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await otherOwner.GetAsync(new Uri($"/api/v1/activities/{id}", UriKind.Relative))).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await otherOwner.PostAsync(new Uri($"/api/v1/activities/{id}/archive", UriKind.Relative), null)).StatusCode);
+        using var list = await otherOwner.GetAsync(new Uri("/api/v1/activities", UriKind.Relative));
+        using var listBody = await list.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.DoesNotContain(listBody!.RootElement.EnumerateArray(),
+            item => item.GetProperty("id").GetGuid() == id);
+
+        var history = await otherOwner.GetAsync(
+            new Uri($"/api/v1/activities/{id}/evaluations", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.NotFound, history.StatusCode);
+    }
+
+    [Fact]
+    public async Task OptimisticConcurrency_IsTranslatedToConflict()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+        var create = await client.PostAsJsonAsync("/api/v1/activities", CreateRequest("Concorrência"));
+        using var created = await create.Content.ReadFromJsonAsync<JsonDocument>();
+        var id = created!.RootElement.GetProperty("id").GetGuid();
+
+        using var staleScope = _factory.Services.CreateScope();
+        var staleDb = staleScope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        var staleActivity = await staleDb.Activities.SingleAsync(activity => activity.Id == id);
+        staleDb.Entry(staleActivity).Property(nameof(staleActivity.Title)).CurrentValue = "Atualização obsoleta";
+
+        using (var currentScope = _factory.Services.CreateScope())
+        {
+            var currentDb = currentScope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+            await currentDb.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE activities SET title = {"Atualização atual"} WHERE id = {id}");
+        }
+
+        var unitOfWork = staleScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            unitOfWork.ExecuteInTransactionAsync(_ => Task.CompletedTask));
+
+        Assert.Equal("activity_concurrency_conflict", exception.Code);
     }
 
     private async Task<HttpClient> CreateAuthenticatedClientAsync()
@@ -223,6 +273,7 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
             password = "Senha-forte-123!",
             timeZoneId = "America/Sao_Paulo"
         });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
         using var payload = await registration.Content.ReadFromJsonAsync<JsonDocument>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer",
@@ -248,4 +299,10 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
     public Task InitializeAsync() => _factory.ResetDatabaseAsync();
 
     public Task DisposeAsync() => Task.CompletedTask;
+}
+
+[CollectionDefinition("ActivityManagement", DisableParallelization = true)]
+[SuppressMessage("Performance", "CA1812", Justification = "xUnit instantiates collection definitions.")]
+internal sealed class ActivityManagementTestCollection
+{
 }

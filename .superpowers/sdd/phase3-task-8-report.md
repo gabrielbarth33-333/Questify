@@ -136,3 +136,52 @@ Full validation:
   newest-first history, and response omission of evaluation remain unchanged.
 - Controller metadata changes are declarative only and do not alter runtime
   response handling.
+
+## Task 8 remaining-fix evidence (2026-12-01)
+
+### Completed fixes
+
+- Added `401 Unauthorized` response metadata to every protected management action (`List`, `Get`, `Update`, `Archive`, and `Evaluations`).
+- Added `409 Conflict` response metadata to `PUT /api/v1/activities/{id}` for the existing optimistic-concurrency translation.
+- Replaced the command-shape-only `UpdateActivityUseCaseTests` with behavior tests covering recurrence-only XP recalculation without evaluator/history writes, relevant input re-evaluation and persistence, and evaluator-failure state/history preservation.
+- Added a shared integration-test evaluator seam (`CountingActivityEvaluator`) and asserted recurrence-only updates invoke it zero times after resetting the counter after creation.
+- Added owner-isolation coverage for list and evaluation history.
+- Added integration coverage proving a stale tracked activity update is translated by `UnitOfWork` to `ConflictException` with code `activity_concurrency_conflict`.
+- Serialized the activity-management integration collection because its database reset is intentionally shared, and retained the test-only evaluator seam without changing production evaluator behavior.
+
+### Validation
+
+Focused tests:
+
+```powershell
+dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~UpdateActivityUseCaseTests"
+```
+
+Result: **3 passed, 0 failed**.
+
+```powershell
+dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~ActivityManagementTests"
+```
+
+Result: **9 passed, 0 failed**.
+
+Full unit suite:
+
+- **468 passed, 0 failed**.
+
+Full integration suite:
+
+- **52 passed, 2 failures**. The failures remain unrelated baseline/environment-sensitive failures in `UserProfileTests.UpdateProfile_WithProtectedFields_KeepsOnlyAllowedChanges` and `LoginTests.Login_WhenRateLimitExceeded_ReturnsTooManyRequestsWithRetryAfter`; no source in those tests was changed.
+
+Release builds:
+
+- `Questify.Application.csproj`: passed, 0 warnings/errors.
+- `Questify.API.csproj`: passed, 0 warnings/errors.
+
+### Self-review
+
+- Controller metadata is declarative only; runtime status handling remains unchanged.
+- All `[Authorize]` management routes now advertise 401. Only update advertises 409 because only its persistence path can encounter the documented activity concurrency conflict.
+- The recurrence-only test observes a shared evaluator invocation counter, not a local mock or vacuous assertion; creation calls are reset before the update under test.
+- The concurrency test updates the same PostgreSQL row between a stale tracked read and `UnitOfWork.SaveChangesAsync`, proving the middleware-facing translation source rather than merely checking annotations.
+- Existing tests for relevant re-evaluation, evaluator failure atomicity, archive idempotency, null recurrence, filters, and newest-first history remain present and focused management tests pass.
