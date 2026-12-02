@@ -90,3 +90,45 @@ Resultado: nenhuma falha de whitespace. A revisão cobriu concorrência, daily c
 - Não foram adicionados endpoints nem registro de rota, conforme solicitado.
 - A validação executada é unitária e de build; não houve execução contra PostgreSQL real nesta task.
 
+
+## Correções após revisão da Task 3
+
+A revisão identificou cinco findings; todos foram corrigidos sem implementar endpoints:
+
+1. **Estado rastreado em retry** — `UnitOfWork` agora faz rollback e `ChangeTracker.Clear()` em conflitos de concorrência e falhas transacionais. Cada tentativa da camada `CompletionRetryService` chama novamente `CompletionPersistence`, que recarrega o progresso no contexto limpo.
+2. **Corrida no índice único** — `UnitOfWorkConflictClassifier` identifica `23505` no índice `ix_activity_completions_activity_id_user_id_occurrence_date`; `UnitOfWork` traduz a exceção para `occurrence_already_completed`, sem cair no retry de `concurrency_conflict`. Foi adicionado teste específico para o índice e para índices diferentes.
+3. **Relógio único** — `CompletionClock` captura um único `DateTimeOffset` e calcula a data local a partir desse valor. O mesmo timestamp alimenta conclusão, ledger, progresso e evento; há teste verificando uma leitura.
+4. **Atividade arquivada** — a preparação consulta atividade própria sem filtrar status, preserva `activity_not_found` para ausente/estrangeira e retorna `ConflictException` com `activity_archived` para arquivada.
+5. **Limites arquiteturais** — o use case foi separado em `CompletionPreparation`, `CompletionClock`, `CompletionPersistence` e `CompletionRetryService`. O construtor principal tem três dependências; colaboradores têm no máximo quatro dependências reais; métodos públicos/privados permanecem dentro dos limites de parâmetros e tamanho sem agregador artificial de oito serviços.
+
+## Validação corretiva
+
+```powershell
+dotnet test tests\Questify.UnitTests --filter FullyQualifiedName~CompleteOccurrenceUseCaseTests --no-restore
+```
+
+Resultado: 13 aprovados, 0 falhas.
+
+```powershell
+dotnet test tests\Questify.UnitTests --filter FullyQualifiedName~UnitOfWorkConflictClassifierTests --no-restore
+```
+
+Resultado: 2 aprovados, 0 falhas.
+
+```powershell
+dotnet test tests\Questify.UnitTests --no-restore
+```
+
+Resultado: 502 aprovados, 0 falhas, 0 ignorados.
+
+```powershell
+dotnet build src\Questify.API\Questify.API.csproj --no-restore
+git diff --check
+```
+
+Resultado: build com 0 avisos/erros e nenhuma falha de whitespace.
+
+Commits corretivos:
+
+- `d7ee310` — `fix(phase-4): harden completion concurrency handling`
+- `9a4c3b9` — `fix(phase-4): translate occurrence uniqueness conflicts`
