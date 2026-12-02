@@ -30,6 +30,7 @@ public sealed class ActivityCreationTests : IClassFixture<QuestifyApiFactory>, I
         Assert.NotNull(response.Headers.Location);
         var body = await response.Content.ReadFromJsonAsync<ActivityResponse>();
         Assert.NotNull(body);
+        Assert.Equal($"/api/v1/activities/{body!.Id}", response.Headers.Location!.AbsolutePath);
         Assert.Equal("Estudar C#", body!.Title);
         Assert.NotNull(body.Evaluation);
         Assert.InRange(body.XpReward, 6, 100);

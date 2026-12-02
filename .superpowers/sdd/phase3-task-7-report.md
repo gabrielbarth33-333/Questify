@@ -76,4 +76,27 @@ PostgreSQL/Testcontainers was available and the integration suite completed succ
 
 ## Concerns
 
-The Location header points to the creation action with the created ID because the resource GET endpoint is intentionally deferred to Task 8. No other known concerns.
+The Location header now targets the resource URI. The temporary GET action only supplies route metadata and returns 404; Task 8 may replace it with full management behavior.
+
+## Task 7 review-finding fix evidence
+
+### RED
+
+Strengthened `ActivityCreationTests` to assert that the Location path equals
+`/api/v1/activities/{created-id}`. Before the route fix, the focused test failed:
+
+```text
+Expected: /api/v1/activities/{created-id}
+Actual:   /api/v1/activities
+```
+
+### GREEN
+
+Added a minimal `[HttpGet("{id:guid}")]` action and changed `CreatedAtAction`
+to target it. The focused test then passed, followed by:
+
+```text
+ActivityCreationTests: 9 passed
+CreateActivityUseCaseTests: 12 passed
+Questify.API Release build: 0 warnings, 0 errors
+```

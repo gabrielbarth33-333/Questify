@@ -45,8 +45,11 @@ public sealed class ActivitiesController(CreateActivityUseCase createActivity) :
             cancellationToken);
 
         var response = Map(result);
-        return CreatedAtAction(nameof(Create), new { id = response.Id }, response);
+        return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
     }
+
+    [HttpGet("{id:guid}")]
+    public IActionResult Get(Guid id) => NotFound();
 
     private static ActivityResponse Map(Application.DTOs.ActivityResponse activity) =>
         new(
