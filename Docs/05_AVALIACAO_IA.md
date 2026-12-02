@@ -90,6 +90,12 @@ Configuração em `Ai:*` (ver seção 9). O provedor é escolhido por `Ai:Provid
 
 ### Chamada HTTP
 
+> **Verificação da documentação (01/12/2026):** a documentação consultada
+> atualmente exemplifica `anthropic-version: 2026-10-21`, enquanto este contrato
+> aprovado fixa `2023-06-01`. A implementação mantém a versão fixada pelo
+> contrato desta fase; a versão deve ser atualizada deliberadamente junto com
+> os testes de contrato quando a API do produto for versionada.
+
 - `POST https://api.anthropic.com/v1/messages`
 - Cabeçalhos: `x-api-key: <Ai:ApiKey>`, `anthropic-version: 2023-06-01`, `content-type: application/json`.
 - Implementação com **`HttpClient` tipado** (`IHttpClientFactory`) e `Microsoft.Extensions.Http.Resilience` (timeout total + 1 retentativa). Um SDK oficial em C# pode ser usado **se existir e estiver estável**, desde que permaneça atrás de `IActivityEvaluator` e seja testável sem rede.

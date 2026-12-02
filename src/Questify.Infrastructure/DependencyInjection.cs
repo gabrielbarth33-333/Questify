@@ -20,18 +20,27 @@ public static class InfrastructureServiceCollectionExtensions
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Connection string 'Default' was not found.");
 
-        services.AddDbContext<QuestifyDbContext>(options =>
-            options
-                .UseNpgsql(
-                    connectionString,
-                    npgsqlOptions =>
-                        npgsqlOptions.MigrationsAssembly(typeof(QuestifyDbContext).Assembly.FullName))
-                .UseSnakeCaseNamingConvention());
+        ConfigureDatabase(services, connectionString);
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IActivityRepository, ActivityRepository>();
-        services.AddScoped<IActivityEvaluator, FakeActivityEvaluator>();
+        var aiOptions = AiOptions.FromConfiguration(configuration);
+        services.AddSingleton(aiOptions);
+        if (string.Equals(aiOptions.Provider, "Anthropic", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<AnthropicActivityEvaluator>((provider, client) =>
+            {
+                client.BaseAddress = new Uri(provider.GetRequiredService<AiOptions>().BaseUrl);
+                client.Timeout = TimeSpan.FromSeconds(provider.GetRequiredService<AiOptions>().TimeoutSeconds);
+            });
+            services.AddScoped<IActivityEvaluator>(provider =>
+                provider.GetRequiredService<AnthropicActivityEvaluator>());
+        }
+        else
+        {
+            services.AddScoped<IActivityEvaluator, FakeActivityEvaluator>();
+        }
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddSingleton(jwtTokenConfiguration);
         services.AddScoped<ITokenService>(provider =>
@@ -41,6 +50,15 @@ public static class InfrastructureServiceCollectionExtensions
 
         return services;
     }
+
+    private static void ConfigureDatabase(IServiceCollection services, string connectionString) =>
+        services.AddDbContext<QuestifyDbContext>(options =>
+            options
+                .UseNpgsql(
+                    connectionString,
+                    npgsqlOptions =>
+                        npgsqlOptions.MigrationsAssembly(typeof(QuestifyDbContext).Assembly.FullName))
+                .UseSnakeCaseNamingConvention());
 
     public static async Task ApplyDatabaseMigrationsAsync(
         this IServiceProvider serviceProvider,
