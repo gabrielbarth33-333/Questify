@@ -87,3 +87,24 @@ executados contra o container PostgreSQL real.
 - As fixtures de conclusão derivam todas as datas do instante controlado e do
   fuso do usuário, sem uso direto de `DateTime.UtcNow`.
 - Não há concerns pendentes no escopo da Task 4.
+
+## Correção final do finding
+
+- `QuestifyApiFactory.DefaultUtcNow` agora usa o instante fixo explícito
+  `2030-12-01T22:30:00Z`, sem depender do relógio da máquina.
+- As fixtures de datas de domínio da suíte de integração passaram a derivar
+  datas e timestamps do `FakeTimeProvider`; não há uso direto de
+  `DateTime.UtcNow` ou `DateTime.Now` nessas fixtures.
+
+### Validação final
+
+- `dotnet test tests\Questify.IntegrationTests --filter FullyQualifiedName~ActivityCompletionTests --no-restore`
+  - **10 aprovados, 0 falhas**
+- `dotnet test tests\Questify.IntegrationTests --no-restore`
+  - **65 aprovados, 0 falhas**
+- `dotnet test tests\Questify.UnitTests --no-restore`
+  - **502 aprovados, 0 falhas**
+- `dotnet build src\Questify.API\Questify.API.csproj --no-restore`
+  - **0 avisos, 0 erros**
+- `git diff --check`
+  - **sem falhas de whitespace**

@@ -424,7 +424,7 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
 public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public static readonly DateTimeOffset DefaultUtcNow =
-        new(DateTime.UtcNow.Date.AddHours(22.5), TimeSpan.Zero);
+        new(2030, 12, 1, 22, 30, 0, TimeSpan.Zero);
 
     private readonly PostgreSqlContainer _postgresContainer = new PostgreSqlBuilder()
         .WithImage("postgres:16")

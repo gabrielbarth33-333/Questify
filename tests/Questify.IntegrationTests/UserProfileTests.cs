@@ -372,7 +372,7 @@ public sealed class UserProfileTests : IClassFixture<QuestifyApiFactory>, IAsync
                 "current_streak" = {currentStreak},
                 "longest_streak" = {longestStreak},
                 "last_active_date" = {lastActiveDate},
-                "updated_at" = {DateTime.UtcNow}
+                "updated_at" = {_factory.Clock.GetUtcNow().UtcDateTime}
             WHERE "user_id" = {userId};
             """);
     }

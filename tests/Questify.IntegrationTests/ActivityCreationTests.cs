@@ -60,7 +60,11 @@ public sealed class ActivityCreationTests : IClassFixture<QuestifyApiFactory>, I
             weight = 3,
             difficulty = 3,
             estimatedDurationMinutes = 30,
-            recurrence = new { type = "None", startDate = DateOnly.FromDateTime(DateTime.UtcNow) },
+            recurrence = new
+            {
+                type = "None",
+                startDate = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime)
+            },
             xpReward = 99
         });
 
@@ -186,7 +190,8 @@ public sealed class ActivityCreationTests : IClassFixture<QuestifyApiFactory>, I
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
         var ownerId = await dbContext.Users.Select(user => user.Id).SingleAsync();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime);
+        var now = _factory.Clock.GetUtcNow().UtcDateTime;
         for (var index = 0; index < count; index++)
         {
             await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
@@ -199,12 +204,12 @@ public sealed class ActivityCreationTests : IClassFixture<QuestifyApiFactory>, I
                 VALUES
                     ({Guid.NewGuid()}, {ownerId}, {ownerId}, {$"Atividade sem avaliador {index}"}, {null},
                      {"Studies"}, {3}, {3}, {30}, {10}, {"None"}, {today}, {null},
-                     {0}, {null}, {"Active"}, {DateTime.UtcNow}, {DateTime.UtcNow}, {null}, {null});
+                     {0}, {null}, {"Active"}, {now}, {now}, {null}, {null});
                 """);
         }
     }
 
-    private static ActivityRequest CreateRequest(string title) =>
+    private ActivityRequest CreateRequest(string title) =>
         new(
             title,
             "Descrição",
@@ -212,7 +217,12 @@ public sealed class ActivityCreationTests : IClassFixture<QuestifyApiFactory>, I
             3,
             3,
             30,
-            new ActivityRecurrenceRequest("None", DateOnly.FromDateTime(DateTime.UtcNow), null, null, null));
+            new ActivityRecurrenceRequest(
+                "None",
+                DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime),
+                null,
+                null,
+                null));
 
     private static async Task<string?> ReadProblemCodeAsync(HttpResponseMessage response)
     {

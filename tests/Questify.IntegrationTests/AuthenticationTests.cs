@@ -79,7 +79,7 @@ public sealed class AuthenticationTests : IClassFixture<QuestifyApiFactory>, IAs
             "Nome Teste",
             "hash",
             "America/Sao_Paulo",
-            DateTime.UtcNow));
+            _factory.Clock.GetUtcNow().UtcDateTime));
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class AuthenticationTests : IClassFixture<QuestifyApiFactory>, IAs
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
 
-        var now = DateTimeOffset.UtcNow;
+        var now = _factory.Clock.GetUtcNow();
         dbContext.Users.Add(User.Create(
             "dup@example.com",
             "dup_user_1",

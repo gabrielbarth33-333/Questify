@@ -90,7 +90,7 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
             recurrence = new
             {
                 type = "Daily",
-                startDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-10)
+                startDate = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime).AddDays(-10)
             }
         });
 
@@ -102,7 +102,7 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
         var startDate = DateOnly.Parse(
             updated.RootElement.GetProperty("recurrence").GetProperty("startDate").GetString()!,
             CultureInfo.InvariantCulture);
-        Assert.True(startDate >= DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3)).AddDays(1));
+        Assert.True(startDate >= DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime.AddHours(-3)).AddDays(1));
 
         var history = await client.GetFromJsonAsync<JsonDocument>($"/api/v1/activities/{id}/evaluations");
         Assert.Single(history!.RootElement.EnumerateArray());
@@ -124,7 +124,11 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
             weight = 4,
             difficulty = 2,
             estimatedDurationMinutes = 45,
-            recurrence = new { type = "None", startDate = DateOnly.FromDateTime(DateTime.UtcNow) }
+            recurrence = new
+            {
+                type = "None",
+                startDate = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime)
+            }
         });
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
 
@@ -142,7 +146,11 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
             weight = 4,
             difficulty = 2,
             estimatedDurationMinutes = 45,
-            recurrence = new { type = "None", startDate = DateOnly.FromDateTime(DateTime.UtcNow) }
+            recurrence = new
+            {
+                type = "None",
+                startDate = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime)
+            }
         });
         Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
 
@@ -183,7 +191,11 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
             weight = 3,
             difficulty = 3,
             estimatedDurationMinutes = 30,
-            recurrence = new { type = "None", startDate = DateOnly.FromDateTime(DateTime.UtcNow) }
+            recurrence = new
+            {
+                type = "None",
+                startDate = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime)
+            }
         });
         await client.PostAsync(new Uri($"/api/v1/activities/{studiesId}/archive", UriKind.Relative), null);
 
@@ -281,7 +293,7 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
         return client;
     }
 
-    private static object CreateRequest(string title) => new
+    private object CreateRequest(string title) => new
     {
         title,
         description = "Descrição",
@@ -292,7 +304,7 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
         recurrence = new
         {
             type = "None",
-            startDate = DateOnly.FromDateTime(DateTime.UtcNow)
+            startDate = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime)
         }
     };
 
