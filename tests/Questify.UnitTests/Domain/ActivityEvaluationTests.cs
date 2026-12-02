@@ -100,6 +100,13 @@ public sealed class ActivityEvaluationTests
             ValidDraft(inputHash: new string('a', 63)), FixedNow));
     }
 
+    [Fact]
+    public void CreateEvaluation_RejectsUppercaseHash()
+    {
+        Assert.Throws<ArgumentException>(() => ActivityEvaluation.Create(
+            ValidDraft(inputHash: new string('A', 64)), FixedNow));
+    }
+
     [Theory]
     [InlineData(-0.1)]
     [InlineData(1.1)]

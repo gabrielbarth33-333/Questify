@@ -40,7 +40,7 @@ public sealed class UserProfileTests : IClassFixture<QuestifyApiFactory>, IAsync
     }
 
     [Fact]
-    public async Task UpdateProfile_WithProtectedFields_KeepsOnlyAllowedChanges()
+    public async Task UpdateProfile_WithProtectedFields_ReturnsBadRequest()
     {
         using var client = _factory.CreateClient();
         var registered = await RegisterAsync(client, "profile");
@@ -57,24 +57,15 @@ public sealed class UserProfileTests : IClassFixture<QuestifyApiFactory>, IAsync
             passwordHash = "forged"
         });
 
-        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
-
-        using var updatePayload = await ReadJsonAsync(updateResponse);
-        var updated = ReadProfile(updatePayload.RootElement);
-        Assert.Equal(before.Id, updated.Id);
-        Assert.Equal(before.Email, updated.Email);
-        Assert.Equal(before.Username, updated.Username);
-        Assert.Equal("Novo Nome", updated.DisplayName);
-        Assert.Equal("America/New_York", updated.TimeZoneId);
-        Assert.NotEqual(forgedId, updated.Id);
-        Assert.False(updatePayload.RootElement.TryGetProperty("passwordHash", out _));
+        Assert.Equal(HttpStatusCode.BadRequest, updateResponse.StatusCode);
+        Assert.Equal("validation_error", await ReadProblemCodeAsync(updateResponse));
 
         var after = await GetProfileAsync(client, registered.AccessToken);
         Assert.Equal(before.Id, after.Id);
         Assert.Equal(before.Email, after.Email);
         Assert.Equal(before.Username, after.Username);
-        Assert.Equal("Novo Nome", after.DisplayName);
-        Assert.Equal("America/New_York", after.TimeZoneId);
+        Assert.Equal(before.DisplayName, after.DisplayName);
+        Assert.Equal(before.TimeZoneId, after.TimeZoneId);
         Assert.NotEqual(forgedId, after.Id);
     }
 

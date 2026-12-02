@@ -26,7 +26,7 @@ public sealed class UnitOfWork(QuestifyDbContext dbContext) : IUnitOfWork
         {
             await transaction.RollbackAsync(cancellationToken);
             throw new ConflictException(
-                "activity_concurrency_conflict",
+                "concurrency_conflict",
                 "A atividade foi alterada por outra operação.");
         }
         catch

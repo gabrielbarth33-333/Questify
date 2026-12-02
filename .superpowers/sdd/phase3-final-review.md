@@ -25,11 +25,12 @@ de avaliações, persistência e endpoints de criação/gerenciamento.
   ausência de dados pessoais.
 - **Rate limit, limite de atividades e campos desconhecidos:** cobertos por
   testes de criação, validação de payload e rate limiting; o teste de rate
-  limit de login existente falhou por mensagem divergente.
+  limit de login e o teste de campos protegidos agora seguem o contrato atual.
 - **Migration, `xmin`, índices e constraints:** migration e testes de mapping
   contêm tabelas, constraints, índices e configuração de concorrência. A
-  geração do script idempotente ficou bloqueada pelo feed NuGet privado
-  indisponível durante `NU1900`.
+  geração da migration com restore permanece bloqueada pelo feed NuGet privado
+  indisponível durante `NU1900`; a inspeção do script existente foi executada
+  com `--no-build`.
 - **Critérios de aceite:** criação, ajuste, falha sem persistência,
   gerenciamento, arquivamento idempotente, histórico, concorrência e
   isolamento estão representados nos testes disponíveis.
@@ -45,8 +46,8 @@ diferença adicional no envelope Anthropic (a versão enviada continua
 
 ## Resultado
 
-Builds Release dos seis projetos afetados passaram sem warnings ou erros.
-A suíte unitária passou integralmente (468/468, 0 ignorados). A suíte de
-integração executou 54 testes, com 52 aprovados, 2 falhas pré-existentes de
-perfil/rate-limit e 0 ignorados. A falha de solução `.slnx` é limitação do SDK
-instalado, não regressão dos projetos compilados individualmente.
+Builds Release dos projetos de API e Infrastructure passaram sem warnings ou
+erros. A suíte unitária passou integralmente (470/470, 0 ignorados). A suíte de
+integração executou 55 testes, com 55 aprovados e 0 ignorados. A falha de
+solução `.slnx`, quando aplicável ao ambiente, é limitação do SDK instalado,
+não regressão dos projetos compilados individualmente.

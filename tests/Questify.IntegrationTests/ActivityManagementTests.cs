@@ -258,7 +258,7 @@ public sealed class ActivityManagementTests : IClassFixture<QuestifyApiFactory>,
         var exception = await Assert.ThrowsAsync<ConflictException>(() =>
             unitOfWork.ExecuteInTransactionAsync(_ => Task.CompletedTask));
 
-        Assert.Equal("activity_concurrency_conflict", exception.Code);
+        Assert.Equal("concurrency_conflict", exception.Code);
     }
 
     private async Task<HttpClient> CreateAuthenticatedClientAsync()

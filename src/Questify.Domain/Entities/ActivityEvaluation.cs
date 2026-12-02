@@ -149,8 +149,7 @@ public sealed class ActivityEvaluation
         ValidateRequired(draft.ModelId, nameof(draft.ModelId));
         ValidateRequired(draft.CriteriaVersion, nameof(draft.CriteriaVersion));
 
-        if (string.IsNullOrEmpty(draft.InputHash) || draft.InputHash.Length != 64 || draft.InputHash.Any(static character =>
-                !Uri.IsHexDigit(character)))
+        if (!IsCanonicalInputHash(draft.InputHash))
         {
             throw new ArgumentException("O hash deve conter exatamente 64 caracteres hexadecimais.", nameof(draft));
         }
@@ -176,4 +175,10 @@ public sealed class ActivityEvaluation
             throw new ArgumentException("O campo é obrigatório.", parameterName);
         }
     }
+
+    private static bool IsCanonicalInputHash(string inputHash) =>
+        !string.IsNullOrEmpty(inputHash)
+        && inputHash.Length == 64
+        && inputHash.All(static character =>
+            (character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'));
 }

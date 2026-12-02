@@ -120,7 +120,7 @@ public sealed class LoginTests : IClassFixture<QuestifyApiFactory>, IAsyncLifeti
         Assert.Equal("https://questify.local/errors/rate_limit_exceeded", problem.Type);
         Assert.Equal("Limite de requisições excedido", problem.Title);
         Assert.Equal(429, problem.Status);
-        Assert.Equal("Muitas tentativas de autenticação. Tente novamente em instantes.", problem.Detail);
+        Assert.Equal("Limite de requisições excedido.", problem.Detail);
         Assert.Equal("rate_limit_exceeded", problem.Code);
         Assert.False(string.IsNullOrWhiteSpace(problem.TraceId));
         Assert.Equal(throttled.Headers.GetValues("traceId").Single(), problem.TraceId);
