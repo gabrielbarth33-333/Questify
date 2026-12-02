@@ -19,6 +19,13 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<UpdateCurrentUserProfileUseCase>();
         services.AddScoped<GetCurrentUserProgressUseCase>();
         services.AddScoped<CreateActivityUseCase>();
+        services.AddScoped<ListActivitiesUseCase>();
+        services.AddScoped<GetActivityUseCase>();
+        services.AddScoped<UpdateActivityUseCase>();
+        services.AddScoped<ArchiveActivityUseCase>();
+        services.AddScoped<GetActivityEvaluationsUseCase>();
+        services.AddScoped<ActivityUpdateServices>();
+        services.AddScoped<ActivityManagementUseCases>();
         services.AddScoped<IActivityEvaluationService, ActivityEvaluationService>();
         services.AddSingleton<ActivityEvaluationResultValidator>();
         services.AddSingleton<IActivityEvaluationResultValidator>(

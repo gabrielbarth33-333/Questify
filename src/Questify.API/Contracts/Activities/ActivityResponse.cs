@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Questify.Domain.ValueObjects;
 
 namespace Questify.API.Contracts.Activities;
@@ -15,4 +16,5 @@ public sealed record ActivityResponse(
     ActivityStatus Status,
     DateTime CreatedAt,
     DateTime UpdatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     ActivityEvaluationResponse? Evaluation);

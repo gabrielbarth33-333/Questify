@@ -1,4 +1,6 @@
 using Questify.Application.Abstractions;
+using Questify.Application.Exceptions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Questify.Infrastructure.Data;
 
@@ -19,6 +21,13 @@ public sealed class UnitOfWork(QuestifyDbContext dbContext) : IUnitOfWork
             await action(cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new ConflictException(
+                "activity_concurrency_conflict",
+                "A atividade foi alterada por outra operação.");
         }
         catch
         {

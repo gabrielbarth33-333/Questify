@@ -33,7 +33,6 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
         Guid activityId,
         CancellationToken cancellationToken) =>
         dbContext.Activities
-            .AsNoTracking()
             .SingleOrDefaultAsync(
                 activity => activity.OwnerUserId == ownerUserId && activity.Id == activityId,
                 cancellationToken);

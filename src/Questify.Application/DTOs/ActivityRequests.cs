@@ -21,3 +21,12 @@ public sealed record CreateActivityCommand(
     int Weight,
     int Difficulty,
     ActivityRecurrenceInput Recurrence);
+
+public sealed record UpdateActivityCommand(
+    string Title,
+    string? Description,
+    ActivityCategory Category,
+    int? EstimatedDurationMinutes,
+    int Weight,
+    int Difficulty,
+    ActivityRecurrenceInput Recurrence);
