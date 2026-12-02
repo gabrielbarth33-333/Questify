@@ -1,25 +1,81 @@
+using FluentValidation;
 using Questify.Application.DTOs;
-using Questify.Application.Exceptions;
-using Questify.Domain.ValueObjects;
+using Questify.Domain.Exceptions;
+using AppValidationException = Questify.Application.Exceptions.ValidationException;
 
 namespace Questify.Application.Validators;
 
-public static class ActivityRequestValidator
+public sealed class ActivityRequestValidator : AbstractValidator<CreateActivityCommand>
 {
-    public static CreateActivityCommand ValidateAndNormalize(
-        CreateActivityCommand command,
-        DateOnly today)
+    public ActivityRequestValidator(DateOnly today)
+    {
+        ConfigureBasicRules();
+        ConfigureRecurrenceRule(today);
+    }
+
+    private void ConfigureBasicRules()
+    {
+        RuleFor(command => command.Title)
+            .Must(title => title?.Trim().Length is >= 3 and <= 100)
+            .WithMessage("O título deve ter entre 3 e 100 caracteres.");
+        RuleFor(command => command.Description)
+            .Must(description => description is null || description.Trim().Length <= 1000)
+            .WithMessage("A descrição deve ter no máximo 1000 caracteres.");
+        RuleFor(command => command.Category)
+            .IsInEnum()
+            .WithMessage("A categoria é inválida.");
+        RuleFor(command => command.EstimatedDurationMinutes)
+            .Must(duration => duration is null or >= 1 and <= 1440)
+            .WithMessage("A duração deve estar entre 1 e 1440 minutos.");
+        RuleFor(command => command.Weight)
+            .InclusiveBetween(1, 5)
+            .WithMessage("Peso e dificuldade devem estar entre 1 e 5.");
+        RuleFor(command => command.Difficulty)
+            .InclusiveBetween(1, 5)
+            .WithMessage("Peso e dificuldade devem estar entre 1 e 5.");
+    }
+
+    private void ConfigureRecurrenceRule(DateOnly today)
+    {
+        RuleFor(command => command.Recurrence)
+            .NotNull()
+            .WithMessage("A recorrência é obrigatória.")
+            .Custom((recurrence, context) =>
+            {
+                if (recurrence is null)
+                {
+                    return;
+                }
+
+                try
+                {
+                    _ = recurrence.ToRule(today);
+                }
+                catch (DomainException)
+                {
+                    throw;
+                }
+                catch (Exception exception) when (exception is ArgumentException or ArgumentOutOfRangeException)
+                {
+                    context.AddFailure("Recurrence", "A recorrência é inválida.");
+                }
+            });
+    }
+
+    public CreateActivityCommand ValidateAndNormalize(CreateActivityCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var title = NormalizeTitle(command.Title);
-        var description = NormalizeDescription(command.Description);
-        ValidateBasicFields(command);
-        ValidateRecurrence(command.Recurrence, today);
+        var result = Validate(command);
+        if (!result.IsValid)
+        {
+            throw new AppValidationException("validation_error", result.Errors[0].ErrorMessage);
+        }
 
+        var description = command.Description?.Trim();
         return command with
         {
-            Title = title,
+            Title = command.Title.Trim(),
             Description = string.IsNullOrEmpty(description) ? null : description,
             Recurrence = command.Recurrence with
             {
@@ -27,68 +83,4 @@ public static class ActivityRequestValidator
             }
         };
     }
-
-    private static string NormalizeTitle(string? title)
-    {
-        var normalized = title?.Trim() ?? string.Empty;
-        if (normalized.Length is < 3 or > 100)
-        {
-            throw Invalid("O título deve ter entre 3 e 100 caracteres.");
-        }
-
-        return normalized;
-    }
-
-    private static string? NormalizeDescription(string? description)
-    {
-        var normalized = description?.Trim();
-        if (normalized?.Length > 1000)
-        {
-            throw Invalid("A descrição deve ter no máximo 1000 caracteres.");
-        }
-
-        return string.IsNullOrEmpty(normalized) ? null : normalized;
-    }
-
-    private static void ValidateBasicFields(CreateActivityCommand command)
-    {
-        if (!Enum.IsDefined(command.Category))
-        {
-            throw Invalid("A categoria é inválida.");
-        }
-
-        if (command.EstimatedDurationMinutes is < 1 or > 1440)
-        {
-            throw Invalid("A duração deve estar entre 1 e 1440 minutos.");
-        }
-
-        if (command.Weight is < 1 or > 5 || command.Difficulty is < 1 or > 5)
-        {
-            throw Invalid("Peso e dificuldade devem estar entre 1 e 5.");
-        }
-    }
-
-    private static void ValidateRecurrence(ActivityRecurrenceInput? recurrence, DateOnly today)
-    {
-        if (recurrence is null)
-        {
-            throw Invalid("A recorrência é obrigatória.");
-        }
-
-        try
-        {
-            _ = recurrence.ToRule(today);
-        }
-        catch (Domain.Exceptions.DomainException)
-        {
-            throw;
-        }
-        catch (Exception exception) when (exception is ArgumentException or ArgumentOutOfRangeException)
-        {
-            throw Invalid("A recorrência é inválida.");
-        }
-    }
-
-    private static ValidationException Invalid(string message) =>
-        new("validation_error", message);
 }

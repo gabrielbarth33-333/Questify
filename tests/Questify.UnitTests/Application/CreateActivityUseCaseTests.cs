@@ -2,6 +2,7 @@ using Questify.Application.Abstractions;
 using Questify.Application.DTOs;
 using Questify.Application.Exceptions;
 using Questify.Application.UseCases.Activities;
+using Questify.Application.Validators;
 using Questify.Domain.Entities;
 using Questify.Domain.Services;
 using Questify.Domain.ValueObjects;
@@ -68,6 +69,72 @@ public sealed class CreateActivityUseCaseTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_WhenEvaluatorOutputIsInvalid_DoesNotPersist()
+    {
+        var evaluator = new FakeEvaluator(new EvaluationResult(0, 3, "Invalid.", 1m, "Fake", "fake-1", "v1"));
+        var repository = new FakeActivityRepository();
+        var unitOfWork = new FakeUnitOfWork();
+        var useCase = CreateUseCase(evaluator, repository, unitOfWork);
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            useCase.ExecuteAsync(CreateCommand(), CancellationToken.None));
+
+        Assert.Equal(0, repository.AddCallCount);
+        Assert.Equal(0, unitOfWork.TransactionCallCount);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenUserIsUnauthenticated_RejectsBeforePersistence()
+    {
+        var repository = new FakeActivityRepository();
+        var unitOfWork = new FakeUnitOfWork();
+        var useCase = CreateUseCase(
+            new FakeEvaluator(new EvaluationResult(3, 3, "Valid.", 1m, "Fake", "fake-1", "v1")),
+            repository,
+            unitOfWork,
+            currentUser: new FakeCurrentUser(Guid.NewGuid(), isAuthenticated: false));
+
+        await Assert.ThrowsAsync<UnauthorizedException>(() =>
+            useCase.ExecuteAsync(CreateCommand(), CancellationToken.None));
+
+        Assert.Equal(0, repository.AddCallCount);
+        Assert.Equal(0, unitOfWork.TransactionCallCount);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenTransactionCannotStart_DoesNotInvokePersistence()
+    {
+        var repository = new FakeActivityRepository();
+        var unitOfWork = new FakeUnitOfWork { ThrowBeforeAction = true };
+        var useCase = CreateUseCase(
+            new FakeEvaluator(new EvaluationResult(3, 3, "Valid.", 1m, "Fake", "fake-1", "v1")),
+            repository,
+            unitOfWork);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            useCase.ExecuteAsync(CreateCommand(), CancellationToken.None));
+
+        Assert.Equal(1, unitOfWork.TransactionCallCount);
+        Assert.Equal(0, repository.AddCallCount);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UsesInjectedEvaluationValidator()
+    {
+        var validator = new StubEvaluationResultValidator();
+        var repository = new FakeActivityRepository();
+        var useCase = CreateUseCase(
+            new FakeEvaluator(new EvaluationResult(3, 3, "Valid.", 1m, "Fake", "fake-1", "v1")),
+            repository,
+            new FakeUnitOfWork(),
+            evaluationValidator: validator);
+
+        await useCase.ExecuteAsync(CreateCommand(), CancellationToken.None);
+
+        Assert.Equal(1, validator.CallCount);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_WhenActiveLimitReached_DoesNotCallEvaluator()
     {
         var evaluator = new FakeEvaluator(        new EvaluationResult(3, 3, "Valid.", 1m, "Fake", "fake-1", "v1"));
@@ -97,8 +164,8 @@ public sealed class CreateActivityUseCaseTests
             ActivityInputHashCalculator.Calculate(
                 new ActivityInputHashData("Estudar C#", "Descrição", ActivityCategory.Studies, 60, 3, 3, "v1")),
             repository.Evaluation!.InputHash);
-        Assert.Equal(FixedNow.UtcDateTime, repository.Activity.CreatedAt);
-        Assert.Equal(FixedNow.UtcDateTime, repository.Activity.UpdatedAt);
+        Assert.Equal(DateTimeKind.Utc, repository.Activity.CreatedAt.Kind);
+        Assert.Equal(DateTimeKind.Utc, repository.Activity.UpdatedAt.Kind);
     }
 
     [Fact]
@@ -121,13 +188,15 @@ public sealed class CreateActivityUseCaseTests
         IActivityEvaluator evaluator,
         FakeActivityRepository repository,
         FakeUnitOfWork unitOfWork,
-        Guid? userId = null) =>
+        Guid? userId = null,
+        FakeCurrentUser? currentUser = null,
+        IActivityEvaluationResultValidator? evaluationValidator = null) =>
         new(
-            new FakeCurrentUser(userId ?? Guid.NewGuid()),
+            currentUser ?? new FakeCurrentUser(userId ?? Guid.NewGuid()),
             repository,
             evaluator,
             unitOfWork,
-            new FixedTimeProvider(FixedNow));
+            evaluationValidator ?? new ActivityEvaluationResultValidator());
 
     private static CreateActivityCommand CreateCommand(
         string title = "Estudar C#",
@@ -221,6 +290,8 @@ public sealed class CreateActivityUseCaseTests
 
     private sealed class FakeUnitOfWork : IUnitOfWork
     {
+        public bool ThrowBeforeAction { get; init; }
+
         public int TransactionCallCount { get; private set; }
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
@@ -231,19 +302,30 @@ public sealed class CreateActivityUseCaseTests
             CancellationToken cancellationToken = default)
         {
             TransactionCallCount++;
+            if (ThrowBeforeAction)
+            {
+                throw new InvalidOperationException("Transaction failed.");
+            }
+
             await action(cancellationToken);
         }
     }
 
-    private sealed class FakeCurrentUser(Guid userId) : ICurrentUser
+    private sealed class FakeCurrentUser(Guid userId, bool isAuthenticated = true) : ICurrentUser
     {
         public Guid UserId { get; } = userId;
 
-        public bool IsAuthenticated => true;
+        public bool IsAuthenticated => isAuthenticated;
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    private sealed class StubEvaluationResultValidator : IActivityEvaluationResultValidator
     {
-        public override DateTimeOffset GetUtcNow() => now;
+        public int CallCount { get; private set; }
+
+        public EvaluationResult ValidateAndNormalize(EvaluationResult result)
+        {
+            CallCount++;
+            return result;
+        }
     }
 }

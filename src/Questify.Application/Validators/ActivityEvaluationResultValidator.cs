@@ -3,7 +3,7 @@ using Questify.Application.Exceptions;
 
 namespace Questify.Application.Validators;
 
-public sealed class ActivityEvaluationResultValidator
+public sealed class ActivityEvaluationResultValidator : IActivityEvaluationResultValidator
 {
     private const int MaximumJustificationLength = 500;
     private readonly string validationErrorCode = "validation_error";

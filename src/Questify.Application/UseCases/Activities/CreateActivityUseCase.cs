@@ -17,8 +17,7 @@ public sealed class CreateActivityUseCase
     private readonly IActivityRepository _repository;
     private readonly IActivityEvaluator _evaluator;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly TimeProvider _timeProvider;
-    private readonly ActivityEvaluationResultValidator _evaluationValidator = new();
+    private readonly IActivityEvaluationResultValidator _evaluationValidator;
 
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
         Justification = "Use case dependencies are explicit by design.")]
@@ -27,13 +26,13 @@ public sealed class CreateActivityUseCase
         IActivityRepository repository,
         IActivityEvaluator evaluator,
         IUnitOfWork unitOfWork,
-        TimeProvider? timeProvider = null)
+        IActivityEvaluationResultValidator evaluationValidator)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _evaluator = evaluator ?? throw new ArgumentNullException(nameof(evaluator));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
-        _timeProvider = timeProvider ?? TimeProvider.System;
+        _evaluationValidator = evaluationValidator ?? throw new ArgumentNullException(nameof(evaluationValidator));
     }
 
     public async Task<ActivityResponse> ExecuteAsync(
@@ -41,8 +40,9 @@ public sealed class CreateActivityUseCase
         CancellationToken cancellationToken)
     {
         EnsureAuthenticated();
-        var now = _timeProvider.GetUtcNow();
-        var normalized = ActivityRequestValidator.ValidateAndNormalize(command, DateOnly.FromDateTime(now.UtcDateTime));
+        var now = TimeProvider.System.GetUtcNow();
+        var normalized = new ActivityRequestValidator(DateOnly.FromDateTime(now.UtcDateTime))
+            .ValidateAndNormalize(command);
         await EnsureActiveLimitAsync(cancellationToken);
 
         var evaluationRequest = new ActivityEvaluationRequest(

@@ -18,6 +18,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GetCurrentUserProgressUseCase>();
         services.AddScoped<CreateActivityUseCase>();
         services.AddSingleton<ActivityEvaluationResultValidator>();
+        services.AddSingleton<IActivityEvaluationResultValidator>(
+            serviceProvider => serviceProvider.GetRequiredService<ActivityEvaluationResultValidator>());
 
         return services;
     }

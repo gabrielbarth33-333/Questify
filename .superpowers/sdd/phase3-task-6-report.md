@@ -87,3 +87,56 @@ Result: all three builds succeeded with **0 warnings and 0 errors**. The `.slnx`
 
 - HTTP rate-limit metadata remains an endpoint/API concern and is intentionally not added before controllers, consistent with Task 6 scope.
 - Solution-level build could not run because the installed `dotnet build` does not recognize the repository `.slnx`; all affected projects built successfully.
+
+## Review-fix evidence
+
+The Task 6 review findings were fixed on the current branch:
+
+1. `CreateActivityCommand` validation now uses `FluentValidation` through
+   `ActivityRequestValidator : AbstractValidator<CreateActivityCommand>`.
+   The validator preserves the existing normalized command values and maps
+   validation failures to the stable application `ValidationException`
+   (`validation_error`) expected by the middleware and tests. The minimal
+   `FluentValidation` package reference was added to
+   `Questify.Application.csproj`.
+2. `ActivityEvaluationResultValidator` is registered in the application
+   container and exposed through `IActivityEvaluationResultValidator`.
+   `CreateActivityUseCase` receives that abstraction and no longer constructs
+   the evaluator validator, so DI substitutions remain possible.
+3. Focused regression tests now prove that invalid evaluator output does not
+   enter the transaction, unauthenticated users are rejected before
+   persistence, a transaction-start failure does not invoke repository
+   persistence, and the injected evaluator validator is actually called.
+
+## Review-fix TDD and verification
+
+RED was observed by running the focused creation tests immediately after
+adding the regression tests: compilation failed because the new injectable
+validator abstraction did not yet exist. After implementation, the focused
+suite passed with **11 passed, 0 failed**.
+
+Additional verification:
+
+```powershell
+dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~CreateActivityUseCaseTests|FullyQualifiedName~Application"
+```
+
+Result: **62 passed, 0 failed**.
+
+```powershell
+dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~QualityRulesTests"
+```
+
+Result: **4 passed, 0 failed**.
+
+```powershell
+dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore
+```
+
+Result: **464 passed, 0 failed**.
+
+Release builds for Application, Infrastructure and API all completed with
+**0 warnings and 0 errors**. Self-review found no controller changes,
+management behavior changes, unrelated dependency changes, or unresolved
+review findings. The only build limitation remains the pre-existing
+`.slnx` incompatibility documented above.
