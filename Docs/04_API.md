@@ -122,12 +122,6 @@ Não há cabeçalho de idempotência. A unicidade é natural: concluir a mesma o
 | GET | `/users/me` | Perfil do usuário autenticado | 200 |
 | PUT | `/users/me` | Atualiza `displayName` e `timeZoneId` | 200 |
 | GET | `/users/me/progress` | Nível, XP e streak | 200 |
-| GET | `/users/me/xp-transactions` | Livro-razão de XP (paginado, mais recentes primeiro) | 200 |
-| GET | `/users/me/completions` | Histórico de conclusões (paginado). Filtros: `from`, `to` (datas locais), `activityId` | 200 |
-| GET | `/users/me/achievements` | Todas as conquistas com status de desbloqueio | 200 |
-| GET | `/users/me/agenda` | Agenda: pendentes, concluídas e próximas ocorrências. Query: `from`, `to` (padrão hoje..hoje+6; máx. 31 dias) | 200 |
-| GET | `/users/me/invitations` | Convites pendentes (não expirados) recebidos | 200 |
-| GET | `/achievements` | Catálogo de conquistas | 200 |
 
 ### `GET /users/me`
 
@@ -175,53 +169,6 @@ Erros: `400` para campos inválidos e `401` para ausência ou invalidade do toke
 No nível 100: `xpForNextLevel` e `progressPercent` são `null`. `currentStreak` é o streak **efetivo** (seção 5 de `03`).
 Erros: `401` para ausência ou invalidade do token Bearer.
 
-### `GET /users/me/agenda`
-
-```json
-{
-  "from": "2026-11-20",
-  "to": "2026-11-22",
-  "days": [
-    {
-      "date": "2026-11-20",
-      "items": [
-        {
-          "activityId": "…",
-          "title": "Estudar programação",
-          "category": "Studies",
-          "scope": "Personal",
-          "groupId": null,
-          "groupName": null,
-          "xpReward": 36,
-          "status": "Pending"
-        },
-        {
-          "activityId": "…",
-          "title": "Correr 5 km",
-          "category": "Health",
-          "scope": "Group",
-          "groupId": "…",
-          "groupName": "Turma da Corrida",
-          "xpReward": 53,
-          "status": "Completed"
-        }
-      ]
-    }
-  ]
-}
-```
-
-`status`: `Pending`, `Completed`, `Upcoming`, `Missed` (regras em `03`, seção 4.4). `scope`: `Personal` ou `Group`.
-
-### `GET /users/me/achievements`
-
-```json
-[
-  { "code": "FIRST_STEP", "name": "Primeiro passo", "description": "Conclua sua primeira atividade.", "xpReward": 20, "unlocked": true, "unlockedAt": "2026-11-18T12:00:00Z" },
-  { "code": "SOCIAL_3", "name": "Social", "description": "Participe de 3 grupos.", "xpReward": 50, "unlocked": false, "unlockedAt": null }
-]
-```
-
 ---
 
 ## 4. Atividades
@@ -253,8 +200,6 @@ Erros: `401` para ausência ou invalidade do token Bearer.
 ```json
 {
   "id": "…",
-  "scope": "Personal",
-  "groupId": null,
   "title": "Estudar programação",
   "description": "Resolver exercícios de C# por uma hora, sem distrações.",
   "category": "Studies",
@@ -287,152 +232,25 @@ Exemplo de cálculo do `xpReward` acima: `10 × 3 × 1,75 × 0,80 = 42`.
 |---|---|---|---|---|
 | POST | `/activities` | Cria atividade **pessoal** (dispara avaliação de IA) | 201 + `Location` | 400, 422 (`invalid_recurrence`, `activity_limit_reached`), 429, 503 |
 | GET | `/activities` | Lista atividades pessoais (paginado). Filtros: `status` (padrão `Active`), `category` | 200 | — |
-| GET | `/activities/{id}` | Detalhe de qualquer atividade visível (pessoal ou de grupo do qual é integrante) | 200 | 404 |
+| GET | `/activities/{id}` | Detalhe de atividade pessoal do usuário autenticado | 200 | 404 |
 | PUT | `/activities/{id}` | Edita atividade **pessoal** (substituição completa) | 200 | 400, 404, 422, 429, 503 |
 | POST | `/activities/{id}/archive` | Arquiva atividade **pessoal** | 204 | 404, 422 |
-| GET | `/activities/{id}/evaluations` | Histórico de avaliações (mais recente primeiro) | 200 | 404 |
-| GET | `/activities/{id}/occurrences` | Ocorrências calculadas e seus status. Query: `from`, `to` (máx. 62 dias; padrão: hoje−7..hoje+30) | 200 | 400, 404 |
-| POST | `/activities/{id}/completions` | Conclui uma ocorrência (pessoal ou de grupo) | 201 | 404, 409, 422 |
+| GET | `/activities/{id}/evaluations` | Histórico de avaliações (mais recente primeiro) | 200 | 400, 404 |
 
-> Edição e arquivamento de **atividades de grupo** usam as rotas de grupo (seção 6). Se o cliente chamar `PUT`/`archive` de `/activities/{id}` para uma atividade de grupo, responder **404** (rota errada para esse escopo).
+> Nesta fase, as rotas de ocorrência e conclusão ainda não fazem parte do contrato
+> disponível. Elas serão especificadas quando a funcionalidade correspondente for
+> implementada.
 
-### `POST /activities/{id}/completions`
-
-Request (opcional):
-
-```json
-{ "occurrenceDate": "2026-11-20" }
-```
-
-- Recorrente: omitido = hoje (data local do usuário); se informado, deve ser igual a hoje.
-- Única: omitido ou igual a `startDate`.
-
-Resposta **201**:
-
-```json
-{
-  "completionId": "…",
-  "activityId": "…",
-  "occurrenceDate": "2026-11-20",
-  "completedAt": "2026-11-20T14:30:00Z",
-  "xpAwarded": 42,
-  "xpCappedByDailyLimit": false,
-  "progress": {
-    "totalXp": 387,
-    "level": 3,
-    "leveledUp": false,
-    "currentStreak": 5
-  },
-  "newAchievements": [
-    { "code": "DEDICATED_7", "name": "Dedicado", "xpReward": 70 }
-  ]
-}
-```
-
-Se uma conquista concede bônus, `progress.totalXp` e `level` já incluem o bônus.
-
-### `GET /activities/{id}/occurrences`
-
-```json
-{
-  "activityId": "…",
-  "items": [
-    { "date": "2026-11-18", "status": "Completed" },
-    { "date": "2026-11-20", "status": "Pending" },
-    { "date": "2026-11-23", "status": "Upcoming" }
-  ]
-}
-```
-
-Status por usuário autenticado (`Completed`, `Pending`, `Upcoming`, `Missed`).
+Atividades de grupo e suas rotas permanecem fora do escopo desta fase.
 
 ---
 
-## 5. Grupos, integrantes e convites
-
-| Método | Rota | Descrição | Quem | Sucesso |
-|---|---|---|---|---|
-| POST | `/groups` | Cria grupo; criador vira líder | autenticado | 201 |
-| GET | `/groups` | Grupos dos quais sou integrante (paginado) | autenticado | 200 |
-| GET | `/groups/{id}` | Detalhe do grupo | integrante | 200 |
-| PUT | `/groups/{id}` | Atualiza `name`, `description`, `timeZoneId` | líder | 200 |
-| DELETE | `/groups/{id}` | **Arquiva** o grupo | líder | 204 |
-| GET | `/groups/{id}/members` | Lista integrantes (papel, `joinedAt`) | integrante | 200 |
-| DELETE | `/groups/{id}/members/{userId}` | Remove integrante | líder | 204 |
-| POST | `/groups/{id}/leave` | Sai do grupo | integrante (não líder) | 204 |
-| POST | `/groups/{id}/invitations` | Convida por `usernameOrEmail` | líder | 201 |
-| GET | `/groups/{id}/invitations` | Convites pendentes do grupo | líder | 200 |
-| DELETE | `/groups/{id}/invitations/{invitationId}` | Cancela convite pendente | líder | 204 |
-| POST | `/invitations/{id}/accept` | Aceita convite recebido | convidado | 200 |
-| POST | `/invitations/{id}/decline` | Recusa convite recebido | convidado | 204 |
-| GET | `/groups/{id}/ranking` | Ranking (query `period=week\|month\|all`, padrão `week`) | integrante | 200 |
-
-Exemplo de `POST /groups`:
-
-```json
-{ "name": "Turma da Corrida", "description": "Desafio entre amigos", "timeZoneId": "America/Sao_Paulo" }
-```
-
-`timeZoneId` opcional (padrão = fuso do criador). Convite: `{ "usernameOrEmail": "bruno.lima" }`. Se o alvo não existir → 404 (`not_found`); para o MVP isso é aceitável.
-
-Aceitar convite retorna o grupo (`GroupResponse`) e a membresia criada.
-
-### `GET /groups/{id}/ranking?period=week`
-
-```json
-{
-  "groupId": "…",
-  "period": "week",
-  "periodStart": "2026-11-16T03:00:00Z",
-  "periodEnd": "2026-11-23T03:00:00Z",
-  "entries": [
-    { "position": 1, "userId": "…", "displayName": "Ana Silva", "xp": 210, "completions": 7, "currentStreak": 5 },
-    { "position": 2, "userId": "…", "displayName": "Bruno Lima", "xp": 180, "completions": 6, "currentStreak": 2 },
-    { "position": 2, "userId": "…", "displayName": "Carla Souza", "xp": 180, "completions": 6, "currentStreak": 3 }
-  ]
-}
-```
-
-Nenhum título ou detalhe de atividade pessoal é exposto (RN-31).
-
----
-
-## 6. Atividades de grupo
-
-Usam o mesmo `ActivityRequest`/`ActivityResponse` (com `scope: "Group"` e `groupId` preenchido).
-
-| Método | Rota | Descrição | Quem | Sucesso | Erros principais |
-|---|---|---|---|---|---|
-| POST | `/groups/{groupId}/activities` | Cria atividade de grupo (dispara avaliação de IA) | líder | 201 | 400, 403, 404, 422, 429, 503 |
-| GET | `/groups/{groupId}/activities` | Lista atividades do grupo (paginado; filtro `status`, padrão `Active`) | integrante | 200 | 404 |
-| PUT | `/groups/{groupId}/activities/{activityId}` | Edita atividade de grupo | líder | 200 | 400, 403, 404, 422, 429, 503 |
-| POST | `/groups/{groupId}/activities/{activityId}/archive` | Arquiva atividade de grupo | líder | 204 | 403, 404 |
-| GET | `/groups/{groupId}/activities/{activityId}/completions` | Conclusões por integrante (paginado; filtro `date`) | integrante | 200 | 404 |
-
-Para **concluir** uma atividade de grupo, o integrante usa `POST /activities/{activityId}/completions` (seção 4).
-
-### `GET /groups/{groupId}/activities/{activityId}/completions`
-
-```json
-{
-  "items": [
-    { "completionId": "…", "userId": "…", "displayName": "Ana Silva", "occurrenceDate": "2026-11-20", "completedAt": "2026-11-20T11:02:00Z", "xpAwarded": 53 },
-    { "completionId": "…", "userId": "…", "displayName": "Bruno Lima", "occurrenceDate": "2026-11-20", "completedAt": "2026-11-20T13:40:00Z", "xpAwarded": 53 }
-  ],
-  "page": 1, "pageSize": 20, "totalCount": 2
-}
-```
-
-Integrantes que não concluíram simplesmente não aparecem (sem penalidade, RN-16).
-
----
-
-## 7. Limites de requisição (rate limiting)
+## 5. Limites de requisição (rate limiting)
 
 | Política | Alvo | Limite padrão |
 |---|---|---|
 | `auth` | `POST /auth/register`, `POST /auth/login` | 10 requisições/minuto por IP |
-| `ai-evaluation` | `POST /activities`, `PUT /activities/{id}`, `POST /groups/{id}/activities`, `PUT /groups/{id}/activities/{id}` | 20 requisições/hora por usuário |
+| `ai-evaluation` | `POST /activities`, `PUT /activities/{id}` | 20 requisições/hora por usuário |
 
 Para `ai-evaluation`, a partição usa o identificador do usuário autenticado; se ele não estiver disponível (ou a requisição estiver sem autenticação), o fallback seguro é por IP.
 
@@ -442,7 +260,7 @@ Excedido → 429 com `Retry-After` e `code = rate_limit_exceeded`.
 
 ## 8. Cabeçalhos e segurança
 
-- `Location` em respostas 201 que criam recurso endereçável (atividade, grupo, convite).
+- `Location` em respostas 201 que criam uma atividade.
 - Não retornar `passwordHash` nem qualquer dado sensível em nenhuma resposta.
 - Respostas de erro 500 nunca incluem *stack trace* nem mensagens internas.
 - `traceId` presente em todo `ProblemDetails`; o mesmo valor deve aparecer nos logs.

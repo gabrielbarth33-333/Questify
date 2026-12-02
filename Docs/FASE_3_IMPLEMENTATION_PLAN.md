@@ -873,6 +873,9 @@ git commit -m "feat: add activity management endpoints"
 
 ### Task 9: Validar a Fase 3 e atualizar documentação
 
+Status: concluída; os resultados e limitações ambientais estão registrados em
+`.superpowers\sdd\phase3-task-9-report.md`.
+
 **Files:**
 
 - Modify: `Docs\04_API.md`.
@@ -880,7 +883,7 @@ git commit -m "feat: add activity management endpoints"
 - Modify: `Docs\FASE_3_IMPLEMENTATION_PLAN.md` to mark completed steps.
 - Create: `.superpowers\sdd\phase3-final-review.md` as a local review artifact.
 
-- [ ] **Step 1: Executar toda a suíte unitária**
+- [x] **Step 1: Executar toda a suíte unitária**
 
 ```powershell
 dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore
@@ -888,7 +891,7 @@ dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration R
 
 Expected: todos passam, sem testes ignorados.
 
-- [ ] **Step 2: Executar integração com PostgreSQL**
+- [x] **Step 2: Executar integração com PostgreSQL**
 
 ```powershell
 dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --configuration Release --no-restore
@@ -897,7 +900,7 @@ dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --c
 Expected: todos os testes de autenticação, perfil e atividades passam; Docker
 Desktop deve estar disponível para Testcontainers.
 
-- [ ] **Step 3: Compilar projetos afetados**
+- [x] **Step 3: Compilar projetos afetados**
 
 ```powershell
 dotnet build src\Questify.Domain\Questify.Domain.csproj --configuration Release --no-restore
@@ -910,7 +913,7 @@ dotnet build tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --
 
 Expected: zero errors e zero warnings.
 
-- [ ] **Step 4: Validar migration e higiene**
+- [x] **Step 4: Validar migration e higiene**
 
 ```powershell
 dotnet ef migrations script --idempotent --project src\Questify.Infrastructure --startup-project src\Questify.API --configuration Release
@@ -921,7 +924,7 @@ git status --short
 Confirmar que nenhum segredo, chave, `bin`, `obj` ou arquivo fora do escopo
 foi incluído.
 
-- [ ] **Step 5: Fazer revisão ampla da Fase 3**
+- [x] **Step 5: Fazer revisão ampla da Fase 3**
 
 Registrar em `.superpowers\sdd\phase3-final-review.md` os resultados de:
 
@@ -934,14 +937,14 @@ Registrar em `.superpowers\sdd\phase3-final-review.md` os resultados de:
 - migration, `xmin`, índices e constraints;
 - cobertura dos critérios de aceite.
 
-- [ ] **Step 6: Atualizar documentação e marcar o plano**
+- [x] **Step 6: Atualizar documentação e marcar o plano**
 
 Atualizar `Docs\04_API.md` somente com contratos implementados, atualizar
 `Docs\05_AVALIACAO_IA.md` com qualquer diferença confirmada no provedor,
 marcar os passos executados neste plano e registrar os números reais dos
 testes no ledger SDD.
 
-- [ ] **Step 7: Commitar validação**
+- [x] **Step 7: Commitar validação**
 
 ```powershell
 git add Docs\04_API.md Docs\05_AVALIACAO_IA.md Docs\FASE_3_IMPLEMENTATION_PLAN.md .superpowers\sdd\phase3-final-review.md

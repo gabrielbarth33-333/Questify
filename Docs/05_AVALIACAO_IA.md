@@ -196,9 +196,13 @@ Regras:
   "category": "Studies",
   "estimated_duration_minutes": 60,
   "requested_weight": 3,
-  "requested_difficulty": 3
+  "requested_difficulty": 3,
+  "criteria_version": "v1"
 }
 ```
+
+`criteria_version` também é enviado no payload de entrada para manter a
+avaliação e o `input_hash` na mesma versão de critérios.
 
 Os campos de texto livre vão **dentro do JSON** (nunca concatenados ao prompt de sistema), para delimitar claramente dados de instruções.
 
