@@ -10,6 +10,26 @@ namespace Questify.UnitTests.Application;
 
 public sealed class AgendaTests
 {
+    [Theory]
+    [InlineData(-1, false, RecurrenceType.Daily, AgendaStatus.Missed)]
+    [InlineData(0, false, RecurrenceType.Daily, AgendaStatus.Pending)]
+    [InlineData(0, true, RecurrenceType.Daily, AgendaStatus.Completed)]
+    [InlineData(1, false, RecurrenceType.Daily, AgendaStatus.Upcoming)]
+    public void ResolveStatus_ReturnsExpectedStatus(
+        int dayOffset,
+        bool completed,
+        RecurrenceType type,
+        AgendaStatus expected)
+    {
+        var status = AgendaStatusResolver.Resolve(
+            dayOffset,
+            completed,
+            type,
+            isUniqueAvailableToday: false);
+
+        Assert.Equal(expected, status);
+    }
+
     [Fact]
     public async Task GetOccurrences_UsesUserLocalDateAndMarksCompletedDates()
     {

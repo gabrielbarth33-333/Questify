@@ -33,6 +33,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IXpTransactionRepository, XpTransactionRepository>();
         services.AddScoped<ICompletionQueries, CompletionQueries>();
         services.AddScoped<IXpTransactionQueries, XpTransactionQueries>();
+        services.AddScoped<IAgendaQueries, AgendaQueries>();
         var aiOptions = AiOptions.FromConfiguration(configuration);
         services.AddSingleton(aiOptions);
         ConfigureActivityEvaluator(services, aiOptions);

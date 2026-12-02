@@ -21,8 +21,7 @@ public sealed class UsersController(
     GetCurrentUserProfileUseCase getProfile,
     UpdateCurrentUserProfileUseCase updateProfile,
     GetCurrentUserProgressUseCase getProgress,
-    GetCompletionHistoryUseCase getCompletionHistory,
-    GetXpTransactionHistoryUseCase getXpTransactionHistory) : ControllerBase
+    UserHistoryUseCases history) : ControllerBase
 {
     [HttpGet("me")]
     [ProducesResponseType(typeof(UserProfileResponse), StatusCodes.Status200OK)]
@@ -69,7 +68,7 @@ public sealed class UsersController(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var result = await getCompletionHistory.ExecuteAsync(
+        var result = await history.GetCompletionHistoryAsync(
             new CompletionHistoryFilter(
                 Guid.Empty,
                 new PageRequest(request.Page, request.PageSize),
@@ -89,10 +88,27 @@ public sealed class UsersController(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var result = await getXpTransactionHistory.ExecuteAsync(
+        var result = await history.GetXpTransactionHistoryAsync(
             new XpTransactionHistoryFilter(
                 Guid.Empty,
                 new PageRequest(request.Page, request.PageSize),
+                ParseDate(request.From, nameof(request.From)),
+                ParseDate(request.To, nameof(request.To))),
+            cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("me/agenda")]
+    [ProducesResponseType(typeof(IReadOnlyList<AgendaItem>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<AgendaItem>>> GetAgenda(
+        [FromQuery] AgendaRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var result = await history.GetAgendaAsync(
+            new AgendaQuery(
                 ParseDate(request.From, nameof(request.From)),
                 ParseDate(request.To, nameof(request.To))),
             cancellationToken);

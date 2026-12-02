@@ -23,3 +23,10 @@ public sealed class XpTransactionHistoryRequest
 
     public string? To { get; init; }
 }
+
+public sealed class AgendaRequest
+{
+    public string? From { get; init; }
+
+    public string? To { get; init; }
+}

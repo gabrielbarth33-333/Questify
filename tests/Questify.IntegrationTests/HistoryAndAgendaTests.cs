@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Questify.Domain.Entities;
@@ -162,6 +163,90 @@ public sealed class HistoryAndAgendaTests : IClassFixture<QuestifyApiFactory>, I
         Assert.Equal(0, body!.RootElement.GetProperty("totalCount").GetInt32());
     }
 
+    [Fact]
+    public async Task Agenda_ProjectsStatusesAndFiltersActivities()
+    {
+        using var owner = await CreateAuthenticatedClientAsync();
+        var recurringId = await CreateActivityAsync(
+            owner,
+            "Agenda diária",
+            recurrenceType: "Daily");
+        var archivedId = await CreateActivityAsync(
+            owner,
+            "Arquivada",
+            recurrenceType: "Daily");
+        using var archive = await owner.PostAsync(
+            new Uri($"/api/v1/activities/{archivedId}/archive", UriKind.Relative),
+            content: null);
+        Assert.Equal(HttpStatusCode.NoContent, archive.StatusCode);
+
+        using var defaultResponse = await owner.GetAsync(
+            new Uri("/api/v1/users/me/agenda", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, defaultResponse.StatusCode);
+        using var defaultBody = await defaultResponse.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.Equal(
+            7,
+            defaultBody!.RootElement.EnumerateArray()
+                .Select(item => item.GetProperty("occurrenceDate").GetDateTime().Date)
+                .Distinct()
+                .Count());
+
+        using var maximumResponse = await owner.GetAsync(
+            new Uri(
+                "/api/v1/users/me/agenda?from=2030-12-01&to=2031-01-01",
+                UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, maximumResponse.StatusCode);
+
+        using var overMaximumResponse = await owner.GetAsync(
+            new Uri(
+                "/api/v1/users/me/agenda?from=2030-12-01&to=2031-01-02",
+                UriKind.Relative));
+        Assert.Equal(HttpStatusCode.BadRequest, overMaximumResponse.StatusCode);
+
+        using var invalidResponse = await owner.GetAsync(
+            new Uri(
+                "/api/v1/users/me/agenda?from=2030-12-02&to=2030-12-01",
+                UriKind.Relative));
+        Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+
+        _factory.Clock.SetUtcNow(QuestifyApiFactory.DefaultUtcNow.AddDays(1));
+        await CreateActivityAsync(owner, "Única hoje");
+        using var completion = await owner.PostAsync(
+            new Uri($"/api/v1/activities/{recurringId}/completions", UriKind.Relative),
+            content: null);
+        Assert.Equal(HttpStatusCode.Created, completion.StatusCode);
+
+        using var foreign = await CreateAuthenticatedClientAsync();
+        await CreateActivityAsync(foreign, "Estrangeira", recurrenceType: "Daily");
+
+        using var response = await owner.GetAsync(
+            new Uri(
+                "/api/v1/users/me/agenda?from=2030-12-01&to=2030-12-03",
+                UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        var items = body!.RootElement.EnumerateArray()
+            .Where(item => item.GetProperty("title").GetString() == "Agenda diária")
+            .ToArray();
+
+        Assert.Equal(3, items.Length);
+        Assert.Equal(
+            ["Missed", "Completed", "Upcoming"],
+            items.Select(item => item.GetProperty("status").GetString()));
+        var unique = body.RootElement.EnumerateArray()
+            .Single(item => item.GetProperty("title").GetString() == "Única hoje");
+        Assert.Equal("Pending", unique.GetProperty("status").GetString());
+        Assert.Equal("2030-12-02", unique.GetProperty("occurrenceDate").GetString());
+        Assert.DoesNotContain(
+            body.RootElement.EnumerateArray(),
+            item => item.GetProperty("title").GetString() is "Arquivada" or "Estrangeira");
+
+        var anonymous = _factory.CreateClient();
+        using var unauthorized = await anonymous.GetAsync(
+            new Uri("/api/v1/users/me/agenda", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+    }
+
     private async Task<HttpClient> CreateAuthenticatedClientAsync()
     {
         var client = _factory.CreateClient();
@@ -210,21 +295,32 @@ public sealed class HistoryAndAgendaTests : IClassFixture<QuestifyApiFactory>, I
         await dbContext.SaveChangesAsync();
     }
 
-    private static async Task<Guid> CreateActivityAsync(
+    private async Task<Guid> CreateActivityAsync(
         HttpClient client,
         string title,
         string category = "Studies",
-        int duration = 30)
+        int duration = 30,
+        string recurrenceType = "None")
     {
         using var response = await client.PostAsJsonAsync(
             "/api/v1/activities",
-            CreateActivityRequest(title, category, duration));
+            CreateActivityRequest(
+                title,
+                category,
+                duration,
+                recurrenceType,
+                DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime)));
         response.EnsureSuccessStatusCode();
         using var body = await response.Content.ReadFromJsonAsync<JsonDocument>();
         return body!.RootElement.GetProperty("id").GetGuid();
     }
 
-    private static object CreateActivityRequest(string title, string category, int duration) =>
+    private static object CreateActivityRequest(
+        string title,
+        string category,
+        int duration,
+        string recurrenceType = "None",
+        DateOnly? startDate = null) =>
         new
         {
             title,
@@ -235,8 +331,9 @@ public sealed class HistoryAndAgendaTests : IClassFixture<QuestifyApiFactory>, I
             estimatedDurationMinutes = duration,
             recurrence = new
             {
-                type = "None",
-                startDate = "2030-12-01",
+                type = recurrenceType,
+                startDate = (startDate ?? new DateOnly(2030, 12, 1))
+                    .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 endDate = (string?)null,
                 daysOfWeek = (string[]?)null,
                 dayOfMonth = (int?)null
