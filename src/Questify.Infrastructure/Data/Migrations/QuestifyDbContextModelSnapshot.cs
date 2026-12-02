@@ -145,6 +145,77 @@ namespace Questify.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Questify.Domain.Entities.ActivityCompletion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<string>("CategorySnapshot")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("category_snapshot");
+
+                    b.Property<DateTime>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateOnly>("CompletedOnLocalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("completed_on_local_date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("DurationMinutesSnapshot")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes_snapshot");
+
+                    b.Property<DateOnly>("OccurrenceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("occurrence_date");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("XpAwarded")
+                        .HasColumnType("integer")
+                        .HasColumnName("xp_awarded");
+
+                    b.HasKey("Id")
+                        .HasName("pk_activity_completions");
+
+                    b.HasIndex("ActivityId", "OccurrenceDate")
+                        .HasDatabaseName("ix_activity_completions_activity_id_occurrence_date");
+
+                    b.HasIndex("UserId", "CompletedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_activity_completions_user_id_completed_at");
+
+                    b.HasIndex("UserId", "CompletedOnLocalDate")
+                        .HasDatabaseName("ix_activity_completions_user_id_completed_on_local_date");
+
+                    b.HasIndex("ActivityId", "UserId", "OccurrenceDate")
+                        .IsUnique()
+                        .HasDatabaseName("ix_activity_completions_activity_id_user_id_occurrence_date");
+
+                    b.ToTable("activity_completions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_activity_completions_category", "\"category_snapshot\" IN ('None', 'Studies', 'Health', 'Work', 'Personal', 'Leisure', 'Other')");
+
+                            t.HasCheckConstraint("ck_activity_completions_duration_snapshot_between_1_and_1440", "\"duration_minutes_snapshot\" IS NULL OR \"duration_minutes_snapshot\" BETWEEN 1 AND 1440");
+
+                            t.HasCheckConstraint("ck_activity_completions_xp_awarded_non_negative", "\"xp_awarded\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Questify.Domain.Entities.ActivityEvaluation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -359,6 +430,63 @@ namespace Questify.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Questify.Domain.Entities.XpTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid?>("SourceAchievementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_achievement_id");
+
+                    b.Property<Guid?>("SourceCompletionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_completion_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_xp_transactions");
+
+                    b.HasIndex("SourceAchievementId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_xp_transactions_source_achievement_id")
+                        .HasFilter("\"source_achievement_id\" IS NOT NULL");
+
+                    b.HasIndex("SourceCompletionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_xp_transactions_source_completion_id")
+                        .HasFilter("\"source_completion_id\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "OccurredAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_xp_transactions_user_id_occurred_at");
+
+                    b.ToTable("xp_transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_xp_transactions_amount_positive", "\"amount\" > 0");
+
+                            t.HasCheckConstraint("ck_xp_transactions_type_source", "(\"type\" = 'ActivityCompletion' AND \"source_completion_id\" IS NOT NULL AND \"source_achievement_id\" IS NULL) OR (\"type\" = 'AchievementReward' AND \"source_achievement_id\" IS NOT NULL AND \"source_completion_id\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Questify.Domain.Entities.Activity", b =>
                 {
                     b.HasOne("Questify.Domain.Entities.User", null)
@@ -416,6 +544,23 @@ namespace Questify.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Questify.Domain.Entities.ActivityCompletion", b =>
+                {
+                    b.HasOne("Questify.Domain.Entities.Activity", null)
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_activity_completions_activities_activity_id");
+
+                    b.HasOne("Questify.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_activity_completions_users_user_id");
+                });
+
             modelBuilder.Entity("Questify.Domain.Entities.ActivityEvaluation", b =>
                 {
                     b.HasOne("Questify.Domain.Entities.Activity", null)
@@ -434,6 +579,22 @@ namespace Questify.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_progress_users_user_id");
+                });
+
+            modelBuilder.Entity("Questify.Domain.Entities.XpTransaction", b =>
+                {
+                    b.HasOne("Questify.Domain.Entities.ActivityCompletion", null)
+                        .WithMany()
+                        .HasForeignKey("SourceCompletionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_xp_transactions_activity_completions_source_completion_id");
+
+                    b.HasOne("Questify.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_xp_transactions_users_user_id");
                 });
 #pragma warning restore 612, 618
         }

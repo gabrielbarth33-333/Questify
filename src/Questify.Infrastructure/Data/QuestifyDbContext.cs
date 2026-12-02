@@ -14,6 +14,10 @@ public sealed class QuestifyDbContext(DbContextOptions<QuestifyDbContext> option
 
     public DbSet<ActivityEvaluation> ActivityEvaluations => Set<ActivityEvaluation>();
 
+    public DbSet<ActivityCompletion> ActivityCompletions => Set<ActivityCompletion>();
+
+    public DbSet<XpTransaction> XpTransactions => Set<XpTransaction>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

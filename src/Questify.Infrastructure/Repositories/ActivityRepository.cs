@@ -37,6 +37,17 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
                 activity => activity.OwnerUserId == ownerUserId && activity.Id == activityId,
                 cancellationToken);
 
+    public Task<Activity?> FindOwnedActiveByIdAsync(
+        Guid ownerUserId,
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        dbContext.Activities
+            .SingleOrDefaultAsync(
+                activity => activity.OwnerUserId == ownerUserId
+                    && activity.Id == activityId
+                    && activity.Status == ActivityStatus.Active,
+                cancellationToken);
+
     [SuppressMessage(
         "Major Code Smell",
         "S107:Methods should not have too many parameters",
