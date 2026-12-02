@@ -5,6 +5,7 @@ using Questify.Application.Abstractions;
 using Questify.Domain.Interfaces;
 using Questify.Infrastructure.Authentication;
 using Questify.Infrastructure.Data;
+using Questify.Infrastructure.Events;
 using Questify.Infrastructure.Repositories;
 using Questify.Infrastructure.AI;
 
@@ -23,10 +24,24 @@ public static class InfrastructureServiceCollectionExtensions
         ConfigureDatabase(services, connectionString);
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IEventDispatcher, InProcessEventDispatcher>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IActivityRepository, ActivityRepository>();
         var aiOptions = AiOptions.FromConfiguration(configuration);
         services.AddSingleton(aiOptions);
+        ConfigureActivityEvaluator(services, aiOptions);
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
+        services.AddSingleton(jwtTokenConfiguration);
+        services.AddScoped<ITokenService>(provider =>
+            new JwtTokenService(
+                provider.GetRequiredService<JwtTokenConfiguration>(),
+                provider.GetService<TimeProvider>() ?? TimeProvider.System));
+
+        return services;
+    }
+
+    private static void ConfigureActivityEvaluator(IServiceCollection services, AiOptions aiOptions)
+    {
         if (string.Equals(aiOptions.Provider, "Anthropic", StringComparison.OrdinalIgnoreCase))
         {
             services.AddHttpClient<AnthropicActivityEvaluator>((provider, client) =>
@@ -36,19 +51,10 @@ public static class InfrastructureServiceCollectionExtensions
             });
             services.AddScoped<IActivityEvaluator>(provider =>
                 provider.GetRequiredService<AnthropicActivityEvaluator>());
+            return;
         }
-        else
-        {
-            services.AddScoped<IActivityEvaluator, FakeActivityEvaluator>();
-        }
-        services.AddScoped<IPasswordHasher, PasswordHasher>();
-        services.AddSingleton(jwtTokenConfiguration);
-        services.AddScoped<ITokenService>(provider =>
-            new JwtTokenService(
-                provider.GetRequiredService<JwtTokenConfiguration>(),
-                provider.GetService<TimeProvider>() ?? TimeProvider.System));
 
-        return services;
+        services.AddScoped<IActivityEvaluator, FakeActivityEvaluator>();
     }
 
     private static void ConfigureDatabase(IServiceCollection services, string connectionString) =>
