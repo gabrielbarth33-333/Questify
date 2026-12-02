@@ -58,6 +58,10 @@ Erros de validação (400) adicionam `errors`: `{ "campo": ["mensagem", …] }`.
 | 422 | `cannot_remove_leader` | Tentativa de remover o líder |
 | 422 | `invitation_not_pending` | Convite já respondido/cancelado |
 | 422 | `invitation_expired` | Convite expirado |
+| 400 | `invalid_date` | Parâmetro de data não está em `yyyy-MM-dd` |
+| 400 | `invalid_date_range` | `from` é posterior a `to` |
+| 400 | `invalid_pagination` | `page` ou `pageSize` menor que 1 |
+| 422 | `occurrence_interval_too_large` | Intervalo de ocorrências excede 31 dias |
 | 429 | `rate_limit_exceeded` | Limite de requisições (com `Retry-After`) |
 | 503 | `ai_evaluation_unavailable` | Avaliação por IA indisponível (nada foi criado/alterado) |
 | 500 | `internal_error` | Erro inesperado |
@@ -173,6 +177,72 @@ No histórico de XP, os filtros usam o dia-calendário UTC de `occurredAt`;
 isso mantém a comparação consistente com o timestamp armazenado, sem aplicar
 o fuso horário do usuário.
 
+O envelope de ambas as respostas é:
+
+```json
+{
+  "items": [
+    {
+      "completionId": "…",
+      "activityId": "…",
+      "occurrenceDate": "2026-12-02",
+      "completedAt": "2026-12-02T20:30:00Z",
+      "completedOnLocalDate": "2026-12-02",
+      "xpAwarded": 45,
+      "durationMinutesSnapshot": 60,
+      "categorySnapshot": "Studies"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1
+}
+```
+
+O item de `/xp-transactions` contém `transactionId`, `type`
+(`ActivityCompletion` ou `AchievementReward`), `amount`,
+`sourceCompletionId` (nulo quando aplicável) e `occurredAt`. A ordenação é
+`completedAt`/`occurredAt` decrescente, com o GUID como desempate
+decrescente. `page` inicia em 1; `pageSize` padrão é 20, é limitado a 100
+quando maior que 100 e retorna 400 quando menor que 1. Páginas além do
+deslocamento suportado retornam `items: []` sem erro.
+
+### `GET /users/me/agenda`
+
+Query opcional:
+
+| Parâmetro | Formato | Padrão | Regra |
+|---|---|---|---|
+| `from` | `yyyy-MM-dd` | hoje no fuso do usuário | inclusivo |
+| `to` | `yyyy-MM-dd` | hoje + 6 dias | inclusivo; diferença máxima de 31 dias |
+
+Resposta `200` é um array calculado sob demanda:
+
+```json
+[
+  {
+    "activityId": "5c08689a-ec6f-4d4a-9df5-6dca5cb64818",
+    "title": "Estudar programação",
+    "occurrenceDate": "2026-12-02",
+    "status": "Pending",
+    "xpReward": 42,
+    "category": "Studies"
+  }
+]
+```
+
+`status` é `Pending`, `Completed`, `Upcoming` ou `Missed`. A agenda inclui
+somente atividades pessoais `Active` do usuário autenticado e não persiste
+ocorrências. Erros: 400 (`invalid_date`, `invalid_date_range`), 401.
+
+### `GET /users/me/completions` e `GET /users/me/xp-transactions`
+
+Essas rotas são autenticadas e sempre restringem os resultados ao usuário do
+token. Os filtros de conclusões são `page`, `pageSize`, `from`, `to` e
+`activityId`; os de XP são `page`, `pageSize`, `from` e `to`. Datas são
+inclusivas conforme a semântica descrita acima. Erros: 400
+(`invalid_date`, `invalid_date_range`, `invalid_pagination`) e 401.
+
 ---
 
 ## 4. Atividades
@@ -240,10 +310,55 @@ Exemplo de cálculo do `xpReward` acima: `10 × 3 × 1,75 × 0,80 = 42`.
 | PUT | `/activities/{id}` | Edita atividade **pessoal** (substituição completa) | 200 | 400, 404, 422, 429, 503 |
 | POST | `/activities/{id}/archive` | Arquiva atividade **pessoal** | 204 | 404, 422 |
 | GET | `/activities/{id}/evaluations` | Histórico de avaliações (mais recente primeiro) | 200 | 400, 404 |
+| POST | `/activities/{id}/completions` | Conclui a ocorrência válida de hoje | 201 | 401, 404, 409, 422 |
+| GET | `/activities/{id}/occurrences` | Calcula ocorrências no intervalo | 200 | 400, 401, 404, 422 |
 
-> Nesta fase, as rotas de ocorrência e conclusão ainda não fazem parte do contrato
-> disponível. Elas serão especificadas quando a funcionalidade correspondente for
-> implementada.
+### `POST /activities/{id}/completions`
+
+Não recebe body. O backend usa o instante do `TimeProvider` e o fuso do
+usuário autenticado para resolver a ocorrência de hoje. Em uma única
+transação registra a conclusão, o ledger quando `xpAwarded > 0`, o progresso e
+o streak; o evento `ActivityCompleted` é publicado depois do commit.
+
+Resposta `201`:
+
+```json
+{
+  "completionId": "…",
+  "activityId": "…",
+  "occurrenceDate": "2026-12-02",
+  "completedAt": "2026-12-02T20:30:00Z",
+  "xpAwarded": 45,
+  "xpCappedByDailyLimit": false,
+  "totalXp": 345,
+  "level": 3,
+  "leveledUp": false,
+  "currentStreak": 4
+}
+```
+
+Erros: 401 (`unauthorized`), 404 (`activity_not_found`), 409
+(`occurrence_already_completed`, `concurrency_conflict`) e 422
+(`occurrence_not_available`, `activity_archived`). O teto diário vigente é
+500 XP; quando o restante é zero, a resposta contém `xpAwarded: 0` e
+`xpCappedByDailyLimit: true`, mas a conclusão e o streak são persistidos.
+
+### `GET /activities/{id}/occurrences`
+
+Query obrigatória: `from` e `to` em `yyyy-MM-dd`. `from` não pode ser posterior
+a `to` e a diferença entre as datas não pode exceder 31 dias. A resposta é
+um array, não cria linhas no banco e contém:
+
+```json
+[
+  { "date": "2026-12-02", "isCompleted": true },
+  { "date": "2026-12-03", "isCompleted": false }
+]
+```
+
+Erros: 400 (`invalid_date`), 401, 404 (`activity_not_found`) e 422
+(`occurrence_interval_too_large`, `occurrence_not_available` quando
+aplicável).
 
 Atividades de grupo e suas rotas permanecem fora do escopo desta fase.
 

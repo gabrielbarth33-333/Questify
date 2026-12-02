@@ -11,7 +11,10 @@
 - **Timestamps:** `timestamptz`, sempre UTC.
 - **Datas de calendário:** `date` (`DateOnly`) — ocorrência e data local.
 - **Enums:** `varchar` armazenando o nome do enum, com `CHECK` listando os valores válidos.
-- **Concorrência otimista:** tabelas marcadas com 🔒 usam `xmin` como token de concorrência.
+- **Concorrência otimista:** `activities` usa `xmin` como token de concorrência.
+  `activity_completions` e `xp_transactions` não têm token próprio; a
+  unicidade da ocorrência é garantida pelo índice único e conflitos de unidade
+  de trabalho são classificados pela infraestrutura.
 - **Sem exclusão física** de atividades, conclusões ou transações de XP (RN-33).
 - Todos os `CHECK` abaixo devem existir **no banco**, além das validações no domínio.
 
@@ -40,7 +43,7 @@ erDiagram
 
 | Enum | Valores |
 |---|---|
-| `ActivityCategory` | `Studies`, `Health`, `Work`, `Home`, `Finance`, `Personal`, `Social`, `Leisure`, `Other` |
+| `ActivityCategory` | `None`, `Studies`, `Health`, `Work`, `Personal`, `Leisure`, `Other` |
 | `RecurrenceType` | `None`, `Daily`, `Weekly`, `Monthly` |
 | `ActivityStatus` | `Active`, `Archived` |
 | `GroupRole` | `Leader`, `Member` |
@@ -87,7 +90,7 @@ Criada junto com o usuário (1:1).
 | Coluna | Tipo | Regras |
 |---|---|---|
 | `id` | uuid | PK |
-| `owner_user_id` | uuid | NULL, FK → `users(id)` |
+| `owner_user_id` | uuid | NOT NULL, FK → `users(id)` |
 | `group_id` | uuid | NULL, FK → `groups(id)` |
 | `created_by_user_id` | uuid | NOT NULL, FK → `users(id)` (auditoria; em atividade de grupo é o líder) |
 | `title` | varchar(100) | NOT NULL, `CHECK (char_length(trim(title)) >= 3)` |
@@ -125,6 +128,11 @@ CHECK (recurrence_type <> 'None' OR recurrence_end_date IS NULL)
 ```
 
 **Índices:** `(owner_user_id, status)`, `(group_id, status)`.
+
+Na migração vigente, `owner_user_id` é obrigatório e `group_id` permanece
+nulo/reservado para fases futuras; portanto as rotas entregues na Fase 4
+persistem somente atividades pessoais. O `CHECK` de dono exclusivo permanece
+no modelo para impedir qualquer combinação inválida.
 
 ### 4.4 `activity_evaluations`
 
@@ -201,6 +209,12 @@ UNIQUE (user_id, source_achievement_id) WHERE source_achievement_id IS NOT NULL
 **Índice:** `(user_id, occurred_at DESC)`.
 
 Conclusão com `xp_awarded = 0` **não** gera transação. Invariante (RN-36): `user_progress.total_xp = SUM(xp_transactions.amount)` por usuário.
+
+Na migração da Fase 4, `source_completion_id` possui FK para
+`activity_completions` e índice único parcial. `source_achievement_id` e seu
+índice único parcial `(user_id, source_achievement_id)` já estão preparados,
+mas não têm FK porque a tabela `achievements` ainda pertence a uma fase
+posterior. O tipo `AchievementReward` também não é produzido nesta fase.
 
 ### 4.7 `groups`
 

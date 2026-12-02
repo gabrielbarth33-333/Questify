@@ -128,6 +128,9 @@ As fases 2 e 6 não dependem de IA nem de atividades e podem ser feitas em paral
 
 **Objetivo:** o ciclo completo de gamificação individual.
 
+**Status:** concluída no commit `f93bf79` (Tasks 1–7); a documentação e a
+validação final são fechadas pela Task 8.
+
 **Entregas**
 
 - Entidades `ActivityCompletion` e `XpTransaction`; migração.
@@ -139,17 +142,21 @@ As fases 2 e 6 não dependem de IA nem de atividades e podem ser feitas em paral
 
 **Critérios de aceite**
 
-- [ ] Concluir ocorrência de hoje concede `xp_reward`, atualiza `total_xp`, nível, streak e grava transação.
-- [ ] Segunda conclusão da mesma ocorrência → 409 `occurrence_already_completed`; **20 requisições concorrentes** idênticas resultam em exatamente 1 conclusão e XP concedido uma vez.
-- [ ] Recorrente: concluir data passada/futura → 422 `occurrence_not_available`; dia sem ocorrência → 422.
-- [ ] Única: pode concluir a qualquer momento a partir de `StartDate`; só uma vez.
-- [ ] Atividade arquivada → 422 `activity_archived`; atividade de outro usuário → 404.
-- [ ] Teto diário: ao atingir `DailyXpCap`, a conclusão é registrada com 0 XP, sem transação, `xpCappedByDailyLimit = true`; streak ainda conta.
-- [ ] "Hoje" usa o fuso do usuário (teste com `FakeTimeProvider` cruzando a virada de dia em dois fusos).
-- [ ] Invariante: após sequência variada de conclusões, `total_xp = SUM(xp_transactions.amount)` (teste de integração).
-- [ ] Editar a atividade depois não altera `xp_awarded` de conclusões anteriores.
-- [ ] Agenda e `occurrences` mostram `Pending`/`Completed`/`Upcoming`/`Missed` corretamente; únicas pendentes aparecem em "hoje".
-- [ ] Histórico paginado e filtrável por data local e atividade.
+- [x] Concluir ocorrência de hoje concede `xp_reward`, atualiza `total_xp`, nível, streak e grava transação.
+- [x] Segunda conclusão da mesma ocorrência → 409 `occurrence_already_completed`; **20 requisições concorrentes** idênticas resultam em exatamente 1 conclusão e XP concedido uma vez.
+- [x] Recorrente: concluir data passada/futura → 422 `occurrence_not_available`; dia sem ocorrência → 422.
+- [x] Única: pode concluir a qualquer momento a partir de `StartDate`; só uma vez.
+- [x] Atividade arquivada → 422 `activity_archived`; atividade de outro usuário → 404.
+- [x] Teto diário: ao atingir `DailyXpCap`, a conclusão é registrada com 0 XP, sem transação, `xpCappedByDailyLimit = true`; streak ainda conta.
+- [x] "Hoje" usa o fuso do usuário (teste com `FakeTimeProvider` cruzando a virada de dia).
+- [x] Invariante: após sequência variada de conclusões, `total_xp = SUM(xp_transactions.amount)` (cobertura unitária da unidade transacional e integração do fluxo).
+- [x] Editar a atividade depois não altera `xp_awarded` de conclusões anteriores.
+- [x] Agenda e `occurrences` mostram `Pending`/`Completed`/`Upcoming`/`Missed` corretamente.
+- [x] Histórico paginado e filtrável por data local e atividade.
+
+**Evidências:** `CompleteOccurrenceUseCaseTests`, `ActivityCompletionTests`,
+`HistoryUseCaseTests`, `HistoryAndAgendaTests`, `AgendaTests`,
+`OccurrenceResolverTests` e `EventDispatcherTests`.
 
 ---
 

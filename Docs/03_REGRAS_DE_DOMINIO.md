@@ -97,6 +97,7 @@ xpConcedido = min(xp_reward da atividade, restante)
 
 - Se `xpConcedido = 0`: a conclusão é registrada (conta para histórico, streak e conquistas), não gera transação de XP, e a resposta indica `xpCappedByDailyLimit = true`.
 - O teto não se aplica a bônus de conquistas.
+- Na implementação da Fase 4, `DailyXpCap = 500`.
 
 ## 3. Níveis (D-03)
 
@@ -287,9 +288,15 @@ Ao desbloquear: insere `user_achievements`, insere `xp_transactions` (`Achieveme
    1. Inserir `activity_completions` (índice único → 409 em duplicidade).
    2. Se `xpConcedido > 0`: inserir `xp_transactions`.
    3. Atualizar `user_progress`: somar XP, recalcular nível, atualizar streak (seção 5).
-   4. Disparar `ActivityCompleted`; handlers verificam conquistas e, se houver, inserem `user_achievements` + bônus.
-7. Em conflito de concorrência otimista em `user_progress`, repetir os passos 5–6 até 3 vezes.
-8. Responder 201 com XP concedido, progresso atualizado (`level`, `leveledUp`, streak) e conquistas novas.
+7. Confirmar a transação e somente então publicar `ActivityCompleted` no
+   dispatcher síncrono em processo.
+8. Em conflito de concorrência, repetir a unidade transacional até 3 vezes.
+   A violação do índice único de ocorrência retorna
+   `occurrence_already_completed` e não é repetida como conflito otimista.
+9. Falha de publicação acontece depois do commit e não desfaz a conclusão já
+   persistida. Não há outbox, fila ou handler externo nesta fase.
+10. Responder 201 com XP concedido, progresso atualizado (`level`,
+    `leveledUp`, streak). `newAchievements` não existe nesta fase.
 
 ### 8.4 Convites e participação
 
@@ -304,6 +311,25 @@ Ao desbloquear: insere `user_achievements`, insere `xp_transactions` (`Achieveme
 - Líder remove outro integrante → apaga a linha de `group_members`; XP e conclusões do removido permanecem.
 - Integrante comum pode sair (`leave`). O **líder não pode sair** (`leader_cannot_leave`, 422) — pode arquivar o grupo.
 - Arquivar grupo: define `archived_at`; atividades de grupo deixam de aparecer na agenda; o grupo some das listagens e responde 404.
+
+### 8.6 Implementação entregue na Fase 4
+
+- `ActivityCompletion` e `XpTransaction` são persistidos na mesma unidade
+  transacional que atualiza `UserProgress`.
+- `completed_on_local_date` é calculada com `TimeProvider.GetUtcNow()` e o
+  `time_zone_id` do usuário; o mesmo instante UTC é usado em conclusão,
+  transação, progresso e evento.
+- A atividade única usa `StartDate` como `occurrence_date` e pode ser
+  concluída a partir dessa data; recorrentes exigem que hoje seja uma
+  ocorrência.
+- Conclusões com XP zero permanecem no histórico e atualizam streak, mas não
+  criam linha em `xp_transactions`.
+- Histórico de conclusões filtra por `completed_on_local_date`. Histórico de
+  XP filtra por limites do dia-calendário UTC de `occurred_at`, pois não há
+  snapshot de data local na transação.
+- A agenda e as ocorrências são projeções calculadas sob demanda; nenhuma
+  ocorrência é persistida. A agenda da Fase 4 é pessoal e considera apenas
+  atividades `Active` do usuário autenticado.
 
 ## 9. Validações de entrada (resumo)
 
