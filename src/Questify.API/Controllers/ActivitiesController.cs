@@ -3,9 +3,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Questify.API.Contracts.Activities;
+using CompletionContracts = Questify.API.Contracts.Activities;
 using Questify.API.Extensions;
+using ApplicationDtos = Questify.Application.DTOs;
 using Questify.Domain.ValueObjects;
 using Questify.Application.UseCases.Activities;
+using System.Globalization;
 
 namespace Questify.API.Controllers;
 
@@ -16,7 +19,9 @@ namespace Questify.API.Controllers;
     Justification = "Controller dependencies are explicit by endpoint.")]
 public sealed class ActivitiesController(
     CreateActivityUseCase createActivity,
-    ActivityManagementUseCases management) : ControllerBase
+    ActivityManagementUseCases management,
+    CompleteOccurrenceUseCase completeOccurrence,
+    GetActivityOccurrencesUseCase getOccurrences) : ControllerBase
 {
     [HttpPost]
     [EnableRateLimiting(ServiceCollectionExtensions.AiEvaluationRateLimitPolicy)]
@@ -109,6 +114,60 @@ public sealed class ActivitiesController(
         return NoContent();
     }
 
+    [HttpPost("{id:guid}/completions")]
+    [ProducesResponseType(typeof(CompletionContracts.CompletionResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<CompletionContracts.CompletionResponse>> Complete(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await completeOccurrence.ExecuteAsync(
+            new ApplicationDtos.CompleteOccurrenceCommand(id),
+            cancellationToken);
+        var response = new CompletionContracts.CompletionResponse(
+            result.CompletionId,
+            result.ActivityId,
+            result.OccurrenceDate,
+            result.CompletedAt,
+            result.XpAwarded,
+            result.XpCappedByDailyLimit,
+            result.TotalXp,
+            result.Level,
+            result.LeveledUp,
+            result.CurrentStreak);
+        return CreatedAtAction(nameof(Get), new { id }, response);
+    }
+
+    [HttpGet("{id:guid}/occurrences")]
+    [ProducesResponseType(typeof(IReadOnlyList<OccurrenceResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<IReadOnlyList<OccurrenceResponse>>> Occurrences(
+        Guid id,
+        [FromQuery] OccurrenceRangeRequest range,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        var fromDate = ParseDate(range.From, nameof(range.From));
+        var toDate = ParseDate(range.To, nameof(range.To));
+        if (toDate.DayNumber - fromDate.DayNumber > 31)
+        {
+            throw new Questify.Domain.Exceptions.DomainException(
+                "occurrence_interval_too_large",
+                "O intervalo de ocorrências não pode exceder 31 dias.");
+        }
+
+        var result = await getOccurrences.ExecuteAsync(
+            new ApplicationDtos.GetActivityOccurrencesQuery(id, fromDate, toDate),
+            cancellationToken);
+        return Ok(result.Select(item => new OccurrenceResponse(item.Date, item.IsCompleted)).ToArray());
+    }
+
     [HttpGet("{id:guid}/evaluations")]
     [ProducesResponseType(typeof(IReadOnlyList<ActivityEvaluationResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -192,4 +251,21 @@ public sealed class ActivitiesController(
                 evaluation.CriteriaVersion,
                 evaluation.InputHash,
                 evaluation.XpRewardCalculated);
+
+    private static DateOnly ParseDate(string? value, string parameterName)
+    {
+        if (DateOnly.TryParseExact(
+                value,
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var date))
+        {
+            return date;
+        }
+
+        throw new Questify.Application.Exceptions.ValidationException(
+            "invalid_date",
+            $"O parâmetro '{parameterName}' deve estar no formato yyyy-MM-dd.");
+    }
 }

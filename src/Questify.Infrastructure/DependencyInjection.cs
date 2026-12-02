@@ -27,6 +27,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IEventDispatcher, InProcessEventDispatcher>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IActivityRepository, ActivityRepository>();
+        services.AddScoped<ICompletionRepository, CompletionRepository>();
+        services.AddScoped<IProgressRepository, ProgressRepository>();
+        services.AddScoped<IXpTransactionRepository, XpTransactionRepository>();
         var aiOptions = AiOptions.FromConfiguration(configuration);
         services.AddSingleton(aiOptions);
         ConfigureActivityEvaluator(services, aiOptions);

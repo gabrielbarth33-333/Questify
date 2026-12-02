@@ -24,6 +24,12 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<UpdateActivityUseCase>();
         services.AddScoped<ArchiveActivityUseCase>();
         services.AddScoped<GetActivityEvaluationsUseCase>();
+        services.AddScoped<GetActivityOccurrencesUseCase>();
+        services.AddScoped<CompletionPreparation>();
+        services.AddScoped<CompletionClock>();
+        services.AddScoped<CompletionPersistence>();
+        services.AddScoped<CompletionRetryService>();
+        services.AddScoped<CompleteOccurrenceUseCase>();
         services.AddScoped<ActivityUpdateServices>();
         services.AddScoped<ActivityManagementUseCases>();
         services.AddScoped<IActivityEvaluationService, ActivityEvaluationService>();
