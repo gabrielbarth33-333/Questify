@@ -81,3 +81,27 @@ O bypass de `QualityRulesTests` foi removido. `ActivityDraft` agora recebe três
 - A criação e atualização de atividade preservam a identidade pessoal; `Update` não altera owner, creator ou `CreatedAt`.
 - Os drafts continuam imutáveis na superfície pública e os campos de domínio permanecem disponíveis com os mesmos nomes.
 - Nenhum relatório preexistente não relacionado foi alterado.
+
+## Correções da re-revisão — cobertura explícita de limites
+
+### Testes adicionados
+
+- `ActivityTests` agora exercita títulos de 3 e 100 caracteres, descrição de 1000 caracteres, durações 1 e 1440, XP 1 e 100, além de afirmar explicitamente que `Update` preserva owner, creator e `CreatedAt`.
+- `ActivityEvaluationTests` agora exercita confiança `null`, 0 e 1, justificativa de 500 caracteres, metadados obrigatórios provider/model/version e XP 1 e 100.
+- Adicionado teste direto de imutabilidade pública: `ActivityEvaluation` não expõe setters públicos e o snapshot criado permanece observável sem mutação.
+
+### Evidência de testes
+
+- Baseline focado registrado antes desta cobertura: 26 testes aprovados (evidência GREEN anterior).
+- Primeira execução após os acréscimos revelou somente erro de conversão do parâmetro `InlineData` para `decimal?`; o caso foi corrigido para `MemberData`.
+- Focado final: `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~ActivityTests|FullyQualifiedName~ActivityEvaluationTests"` — 37 aprovados, 0 falhas.
+- Suíte completa: `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --configuration Release --no-restore` — 261 aprovados, 0 falhas.
+- API: `dotnet build src\Questify.API\Questify.API.csproj --configuration Release --no-restore` — 0 avisos, 0 erros.
+- `git diff --check` — aprovado.
+
+### Auto-revisão da re-revisão
+
+- A cobertura adicionada verifica valores válidos nos limites solicitados, sem alterar comportamento de produção.
+- O teste de `Update` captura e compara owner, creator e `CreatedAt` antes e depois da atualização.
+- O teste de avaliação usa reflexão apenas para verificar a superfície pública existente; nenhum setter ou API de produção foi alterado.
+- `QualityRulesTests` permaneceu inalterado nesta correção.

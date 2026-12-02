@@ -55,6 +55,22 @@ public sealed class ActivityTests
     }
 
     [Fact]
+    public void Create_AcceptsTitleAndDescriptionAtMaximumAndMinimumBoundaries()
+    {
+        var minimum = Activity.Create(
+            ActivityDraftFactory.Create(title: "abc", description: new string('a', 1000)),
+            FixedNow);
+        var maximum = Activity.Create(
+            ActivityDraftFactory.Create(title: new string('b', 100), description: null),
+            FixedNow);
+
+        Assert.Equal("abc", minimum.Title);
+        Assert.Equal(1000, minimum.Description!.Length);
+        Assert.Equal(100, maximum.Title.Length);
+        Assert.Null(maximum.Description);
+    }
+
+    [Fact]
     public void Create_RejectsDescriptionOverMaximum()
     {
         Assert.Throws<ArgumentException>(() => Activity.Create(
@@ -71,6 +87,18 @@ public sealed class ActivityTests
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(1440)]
+    public void Create_AcceptsDurationBoundaries(int duration)
+    {
+        var activity = Activity.Create(
+            ActivityDraftFactory.Create(estimatedDurationMinutes: duration),
+            FixedNow);
+
+        Assert.Equal(duration, activity.EstimatedDurationMinutes);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(101)]
     public void Create_RejectsInvalidXp(int xp)
@@ -79,11 +107,23 @@ public sealed class ActivityTests
             ActivityDraftFactory.Create(xpReward: xp), FixedNow));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(100)]
+    public void Create_AcceptsXpBoundaries(int xp)
+    {
+        var activity = Activity.Create(ActivityDraftFactory.Create(xpReward: xp), FixedNow);
+
+        Assert.Equal(xp, activity.XpReward);
+    }
+
     [Fact]
     public void Update_UpdatesEditableFieldsAndPreservesIdentity()
     {
         var activity = Activity.Create(ActivityDraftFactory.Create(), FixedNow);
         var id = activity.Id;
+        var ownerUserId = activity.OwnerUserId;
+        var createdByUserId = activity.CreatedByUserId;
         var createdAt = activity.CreatedAt;
         var later = FixedNow.AddHours(2);
         var draft = ActivityDraftFactory.Create(
@@ -98,6 +138,8 @@ public sealed class ActivityTests
         activity.Update(draft, later);
 
         Assert.Equal(id, activity.Id);
+        Assert.Equal(ownerUserId, activity.OwnerUserId);
+        Assert.Equal(createdByUserId, activity.CreatedByUserId);
         Assert.Equal(createdAt, activity.CreatedAt);
         Assert.Equal("Novo título", activity.Title);
         Assert.Equal("Nova descrição", activity.Description);
