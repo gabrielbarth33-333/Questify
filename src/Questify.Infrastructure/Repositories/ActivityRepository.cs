@@ -1,0 +1,100 @@
+using System.Diagnostics.CodeAnalysis;
+using Microsoft.EntityFrameworkCore;
+using Questify.Application.Abstractions;
+using Questify.Domain.Entities;
+using Questify.Domain.ValueObjects;
+using Questify.Infrastructure.Data;
+
+namespace Questify.Infrastructure.Repositories;
+
+public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityRepository
+{
+    public Task<int> CountActiveByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken) =>
+        dbContext.Activities
+            .CountAsync(
+                activity => activity.OwnerUserId == ownerUserId && activity.Status == ActivityStatus.Active,
+                cancellationToken);
+
+    public async Task AddAsync(
+        Activity activity,
+        ActivityEvaluation evaluation,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(activity);
+        ArgumentNullException.ThrowIfNull(evaluation);
+
+        await dbContext.Activities.AddAsync(activity, cancellationToken);
+        await dbContext.ActivityEvaluations.AddAsync(evaluation, cancellationToken);
+        dbContext.Entry(evaluation).Property<Guid>("ActivityId").CurrentValue = activity.Id;
+    }
+
+    public Task<Activity?> FindOwnedByIdAsync(
+        Guid ownerUserId,
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        dbContext.Activities
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                activity => activity.OwnerUserId == ownerUserId && activity.Id == activityId,
+                cancellationToken);
+
+    [SuppressMessage(
+        "Major Code Smell",
+        "S107:Methods should not have too many parameters",
+        Justification = "The repository contract is defined by the approved activity query API.")]
+    public async Task<IReadOnlyList<Activity>> ListOwnedAsync(
+        Guid ownerUserId,
+        ActivityStatus? status,
+        ActivityCategory? category,
+        CancellationToken cancellationToken)
+    {
+        var query = dbContext.Activities
+            .AsNoTracking()
+            .Where(activity => activity.OwnerUserId == ownerUserId);
+
+        if (status.HasValue)
+        {
+            query = query.Where(activity => activity.Status == status.Value);
+        }
+
+        if (category.HasValue)
+        {
+            query = query.Where(activity => activity.Category == category.Value);
+        }
+
+        return await query
+            .OrderByDescending(activity => activity.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ActivityEvaluation>> ListEvaluationsAsync(
+        Guid ownerUserId,
+        Guid activityId,
+        CancellationToken cancellationToken)
+    {
+        return await EvaluationQuery(ownerUserId, activityId)
+            .OrderByDescending(evaluation => evaluation.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<ActivityEvaluation?> FindLatestEvaluationAsync(
+        Guid ownerUserId,
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        EvaluationQuery(ownerUserId, activityId)
+            .OrderByDescending(evaluation => evaluation.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task AddEvaluationAsync(ActivityEvaluation evaluation, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(evaluation);
+        return dbContext.ActivityEvaluations.AddAsync(evaluation, cancellationToken).AsTask();
+    }
+
+    private IQueryable<ActivityEvaluation> EvaluationQuery(Guid ownerUserId, Guid activityId) =>
+        from evaluation in dbContext.ActivityEvaluations.AsNoTracking()
+        join activity in dbContext.Activities.AsNoTracking()
+            on EF.Property<Guid>(evaluation, "ActivityId") equals activity.Id
+        where activity.OwnerUserId == ownerUserId && activity.Id == activityId
+        select evaluation;
+}

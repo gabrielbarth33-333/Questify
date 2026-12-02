@@ -29,6 +29,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IActivityRepository, ActivityRepository>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddSingleton(jwtTokenConfiguration);
         services.AddScoped<ITokenService>(provider =>

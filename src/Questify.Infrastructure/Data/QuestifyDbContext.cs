@@ -10,6 +10,10 @@ public sealed class QuestifyDbContext(DbContextOptions<QuestifyDbContext> option
 
     public DbSet<UserProgress> UserProgresses => Set<UserProgress>();
 
+    public DbSet<Activity> Activities => Set<Activity>();
+
+    public DbSet<ActivityEvaluation> ActivityEvaluations => Set<ActivityEvaluation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

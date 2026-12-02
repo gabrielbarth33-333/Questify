@@ -22,6 +22,223 @@ namespace Questify.Infrastructure.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Questify.Domain.Entities.Activity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<short>("Difficulty")
+                        .HasColumnType("smallint")
+                        .HasColumnName("difficulty");
+
+                    b.Property<int?>("EstimatedDurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("estimated_duration_minutes");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Active")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<short>("Weight")
+                        .HasColumnType("smallint")
+                        .HasColumnName("weight");
+
+                    b.Property<int>("XpReward")
+                        .HasColumnType("integer")
+                        .HasColumnName("xp_reward");
+
+                    b.Property<Guid?>("group_id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_activities");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_activities_created_by_user_id");
+
+                    b.HasIndex("OwnerUserId", "Status")
+                        .HasDatabaseName("ix_activities_owner_user_id_status");
+
+                    b.HasIndex("group_id", "Status")
+                        .HasDatabaseName("ix_activities_group_id_status");
+
+                    b.ToTable("activities", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_activities_archived_at_matches_status", "(\"status\" = 'Archived' AND \"archived_at\" IS NOT NULL) OR (\"status\" <> 'Archived' AND \"archived_at\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_activities_category", "\"category\" IN ('None', 'Studies', 'Health', 'Work', 'Personal', 'Leisure', 'Other')");
+
+                            t.HasCheckConstraint("ck_activities_difficulty_between_1_and_5", "\"difficulty\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_activities_estimated_duration_between_1_and_1440", "\"estimated_duration_minutes\" IS NULL OR \"estimated_duration_minutes\" BETWEEN 1 AND 1440");
+
+                            t.HasCheckConstraint("ck_activities_none_recurrence_has_no_end", "\"recurrence_type\" <> 'None' OR \"recurrence_end_date\" IS NULL");
+
+                            t.HasCheckConstraint("ck_activities_owner_xor_group", "(\"owner_user_id\" IS NOT NULL) <> (\"group_id\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_activities_recurrence_consistency", "(\"recurrence_type\" = 'Weekly' AND \"recurrence_days_of_week\" BETWEEN 1 AND 127 AND \"recurrence_day_of_month\" IS NULL) OR (\"recurrence_type\" = 'Monthly' AND \"recurrence_day_of_month\" IS NOT NULL AND \"recurrence_days_of_week\" = 0) OR (\"recurrence_type\" IN ('None', 'Daily') AND \"recurrence_days_of_week\" = 0 AND \"recurrence_day_of_month\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_activities_recurrence_day_of_month", "\"recurrence_day_of_month\" IS NULL OR \"recurrence_day_of_month\" BETWEEN 1 AND 31");
+
+                            t.HasCheckConstraint("ck_activities_recurrence_days_bitmask", "\"recurrence_days_of_week\" = 0 OR \"recurrence_days_of_week\" BETWEEN 1 AND 127");
+
+                            t.HasCheckConstraint("ck_activities_recurrence_end_after_start", "\"recurrence_end_date\" IS NULL OR \"recurrence_end_date\" >= \"recurrence_start_date\"");
+
+                            t.HasCheckConstraint("ck_activities_recurrence_type", "\"recurrence_type\" IN ('None', 'Daily', 'Weekly', 'Monthly')");
+
+                            t.HasCheckConstraint("ck_activities_status", "\"status\" IN ('None', 'Active', 'Archived')");
+
+                            t.HasCheckConstraint("ck_activities_title_min_length", "char_length(trim(\"title\")) >= 3");
+
+                            t.HasCheckConstraint("ck_activities_weight_between_1_and_5", "\"weight\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_activities_xp_reward_between_1_and_100", "\"xp_reward\" BETWEEN 1 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("Questify.Domain.Entities.ActivityEvaluation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<short>("AcceptedDifficulty")
+                        .HasColumnType("smallint")
+                        .HasColumnName("accepted_difficulty");
+
+                    b.Property<short>("AcceptedWeight")
+                        .HasColumnType("smallint")
+                        .HasColumnName("accepted_weight");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<decimal?>("Confidence")
+                        .HasColumnType("numeric(3,2)")
+                        .HasColumnName("confidence");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CriteriaVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("criteria_version");
+
+                    b.Property<string>("InputHash")
+                        .IsRequired()
+                        .HasColumnType("char(64)")
+                        .HasColumnName("input_hash");
+
+                    b.Property<string>("Justification")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("justification");
+
+                    b.Property<string>("ModelId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model_id");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("provider");
+
+                    b.Property<short>("RequestedDifficulty")
+                        .HasColumnType("smallint")
+                        .HasColumnName("requested_difficulty");
+
+                    b.Property<short>("RequestedWeight")
+                        .HasColumnType("smallint")
+                        .HasColumnName("requested_weight");
+
+                    b.Property<bool>("WasAdjusted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("was_adjusted");
+
+                    b.Property<int>("XpRewardCalculated")
+                        .HasColumnType("integer")
+                        .HasColumnName("xp_reward_calculated");
+
+                    b.HasKey("Id")
+                        .HasName("pk_activity_evaluations");
+
+                    b.HasIndex("ActivityId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_activity_evaluations_activity_id_created_at");
+
+                    b.ToTable("activity_evaluations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_activity_evaluations_accepted_difficulty_between_1_and_5", "\"accepted_difficulty\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_activity_evaluations_accepted_weight_between_1_and_5", "\"accepted_weight\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_activity_evaluations_confidence_between_0_and_1", "\"confidence\" IS NULL OR \"confidence\" BETWEEN 0 AND 1");
+
+                            t.HasCheckConstraint("ck_activity_evaluations_requested_difficulty_between_1_and_5", "\"requested_difficulty\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_activity_evaluations_requested_weight_between_1_and_5", "\"requested_weight\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("ck_activity_evaluations_xp_reward_between_1_and_100", "\"xp_reward_calculated\" BETWEEN 1 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("Questify.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -140,6 +357,73 @@ namespace Questify.Infrastructure.Data.Migrations
 
                             t.HasCheckConstraint("ck_user_progress_total_xp_non_negative", "\"total_xp\" >= 0");
                         });
+                });
+
+            modelBuilder.Entity("Questify.Domain.Entities.Activity", b =>
+                {
+                    b.HasOne("Questify.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_activities_users_created_by_user_id");
+
+                    b.HasOne("Questify.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_activities_users_owner_user_id");
+
+                    b.OwnsOne("Questify.Domain.ValueObjects.RecurrenceRule", "RecurrenceRule", b1 =>
+                        {
+                            b1.Property<Guid>("ActivityId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<short?>("DayOfMonth")
+                                .HasColumnType("smallint")
+                                .HasColumnName("recurrence_day_of_month");
+
+                            b1.Property<short>("DaysOfWeek")
+                                .HasColumnType("smallint")
+                                .HasColumnName("recurrence_days_of_week");
+
+                            b1.Property<DateOnly?>("EndDate")
+                                .HasColumnType("date")
+                                .HasColumnName("recurrence_end_date");
+
+                            b1.Property<DateOnly>("StartDate")
+                                .HasColumnType("date")
+                                .HasColumnName("recurrence_start_date");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("recurrence_type");
+
+                            b1.HasKey("ActivityId");
+
+                            b1.ToTable("activities");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ActivityId")
+                                .HasConstraintName("fk_activities_activities_id");
+                        });
+
+                    b.Navigation("RecurrenceRule")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Questify.Domain.Entities.ActivityEvaluation", b =>
+                {
+                    b.HasOne("Questify.Domain.Entities.Activity", null)
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_activity_evaluations_activities_activity_id");
                 });
 
             modelBuilder.Entity("Questify.Domain.Entities.UserProgress", b =>

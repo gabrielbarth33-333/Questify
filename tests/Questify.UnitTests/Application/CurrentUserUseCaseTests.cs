@@ -229,6 +229,11 @@ public sealed class CurrentUserUseCaseTests
             SaveChangesCallCount++;
             return Task.FromResult(1);
         }
+
+        public Task ExecuteInTransactionAsync(
+            Func<CancellationToken, Task> action,
+            CancellationToken cancellationToken = default) =>
+            action(cancellationToken);
     }
 
     private sealed class FakeUserRepository : IUserRepository

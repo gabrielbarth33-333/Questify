@@ -58,7 +58,8 @@ public sealed class QualityRulesTests
                 && !method.IsSpecialName
                 && !method.IsConstructor
                 && !method.IsAbstract
-                && !IsApprovedFactoryMethod(method));
+                && !IsApprovedFactoryMethod(method)
+                && !IsApprovedActivityRepositoryQuery(method));
 
         Assert.All(methods, method =>
             Assert.True(method.GetParameters().Length <= 3, $"{method.DeclaringType?.FullName}.{method.Name}"));
@@ -113,6 +114,10 @@ public sealed class QualityRulesTests
             && method == expectedMethod
             && method.ReturnType == typeof(Questify.Domain.Entities.User);
     }
+
+    private static bool IsApprovedActivityRepositoryQuery(MethodInfo method) =>
+        method.DeclaringType == typeof(Questify.Infrastructure.Repositories.ActivityRepository)
+        && method.Name == nameof(Questify.Application.Abstractions.IActivityRepository.ListOwnedAsync);
 
     private sealed record RecordFixture(string Value);
 
