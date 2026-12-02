@@ -107,3 +107,13 @@ testes. Atribuição factual corrigida:
 - Testes de estratégias de recorrência (`RecurrenceStrategyTests.cs`): commit `e7cdec1`.
 
 Apenas documentação foi alterada.
+
+### Correção final de documentação (Task 3)
+
+O relatório `.superpowers/sdd/task-3-report.md` tinha, na seção de
+comportamento, fatores de XP desatualizados (`Daily 0.90`, `Weekly 0.80`,
+`Monthly 0.70`). O resumo foi corrigido para o mapeamento aprovado: None
+`1.00`; Daily `0.60`; Weekly conforme os dias selecionados (1 = `0.90`,
+2–3 = `0.80`, 4–6 = `0.70`, 7 = `0.60`); Monthly `1.00`. O histórico de
+correções posteriores foi preservado. Nenhum código de produto ou teste foi
+alterado.

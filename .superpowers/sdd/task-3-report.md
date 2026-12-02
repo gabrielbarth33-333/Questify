@@ -15,7 +15,7 @@ Implemented Task 3 on the current branch without changing unrelated worktree fil
 - Dates before a rule start or after its end do not occur.
 - Monthly days 29–31 clamp to the final day of the target month.
 - Monthly leap-day behavior follows `DateTime.DaysInMonth`.
-- XP factors implemented for the four defined strategy types: None `1.00`, Daily `0.90`, Weekly `0.80`, Monthly `0.70`.
+- XP factors implemented for the four defined strategy types: None `1.00`, Daily `0.60`, Weekly depends on selected days (1 = `0.90`, 2–3 = `0.80`, 4–6 = `0.70`, 7 = `0.60`), Monthly `1.00`.
 
 ## TDD and verification
 Focused strategy tests:
