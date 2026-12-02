@@ -88,21 +88,36 @@ public sealed class ActivityInputHashCalculatorTests
             null,
             today);
 
-        Assert.NotEqual(daily, weekly);
-        static string CalculateFor(RecurrenceRule recurrence)
+        var dailyDraft = CreateDraft(daily);
+        var weeklyDraft = CreateDraft(weekly);
+
+        Assert.NotEqual(dailyDraft.RecurrenceRule, weeklyDraft.RecurrenceRule);
+        Assert.Equal(
+            CalculateFor(dailyDraft),
+            CalculateFor(weeklyDraft));
+
+        static string CalculateFor(ActivityDraft draft)
         {
-            _ = recurrence;
             return ActivityInputHashCalculator.Calculate(
                 new ActivityInputHashData(
-                    "Título",
-                    "Desc",
-                    ActivityCategory.Studies,
-                    60,
-                    3,
-                    4,
+                    draft.Title,
+                    draft.Description,
+                    draft.Category,
+                    draft.EstimatedDurationMinutes,
+                    draft.Weight.Value,
+                    draft.Difficulty.Value,
                     "v1"));
         }
 
-        Assert.Equal(CalculateFor(daily), CalculateFor(weekly));
+        static ActivityDraft CreateDraft(RecurrenceRule recurrence) =>
+            new(
+                new ActivityIdentity(Guid.NewGuid(), Guid.NewGuid()),
+                new ActivityDetails(
+                    "Título",
+                    "Desc",
+                    ActivityCategory.Studies,
+                    Weight.Create(3),
+                    Difficulty.Create(4)),
+                new ActivitySchedule(60, 50, recurrence));
     }
 }

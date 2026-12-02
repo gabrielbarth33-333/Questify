@@ -80,3 +80,18 @@ zero, máscaras inválidas e dias indefinidos.
   `dotnet build src\Questify.API\Questify.API.csproj --configuration Release
   --no-restore`: **0 avisos, 0 erros**.
 - `git diff --check`: passou.
+
+## Correção final da revisão
+
+- `Calculate_ExcludesRecurrenceFromCanonicalInput` foi reescrito para criar
+  dois `ActivityDraft` públicos equivalentes, variando apenas entre regras de
+  recorrência diária e semanal válidas. O helper agora extrai os sete campos
+  do draft e chama `ActivityInputHashCalculator.Calculate` pela fronteira
+  pública real; não aceita uma recorrência que seja descartada.
+- O contrato de produção permanece com exatamente sete campos canônicos e não
+  foi adicionada recorrência à API de hash.
+
+## Evidência final
+
+- Testes focados hash/recorrência em Release: **147 aprovados, 0 falhas**.
+- UnitTests completo em Release: **408 aprovados, 0 falhas**.
