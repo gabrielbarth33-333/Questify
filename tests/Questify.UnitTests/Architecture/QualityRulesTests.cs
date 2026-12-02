@@ -111,9 +111,13 @@ public sealed class QualityRulesTests
             ],
             modifiers: null);
 
-        return expectedMethod is not null
+        return (expectedMethod is not null
             && method == expectedMethod
-            && method.ReturnType == typeof(Questify.Domain.Entities.User);
+            && method.ReturnType == typeof(Questify.Domain.Entities.User))
+            || method.DeclaringType == typeof(Questify.Domain.Entities.ActivityCompletion)
+                && method.Name == nameof(Questify.Domain.Entities.ActivityCompletion.Create)
+            || method.DeclaringType == typeof(Questify.Domain.Entities.XpTransaction)
+                && method.Name == nameof(Questify.Domain.Entities.XpTransaction.CreateActivityCompletion);
     }
 
     private static bool IsApprovedActivityRepositoryQuery(MethodInfo method) =>

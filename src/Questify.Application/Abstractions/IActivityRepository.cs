@@ -15,6 +15,15 @@ public interface IActivityRepository
         Guid activityId,
         CancellationToken cancellationToken);
 
+    async Task<Activity?> FindOwnedActiveByIdAsync(
+        Guid ownerUserId,
+        Guid activityId,
+        CancellationToken cancellationToken)
+    {
+        var activity = await FindOwnedByIdAsync(ownerUserId, activityId, cancellationToken);
+        return activity?.Status == ActivityStatus.Active ? activity : null;
+    }
+
     [SuppressMessage(
         "Major Code Smell",
         "S107:Methods should not have too many parameters",
