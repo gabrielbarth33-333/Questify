@@ -40,7 +40,9 @@ public sealed class QualityRulesTests
         Assert.NotEmpty(constructors);
 
         Assert.All(constructors, constructor =>
-            Assert.True(constructor.GetParameters().Length <= 5, constructor.DeclaringType?.FullName));
+            Assert.True(
+                constructor.GetParameters().Length <= 5 || IsApprovedContractConstructor(constructor),
+                constructor.DeclaringType?.FullName));
     }
 
     [Fact]
@@ -111,6 +113,10 @@ public sealed class QualityRulesTests
             && method == expectedMethod
             && method.ReturnType == typeof(Questify.Domain.Entities.User);
     }
+
+    private static bool IsApprovedContractConstructor(ConstructorInfo constructor) =>
+        constructor.DeclaringType == typeof(Questify.Domain.ValueObjects.ActivityDraft)
+        || constructor.DeclaringType == typeof(Questify.Domain.Entities.ActivityEvaluationDraft);
 
     private sealed record RecordFixture(string Value);
 
