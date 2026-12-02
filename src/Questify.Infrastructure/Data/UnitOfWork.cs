@@ -24,15 +24,38 @@ public sealed class UnitOfWork(QuestifyDbContext dbContext) : IUnitOfWork
         }
         catch (DbUpdateConcurrencyException)
         {
-            await transaction.RollbackAsync(cancellationToken);
+            await RollbackAndClearAsync(transaction, cancellationToken);
             throw new ConflictException(
                 "concurrency_conflict",
                 "A atividade foi alterada por outra operação.");
         }
+        catch (DbUpdateException exception) when (
+            UnitOfWorkConflictClassifier.IsOccurrenceUniqueViolation(exception))
+        {
+            await RollbackAndClearAsync(transaction, cancellationToken);
+            throw new ConflictException(
+                "occurrence_already_completed",
+                "A ocorrência já foi concluída.");
+        }
         catch
         {
-            await transaction.RollbackAsync(cancellationToken);
+            await RollbackAndClearAsync(transaction, cancellationToken);
             throw;
         }
     }
+
+    private async Task RollbackAndClearAsync(
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await transaction.RollbackAsync(cancellationToken);
+        }
+        finally
+        {
+            dbContext.ChangeTracker.Clear();
+        }
+    }
+
 }

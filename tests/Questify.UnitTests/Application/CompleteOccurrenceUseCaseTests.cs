@@ -32,6 +32,18 @@ public sealed class CompleteOccurrenceUseCaseTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_UsesOneClockReadingForCompletionDateAndEvent()
+    {
+        var fixture = CompletionUseCaseFixture.ValidDailyActivity();
+
+        await fixture.UseCase.ExecuteAsync(
+            new CompleteOccurrenceCommand(fixture.Activity.Id),
+            CancellationToken.None);
+
+        Assert.Equal(1, fixture.Clock.CallCount);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_WhenDailyCapIsReached_PersistsZeroXpWithoutLedgerEntry()
     {
         var fixture = CompletionUseCaseFixture.WithDailyXpUsed(500);
@@ -64,17 +76,34 @@ public sealed class CompleteOccurrenceUseCaseTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_WhenActivityIsArchived_RejectsAsNotFound()
+    public async Task ExecuteAsync_WhenUniqueOccurrenceRaceIsTranslated_DoesNotRetry()
     {
         var fixture = CompletionUseCaseFixture.ValidDailyActivity();
-        fixture.Activity.Archive(FixedNow);
+        fixture.UnitOfWork.Exception = new ConflictException(
+            "occurrence_already_completed",
+            "A ocorrência já foi concluída.");
 
-        var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
             fixture.UseCase.ExecuteAsync(
                 new CompleteOccurrenceCommand(fixture.Activity.Id),
                 CancellationToken.None));
 
-        Assert.Equal("activity_not_found", exception.Code);
+        Assert.Equal("occurrence_already_completed", exception.Code);
+        Assert.Equal(1, fixture.UnitOfWork.TransactionCallCount);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenActivityIsArchived_RejectsAsArchived()
+    {
+        var fixture = CompletionUseCaseFixture.ValidDailyActivity();
+        fixture.Activity.Archive(FixedNow);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            fixture.UseCase.ExecuteAsync(
+                new CompleteOccurrenceCommand(fixture.Activity.Id),
+                CancellationToken.None));
+
+        Assert.Equal("activity_archived", exception.Code);
         Assert.Equal(0, fixture.UnitOfWork.TransactionCallCount);
     }
 
@@ -150,6 +179,7 @@ public sealed class CompleteOccurrenceUseCaseTests
 
         Assert.Equal(fixture.Activity.XpReward, result.XpAwarded);
         Assert.Equal(3, fixture.UnitOfWork.TransactionCallCount);
+        Assert.Equal(3, fixture.ProgressRepository.FindCallCount);
     }
 
     [Fact]
@@ -215,19 +245,21 @@ internal sealed class CompletionUseCaseFixture
         Dispatcher = dispatcher;
         Activity = activity;
         Progress = userProgress;
+        Clock = new FixedTimeProvider(FixedNow);
+        var preparation = new CompletionPreparation(
+            currentUser,
+            users,
+            activities,
+            new CompletionClock(Clock));
+        var persistence = new CompletionPersistence(
+            progress,
+            completions,
+            xpTransactions,
+            unitOfWork);
         UseCase = new CompleteOccurrenceUseCase(
-            new CompleteOccurrenceDependencies
-            {
-                CurrentUser = currentUser,
-                UserRepository = users,
-                ActivityRepository = activities,
-                ProgressRepository = progress,
-                CompletionRepository = completions,
-                XpTransactionRepository = xpTransactions,
-                UnitOfWork = unitOfWork,
-                EventDispatcher = dispatcher
-            },
-            new FixedTimeProvider(FixedNow));
+            preparation,
+            new CompletionRetryService(persistence),
+            dispatcher);
     }
 
     public CompleteOccurrenceUseCase UseCase { get; }
@@ -241,6 +273,7 @@ internal sealed class CompletionUseCaseFixture
     public FakeXpTransactionRepository XpTransactions { get; }
     public FakeUnitOfWork UnitOfWork { get; }
     public FakeEventDispatcher Dispatcher { get; }
+    public FixedTimeProvider Clock { get; }
     public ActivityCompletion? Completion => Completions.Added;
 
     public static CompletionUseCaseFixture ValidDailyActivity()
@@ -342,9 +375,15 @@ internal sealed class CompletionUseCaseFixture
             Activity.EstimatedDurationMinutes,
             Activity.Category);
 
-    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    internal sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => utcNow;
+        public int CallCount { get; private set; }
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            CallCount++;
+            return utcNow;
+        }
     }
 }
 
@@ -387,7 +426,12 @@ internal sealed class FakeActivityRepository : IActivityRepository
 internal sealed class FakeProgressRepository : IProgressRepository
 {
     public UserProgress? Progress { get; init; }
-    public Task<UserProgress?> FindForUpdateAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Progress);
+    public int FindCallCount { get; private set; }
+    public Task<UserProgress?> FindForUpdateAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        FindCallCount++;
+        return Task.FromResult(Progress);
+    }
 }
 
 internal sealed class FakeCompletionRepository : ICompletionRepository

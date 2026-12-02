@@ -7,6 +7,11 @@ public static class LocalDateCalculator
     public static DateOnly GetDate(TimeProvider timeProvider, string timeZoneId)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
+        return GetDate(timeProvider.GetUtcNow(), timeZoneId);
+    }
+
+    public static DateOnly GetDate(DateTimeOffset utcNow, string timeZoneId)
+    {
 
         if (string.IsNullOrWhiteSpace(timeZoneId))
         {
@@ -15,7 +20,7 @@ public static class LocalDateCalculator
 
         var normalizedTimeZoneId = timeZoneId.Trim();
         var timeZone = ResolveTimeZone(normalizedTimeZoneId);
-        var localNow = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), timeZone);
+        var localNow = TimeZoneInfo.ConvertTime(utcNow, timeZone);
 
         return DateOnly.FromDateTime(localNow.DateTime);
     }
