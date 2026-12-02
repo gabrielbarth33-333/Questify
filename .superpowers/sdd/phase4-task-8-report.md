@@ -1,0 +1,67 @@
+# Task 8 — Fechamento da Fase 4
+
+## Status
+
+Concluída. A documentação foi alinhada ao comportamento implementado pelas
+Tasks 1–7, sem alterar código de produção e preservando os quatro relatórios
+SDD pré-existentes já modificados.
+
+## Arquivos atualizados
+
+- `Docs/02_MODELO_DE_DADOS.md`
+- `Docs/03_REGRAS_DE_DOMINIO.md`
+- `Docs/04_API.md`
+- `Docs/06_PLANO_DE_IMPLEMENTACAO.md`
+- `Docs/RELATORIO_FASE_4.md`
+- `.superpowers/sdd/progress.md`
+
+O relatório de fase registra rotas, classes, critérios de aceite mapeados a
+testes, RN-02/RN-03/RN-05/RN-10/RN-22/RN-26/RN-27/RN-29/RN-36/RN-37,
+decisões, desvios e os comandos reais.
+
+## Self-review
+
+- Não há `DateTime.Now` ou `DateTime.UtcNow` em `src`.
+- Não há `TODO`, `TBD` ou placeholder acionável em `src` nem nos documentos
+  atualizados.
+- Os contratos usam os DTOs implementados: `CompletionResponse`,
+  `OccurrenceResponse`, `PagedResult<T>` e `AgendaItem`.
+- As rotas de conclusão, ocorrências, progresso, históricos e agenda possuem
+  metadados `ProducesResponseType` compatíveis com o comportamento observado.
+- Os endpoints propagam `CancellationToken` para os casos de uso e consultas.
+- A documentação registra a decisão de filtros de XP em UTC, limite diário de
+  500 XP, `pageSize` máximo de 100, paginação segura, retry de até três
+  tentativas e publicação pós-commit.
+
+## Validações, na ordem solicitada
+
+1. `dotnet restore` — sucesso; todos os projetos atualizados para restauração.
+2. `dotnet build --no-restore` — sucesso; 0 avisos, 0 erros.
+3. `dotnet test tests\Questify.UnitTests --no-restore` — 512 aprovados,
+   0 falhas, 0 ignorados.
+4. `dotnet test tests\Questify.IntegrationTests --no-restore` — 73 aprovados,
+   0 falhas, 0 ignorados.
+5. `dotnet ef migrations script --idempotent --no-build
+   --project src\Questify.Infrastructure
+   --startup-project src\Questify.API` — sucesso; o script contém
+   `activity_completions`, `xp_transactions`, FKs, checks e índices únicos.
+6. `git diff --check` — sucesso, sem erros de whitespace.
+
+## Limitações e concerns
+
+- O comando EF exibiu o aviso de design-time
+  `Jwt:Secret must be configured with at least 32 bytes` ao tentar carregar
+  os serviços da aplicação; continuou pelo fallback do contexto e gerou o
+  script idempotente completo. Nenhum segredo foi adicionado.
+- O SDK instalado aceitou `dotnet build --no-restore` diretamente; não houve
+  necessidade de fallback por projeto ou limitação de `.slnx`.
+- PostgreSQL não foi alterado pela Task 8; a evidência desta etapa é a
+  geração do script e as suítes de teste já executadas no ambiente.
+- A Fase 4 permanece deliberadamente pessoal: grupos, conquistas, ranking e
+  outbox continuam fora do escopo.
+
+## Commits
+
+- `4825280` — `docs(phase-4): document completion, history and agenda delivery`
+- O relatório desta Task 8 e o ledger SDD são registrados no commit de
+  fechamento subsequente.
