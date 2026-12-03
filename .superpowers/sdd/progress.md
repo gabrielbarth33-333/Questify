@@ -53,5 +53,5 @@ build passed with 0 warnings/errors; idempotent migration script generated;
 diff check clean). The EF design-time host emitted the accepted warning that
 `Jwt:Secret` was not configured with at least 32 bytes, then continued with
 the context fallback. The ledger invariant is covered by
-`Complete_ProgressTotalXpMatchesXpTransactionLedger`. No secrets or changes
+`Complete_ProgressEndpointTotalXpMatchesLedgerAfterSequence`. No secrets or changes
 to the four pre-existing modified SDD reports were made.

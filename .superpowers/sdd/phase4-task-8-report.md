@@ -87,4 +87,6 @@ hoje como `Pending`.
 - `10a8004` — `fix: validate occurrence intervals as bad requests`
 - `a2b7ce3` — `test: cover missing completion activity`
 - `c65fe34` — `docs(phase-4): close final task 8 findings`
-- Final closure commit: added after the complete validation cycle.
+- `2ed5bfd` — `test(phase-4): verify XP ledger progress invariant`
+- `b09c672` — `test(phase-4): close ledger invariant documentation`
+- `6c5d53c` — `docs(phase-4): finalize ledger coverage records`

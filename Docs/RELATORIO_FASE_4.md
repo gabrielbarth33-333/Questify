@@ -47,7 +47,7 @@ ocorrências e agenda retornam arrays 200; históricos retornam o envelope
 | Teto diário registra conclusão com XP zero e mantém streak | `CompleteOccurrenceUseCaseTests` e `ActivityCompletionTests` |
 | Arquivada retorna 409 `activity_archived`; conclusão de atividade estrangeira ou inexistente retorna 404 `not_found`; activity inexistente em occurrences retorna 404 `not_found` | `Complete_ArchivedActivity_ReturnsConflict`, `Complete_ForeignActivity_ReturnsNotFound`, `Complete_UnknownActivity_ReturnsNotFound` e `Occurrences_WhenActivityIsMissing_ReturnsNotFound`; `CompleteOccurrenceUseCaseTests` cobre os códigos internos |
 | Hoje e `completedOnLocalDate` usam o fuso do usuário | `ActivityCompletionTests` e testes de virada com `FakeTimeProvider` |
-| Progresso e ledger são atualizados atomicamente; a soma independente do ledger confirma `total_xp = SUM(xp_transactions.amount)` | `CompleteOccurrenceUseCaseTests` e `Complete_ProgressTotalXpMatchesXpTransactionLedger` |
+| Progresso e ledger são atualizados atomicamente; a soma independente do ledger confirma `total_xp = SUM(xp_transactions.amount)` | `CompleteOccurrenceUseCaseTests` e `Complete_ProgressEndpointTotalXpMatchesLedgerAfterSequence` |
 | Snapshots permanecem estáveis após edição | `HistoryAndAgendaTests` |
 | Ocorrências são calculadas sem persistência; intervalo inválido retorna 400 com código específico, ausência retorna lista vazia e atividade invisível retorna 404 | `Occurrences_ReturnCompletedStatusAndRejectInvalidRanges`, `Occurrences_WhenNoOccurrenceExists_ReturnsEmptyList` e `Occurrences_WhenActivityIsMissing_ReturnsNotFound`; `OccurrenceResolverTests` cobre o domínio |
 | Progresso expõe XP, nível e streak efetivo | `UserProfileTests` e `CurrentUserUseCaseTests` |
@@ -67,7 +67,7 @@ ocorrências e agenda retornam arrays 200; históricos retornam o envelope
 - **RN-29:** teto diário, inclusive conclusões com XP zero.
 - **RN-36:** atualização atômica de progresso e ledger, com recomputação
   independente da soma completa em
-  `Complete_ProgressTotalXpMatchesXpTransactionLedger`.
+  `Complete_ProgressEndpointTotalXpMatchesLedgerAfterSequence`.
 - **RN-37:** nível não diminui e streak efetivo expira na leitura.
 
 ## Decisões e desvios documentados
