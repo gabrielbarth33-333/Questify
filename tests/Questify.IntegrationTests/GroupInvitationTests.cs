@@ -451,6 +451,10 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
                 $"/api/v1/users/me/invitations/{pendingId}/accept", null);
             Assert.Equal(HttpStatusCode.UnprocessableEntity, expired.StatusCode);
             Assert.Equal("invitation_expired", await ReadCodeAsync(expired));
+            var expiredDecline = await targetClient.PostAsync(
+                $"/api/v1/users/me/invitations/{pendingId}/decline", null);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, expiredDecline.StatusCode);
+            Assert.Equal("invitation_expired", await ReadCodeAsync(expiredDecline));
             var resendAfterExpiration = await leaderClient.PostAsJsonAsync(
                 $"/api/v1/groups/{groupId}/invitations",
                 new { usernameOrEmail = target.Username });

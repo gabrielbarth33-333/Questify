@@ -18,12 +18,13 @@ Concluída: contratos HTTP, controllers, mapeamentos e códigos de resposta expo
 
 - `GroupManagementTests` — 3 testes HTTP: criação/listagem/get/update/archive, isolamento/autorização e 401.
 - `GroupMemberTests` — 3 testes HTTP adicionados, preservando o teste direto existente: rotas de membros, isolamento, remoção, 422 do líder e 401.
-- `GroupInvitationTests` — 1 teste HTTP adicionado, preservando os testes diretos existentes: envio/cancelamento, 409 duplicado, isolamento, aceitação expirada em 422 e recusa.
+- `GroupInvitationTests` — 1 teste HTTP adicionado, preservando os testes diretos existentes: envio/cancelamento, 409 duplicado, isolamento, aceitação e recusa expiradas em 422 e recusa.
 - `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --filter "FullyQualifiedName~GroupManagementTests|FullyQualifiedName~GroupMemberTests|FullyQualifiedName~GroupInvitationTests"` — PASS (17/17).
 - `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --no-restore` — PASS (99/99).
 - Suíte unitária — PASS (575/575).
 - `dotnet build src\Questify.API\Questify.API.csproj --no-restore` — PASS, 0 avisos/erros.
 - `git diff --check` — PASS.
+- O teste HTTP de recusa de convite expirado verifica `422 Unprocessable Entity` e o código `invitation_expired`.
 
 ## Concerns
 

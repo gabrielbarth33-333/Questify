@@ -37,6 +37,7 @@ public sealed class UserInvitationsController(
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Decline(Guid invitationId, CancellationToken cancellationToken)
     {
         await declineInvitation.ExecuteAsync(invitationId, cancellationToken);
