@@ -221,7 +221,7 @@ As questões em aberto da especificação inicial foram resolvidas abaixo. Mudar
 | D-11 | Remoção de integrante | Líder pode remover; XP já ganho permanece | `04` |
 | D-12 | Conquistas | Fixas, definidas por seed; 5 conquistas iniciais com bônus de XP | `03` |
 | D-13 | Streak | Dias consecutivos (data local do usuário) com ≥ 1 conclusão | `03` |
-| D-14 | Fuso horário | Persistência em UTC; fuso IANA no perfil do usuário e no grupo (usado nos períodos do ranking) | `02`, `03` |
+| D-14 | Fuso horário | Persistência em UTC; fuso IANA no perfil do usuário e ID IANA ou Windows reconhecido pelo runtime no grupo (usado nos períodos do ranking) | `02`, `03` |
 | D-15 | Ocorrências | Calculadas sob demanda; só conclusões são persistidas; unicidade por índice `(activity_id, user_id, occurrence_date)` | `02`, `03` |
 | D-16 | Modelo de atividade | Uma única entidade `Activity` com dono polimórfico (usuário ou grupo) | `02` |
 | D-17 | Privacidade | Atividades pessoais invisíveis a outros; ranking só com agregados | `04` |

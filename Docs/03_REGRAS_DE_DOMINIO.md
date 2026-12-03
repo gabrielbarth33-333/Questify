@@ -358,7 +358,7 @@ Na implementação entregue, grupos não possuem atividades próprias. O evento
 | `username` | `^[a-z0-9_.]{3,30}$` (normalizado para minúsculas), único |
 | `password` | 8 a 128 caracteres |
 | `displayName` | 2 a 60 caracteres (após *trim*) |
-| `timeZoneId` | ID IANA ou Windows reconhecido pelo runtime/conversão existente (`TimeZoneInfo`) |
+| `timeZoneId` | apenas ID IANA reconhecido pelo runtime (`TimeZoneIdValidator.IsValid`) |
 | `title` | 3 a 100 caracteres (após *trim*) |
 | `description` | até 1000 caracteres |
 | `category` | valor do enum |

@@ -15,9 +15,10 @@ futuras; atividades de grupo não foram incluídas.
   FKs, chaves compostas e índices únicos parciais são reforçados pelo
   PostgreSQL; nomes, papéis/status e limites permanecem validações de
   domínio/Application, sem declarar `CHECK` inexistentes.
-- Documentado `time_zone_id` de usuários e grupos como ID IANA ou Windows
-  reconhecido pelo runtime/conversão existente, preservando a validação
-  compartilhada por `TimeZoneIdValidator`/`User`.
+- Documentado `time_zone_id` público de usuários como apenas ID IANA
+  reconhecido por `TimeZoneIdValidator.IsValid`; grupos permanecem documentados
+  separadamente como aceitando ID IANA ou Windows reconhecido pelo
+  runtime/conversão existente.
 - Corrigida a descrição de `activities.group_id`: a coluna e o índice são
   reservados para a Fase 7, não possuem FK para `groups` na migração atual, e
   a FK será adicionada quando atividades de grupo entrarem no escopo.
@@ -48,11 +49,12 @@ futuras; atividades de grupo não foram incluídas.
   --no-restore --filter
   "FullyQualifiedName~UpdateUserProfileValidatorTests|FullyQualifiedName~GroupTests|FullyQualifiedName~UserTests"`
   — PASS: 43/43; confirma a validação de timezone de usuários e grupos.
-- Verificação documental — PASS: `Docs/02_MODELO_DE_DADOS.md`,
-  `Docs/03_REGRAS_DE_DOMINIO.md` e `Docs/FASE_6_DESIGN.md` declaram que
-  usuários e grupos aceitam IDs IANA ou Windows reconhecidos pelo
-  runtime/conversão existente; `activities.group_id` está documentado como
-  reservado para a Fase 7, sem FK atual para `groups`.
+- Verificação documental — PASS: `Docs/03_REGRAS_DE_DOMINIO.md`,
+  `Docs/Questify_Especificacao.md` e `Docs/04_API.md` declaram que usuários
+  aceitam apenas IDs IANA reconhecidos por `TimeZoneIdValidator.IsValid`;
+  a documentação de grupos mantém a aceitação de IDs IANA ou Windows
+  reconhecidos pelo runtime/conversão existente; `activities.group_id` está
+  documentado como reservado para a Fase 7, sem FK atual para `groups`.
 - `git status --short` e `git log -8 --oneline` — verificados; os quatro
   relatórios SDD previamente modificados foram preservados.
 - Checks de documentação — PASS por inspeção dos documentos alterados; não há

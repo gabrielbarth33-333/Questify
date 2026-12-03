@@ -86,7 +86,10 @@ Não há cabeçalho de idempotência. A unicidade é natural: concluir a mesma o
 }
 ```
 
-`timeZoneId` opcional (padrão `America/Sao_Paulo`). **201** → `AuthResponse`. Erros: 400, 409 (`email_already_registered`, `username_already_taken`), 429.
+`timeZoneId` opcional (padrão `America/Sao_Paulo`) e, para usuários, deve ser
+um ID IANA reconhecido por `TimeZoneIdValidator.IsValid`. **201** →
+`AuthResponse`. Erros: 400, 409 (`email_already_registered`,
+`username_already_taken`), 429.
 
 ### `POST /api/v1/auth/login`
 
@@ -140,6 +143,9 @@ Request:
 ```
 
 Resposta `200`: mesmo payload de `GET /users/me`.
+
+`timeZoneId` deve ser um ID IANA reconhecido por
+`TimeZoneIdValidator.IsValid`.
 
 Erros: `400` para campos inválidos e `401` para ausência ou invalidade do token Bearer.
 
