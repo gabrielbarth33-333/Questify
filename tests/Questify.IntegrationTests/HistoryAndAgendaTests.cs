@@ -97,6 +97,44 @@ public sealed class HistoryAndAgendaTests : IClassFixture<QuestifyApiFactory>, I
     }
 
     [Fact]
+    public async Task CompletionHistory_UsesLocalDateWhenUtcDateHasRolledOver()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+        var activityId = await CreateActivityAsync(client, "Histórico local");
+        _factory.Clock.SetUtcNow(new DateTimeOffset(
+            2030,
+            12,
+            2,
+            2,
+            30,
+            0,
+            TimeSpan.Zero));
+
+        using var completion = await client.PostAsync(
+            new Uri($"/api/v1/activities/{activityId}/completions", UriKind.Relative),
+            content: null);
+        Assert.Equal(HttpStatusCode.Created, completion.StatusCode);
+
+        using var localDateHistory = await client.GetAsync(
+            new Uri(
+                "/api/v1/users/me/completions?from=2030-12-01&to=2030-12-01",
+                UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, localDateHistory.StatusCode);
+        using var localDateBody =
+            await localDateHistory.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.Equal(1, localDateBody!.RootElement.GetProperty("totalCount").GetInt32());
+
+        using var utcDateHistory = await client.GetAsync(
+            new Uri(
+                "/api/v1/users/me/completions?from=2030-12-02&to=2030-12-02",
+                UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, utcDateHistory.StatusCode);
+        using var utcDateBody =
+            await utcDateHistory.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.Equal(0, utcDateBody!.RootElement.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
     public async Task HistoryRejectsReversedDatesAndRequiresAuthentication()
     {
         var anonymous = _factory.CreateClient();

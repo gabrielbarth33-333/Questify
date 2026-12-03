@@ -134,7 +134,7 @@ validação final são fechadas pela Task 8.
 **Entregas**
 
 - Entidades `ActivityCompletion` e `XpTransaction`; migração.
-- Caso de uso `CompleteOccurrence` (fluxo 8.3 de `03`): resolução de ocorrência, teto diário, transação única, retentativa em conflito de concorrência otimista.
+- Caso de uso `CompleteOccurrence` (fluxo 8.3 de `03`): resolução de ocorrência, teto diário, transação única, revalidação pessimista da atividade com `FOR UPDATE` e retentativa limitada em conflitos transacionais.
 - Para respeitar os limites de `01_ARQUITETURA.md`, seção 10.1 (≤ 5 dependências, método ≤ 30 linhas), o caso de uso é um **sumário** que delega a colaboradores coesos, por exemplo: acesso à atividade visível e ativa, resolução da ocorrência (usando um relógio local do usuário), registro da conclusão (conclusão + XP + progresso + eventos) e retentativa por concorrência.
 - Eventos de domínio e dispatcher em processo (sem handlers de conquista ainda; só a infraestrutura).
 - Endpoints: `POST /activities/{id}/completions`, `GET /activities/{id}/occurrences`, `GET /users/me/progress` (real), `GET /users/me/xp-transactions`, `GET /users/me/completions`, `GET /users/me/agenda`.

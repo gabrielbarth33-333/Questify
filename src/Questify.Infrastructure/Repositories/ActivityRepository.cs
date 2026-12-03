@@ -44,6 +44,7 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
         dbContext.Activities
             .FromSqlInterpolated(
                 $"SELECT activity.*, activity.xmin AS \"xmin\" FROM \"activities\" AS activity WHERE activity.\"owner_user_id\" = {ownerUserId} AND activity.\"id\" = {activityId} FOR UPDATE")
+            .AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<Activity?> FindOwnedActiveByIdAsync(

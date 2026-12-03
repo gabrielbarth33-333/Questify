@@ -9,8 +9,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Questify.API.Contracts.Activities;
 using Questify.Application.Abstractions;
 using Questify.Domain.Entities;
+using Questify.Domain.ValueObjects;
 using Questify.Infrastructure.Data;
 using Questify.Infrastructure.Authentication;
+using Questify.Infrastructure.Repositories;
 using Xunit;
 
 namespace Questify.IntegrationTests;
@@ -82,6 +84,35 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("activity_archived", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
+    public async Task LockedActivityRead_RefreshesTrackedActivityAfterConcurrentArchive()
+    {
+        using var owner = await CreateAuthenticatedClientWithActivityAsync();
+        using var firstScope = _factory.Services.CreateScope();
+        var firstDbContext = firstScope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        var trackedActivity = await firstDbContext.Activities
+            .SingleAsync(activity => activity.Id == _activityId);
+        Assert.Equal(ActivityStatus.Active, trackedActivity.Status);
+
+        using var secondScope = _factory.Services.CreateScope();
+        var secondDbContext = secondScope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        var activityToArchive = await secondDbContext.Activities
+            .SingleAsync(activity => activity.Id == _activityId);
+        activityToArchive.Archive(_factory.Clock.GetUtcNow());
+        await secondDbContext.SaveChangesAsync();
+
+        await using var transaction = await firstDbContext.Database.BeginTransactionAsync();
+        var repository = new ActivityRepository(firstDbContext);
+        var lockedActivity = await repository.FindOwnedByIdForUpdateAsync(
+            trackedActivity.OwnerUserId,
+            trackedActivity.Id,
+            CancellationToken.None);
+
+        Assert.NotNull(lockedActivity);
+        Assert.Equal(ActivityStatus.Archived, lockedActivity.Status);
+        await transaction.RollbackAsync();
     }
 
     [Fact]
