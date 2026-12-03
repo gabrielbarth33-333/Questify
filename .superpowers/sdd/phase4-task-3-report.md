@@ -132,3 +132,45 @@ Commits corretivos:
 
 - `d7ee310` — `fix(phase-4): harden completion concurrency handling`
 - `9a4c3b9` — `fix(phase-4): translate occurrence uniqueness conflicts`
+
+## Validação adicional do invariante de XP
+
+Foi adicionado `Complete_ProgressEndpointTotalXpMatchesLedgerAfterSequence` em
+`tests/Questify.IntegrationTests/ActivityCompletionTests.cs`. O teste usa o
+`FakeTimeProvider` da `QuestifyApiFactory`, cria três atividades para o mesmo
+usuário, conclui cada ocorrência via HTTP, soma diretamente no PostgreSQL os
+lançamentos de `xp_transactions` do usuário e compara o resultado com
+`GET /api/v1/users/me/progress.totalXp`. Nenhum código de produção foi alterado.
+
+Comandos e resultados:
+
+```powershell
+dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj `
+  --filter "FullyQualifiedName~ActivityCompletionTests.Complete_ProgressEndpointTotalXpMatchesLedgerAfterSequence" `
+  --no-restore
+```
+
+Resultado: 1 aprovado, 0 falhas.
+
+```powershell
+dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore
+```
+
+Resultado: 512 aprovados, 0 falhas, 0 ignorados.
+
+```powershell
+dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --no-restore
+```
+
+Resultado: 77 aprovados, 0 falhas, 0 ignorados.
+
+```powershell
+dotnet build src\Questify.API\Questify.API.csproj --no-restore
+git diff --check
+```
+
+Resultado: build com 0 avisos/erros e nenhuma falha de whitespace.
+
+Concern adicional: nenhum. O teste usa autenticação direta da fixture para não
+consumir o limite de registro da API e permanece isolado no banco resetado por
+teste.

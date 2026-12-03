@@ -151,6 +151,44 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
     }
 
     [Fact]
+    public async Task Complete_ProgressEndpointTotalXpMatchesLedgerAfterSequence()
+    {
+        using var client = await CreateDirectlyAuthenticatedClientAsync();
+        var activityIds = new[]
+        {
+            await CreateActivityAsync(client, LocalDate, weight: 2, difficulty: 2),
+            await CreateActivityAsync(client, LocalDate, weight: 4, difficulty: 4),
+            await CreateActivityAsync(client, LocalDate, weight: 5, difficulty: 5)
+        };
+
+        foreach (var activityId in activityIds)
+        {
+            _activityId = activityId;
+            using var response = await CompleteAsync(client);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        var userId = await dbContext.Activities
+            .Where(activity => activity.Id == activityIds[0])
+            .Select(activity => activity.OwnerUserId)
+            .SingleAsync();
+        var ledgerTotal = await dbContext.XpTransactions
+            .Where(transaction => transaction.UserId == userId)
+            .Select(transaction => (long)transaction.Amount)
+            .SumAsync();
+
+        using var progressResponse = await client.GetAsync(
+            new Uri("/api/v1/users/me/progress", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, progressResponse.StatusCode);
+        using var progressBody = await progressResponse.Content.ReadFromJsonAsync<JsonDocument>();
+        var progressTotal = progressBody!.RootElement.GetProperty("totalXp").GetInt64();
+
+        Assert.Equal(ledgerTotal, progressTotal);
+    }
+
+    [Fact]
     public async Task Occurrences_ReturnCompletedStatusAndRejectInvalidRanges()
     {
         using var client = await CreateAuthenticatedClientWithActivityAsync();
