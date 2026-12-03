@@ -18,6 +18,12 @@ public sealed class QuestifyDbContext(DbContextOptions<QuestifyDbContext> option
 
     public DbSet<XpTransaction> XpTransactions => Set<XpTransaction>();
 
+    public DbSet<Group> Groups => Set<Group>();
+
+    public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
+
+    public DbSet<GroupInvitation> GroupInvitations => Set<GroupInvitation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

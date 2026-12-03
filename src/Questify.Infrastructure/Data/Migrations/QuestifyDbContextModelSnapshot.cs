@@ -310,6 +310,141 @@ namespace Questify.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Questify.Domain.Entities.Group", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("time_zone_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_groups");
+
+                    b.HasIndex("ArchivedAt")
+                        .HasDatabaseName("ix_groups_archived_at");
+
+                    b.ToTable("groups", (string)null);
+                });
+
+            modelBuilder.Entity("Questify.Domain.Entities.GroupInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("InvitedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invited_by_user_id");
+
+                    b.Property<Guid>("InvitedUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invited_user_id");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_group_invitations");
+
+                    b.HasIndex("InvitedByUserId")
+                        .HasDatabaseName("ix_group_invitations_invited_by_user_id");
+
+                    b.HasIndex("InvitedUserId")
+                        .HasDatabaseName("ix_group_invitations_invited_user_id");
+
+                    b.HasIndex("GroupId", "InvitedUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_group_invitations_group_id_invited_user_id")
+                        .HasFilter("\"status\" = 'Pending'");
+
+                    b.ToTable("group_invitations", (string)null);
+                });
+
+            modelBuilder.Entity("Questify.Domain.Entities.GroupMember", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("role");
+
+                    b.HasKey("GroupId", "UserId")
+                        .HasName("pk_group_members");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_group_members_user_id");
+
+                    b.HasIndex("GroupId", "Role")
+                        .IsUnique()
+                        .HasDatabaseName("ix_group_members_group_id_role")
+                        .HasFilter("\"role\" = 'Leader'");
+
+                    b.ToTable("group_members", (string)null);
+                });
+
             modelBuilder.Entity("Questify.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -465,11 +600,6 @@ namespace Questify.Infrastructure.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_xp_transactions");
 
-                    b.HasIndex("UserId", "SourceAchievementId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_xp_transactions_source_achievement_id")
-                        .HasFilter("\"source_achievement_id\" IS NOT NULL");
-
                     b.HasIndex("SourceCompletionId")
                         .IsUnique()
                         .HasDatabaseName("ix_xp_transactions_source_completion_id")
@@ -478,6 +608,11 @@ namespace Questify.Infrastructure.Data.Migrations
                     b.HasIndex("UserId", "OccurredAt")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_xp_transactions_user_id_occurred_at");
+
+                    b.HasIndex("UserId", "SourceAchievementId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_xp_transactions_user_id_source_achievement_id")
+                        .HasFilter("\"source_achievement_id\" IS NOT NULL");
 
                     b.ToTable("xp_transactions", null, t =>
                         {
@@ -569,6 +704,47 @@ namespace Questify.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_activity_evaluations_activities_activity_id");
+                });
+
+            modelBuilder.Entity("Questify.Domain.Entities.GroupInvitation", b =>
+                {
+                    b.HasOne("Questify.Domain.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_invitations_groups_group_id");
+
+                    b.HasOne("Questify.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("InvitedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_invitations_users_invited_by_user_id");
+
+                    b.HasOne("Questify.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("InvitedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_invitations_users_invited_user_id");
+                });
+
+            modelBuilder.Entity("Questify.Domain.Entities.GroupMember", b =>
+                {
+                    b.HasOne("Questify.Domain.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_members_groups_group_id");
+
+                    b.HasOne("Questify.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_members_users_user_id");
                 });
 
             modelBuilder.Entity("Questify.Domain.Entities.UserProgress", b =>
