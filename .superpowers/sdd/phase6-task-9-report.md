@@ -15,10 +15,10 @@ futuras; atividades de grupo não foram incluídas.
   FKs, chaves compostas e índices únicos parciais são reforçados pelo
   PostgreSQL; nomes, papéis/status e limites permanecem validações de
   domínio/Application, sem declarar `CHECK` inexistentes.
-- Documentados `time_zone_id` de usuários e grupos como IDs IANA suportados pelo
-  runtime e validados na aplicação. As conversões IANA/Windows existentes são
-  internas à resolução de fuso e não são declaradas como suporte de entrada
-  pública; o validador atual rejeita IDs Windows.
+- Documentado `time_zone_id` de grupos como ID IANA ou Windows reconhecido pelo
+  runtime, preservando a validação/conversão existente. O contrato de
+  `time_zone_id` de usuários permanece mais restritivo e aceita somente IDs
+  IANA suportados pelo runtime.
 - Marcada a Fase 6 como funcionalmente concluída sem afirmar validação da
   solution `.slnx`; Fases 5 e 8 continuam futuras.
 
@@ -47,7 +47,9 @@ futuras; atividades de grupo não foram incluídas.
   "FullyQualifiedName~UpdateUserProfileValidatorTests|FullyQualifiedName~GroupTests|FullyQualifiedName~UserTests"`
   — PASS: 43/43; confirma a validação de timezone de usuários e grupos.
 - Verificação documental — PASS: `Docs/02_MODELO_DE_DADOS.md` e
-  `Docs/FASE_6_DESIGN.md` não declaram IDs Windows como entrada pública.
+  `Docs/FASE_6_DESIGN.md` declaram explicitamente que o `Group` aceita IDs IANA
+  ou Windows reconhecidos pelo runtime, enquanto preservam o contrato mais
+  restritivo de usuários.
 - `git status --short` e `git log -8 --oneline` — verificados; os quatro
   relatórios SDD previamente modificados foram preservados.
 - Checks de documentação — PASS por inspeção dos documentos alterados; não há
