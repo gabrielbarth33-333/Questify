@@ -54,6 +54,9 @@ public static class ApplicationServiceCollectionExtensions
     private static void RegisterGroupServices(IServiceCollection services)
     {
         services.AddScoped<GroupAccessService>();
+        services.AddScoped<GroupReadUseCases>();
+        services.AddScoped<GroupWriteUseCases>();
+        services.AddScoped<GroupInvitationUseCases>();
         services.AddScoped<CreateGroupUseCase>();
         services.AddScoped<GetGroupUseCase>();
         services.AddScoped<ListGroupsUseCase>();

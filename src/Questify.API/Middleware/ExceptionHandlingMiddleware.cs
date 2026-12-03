@@ -98,7 +98,7 @@ public sealed class ExceptionHandlingMiddleware
             UnauthorizedException unauthorized => new ProblemMetadata(StatusCodes.Status401Unauthorized, "unauthorized", "Não autorizado", unauthorized.Message),
             ForbiddenException forbidden => new ProblemMetadata(StatusCodes.Status403Forbidden, "forbidden", "Acesso negado", forbidden.Message),
             NotFoundException notFound => new ProblemMetadata(StatusCodes.Status404NotFound, "not_found", "Recurso não encontrado", notFound.Message),
-            ConflictException conflict when conflict.Code == "activity_limit_reached" =>
+            ConflictException conflict when conflict.Code is "activity_limit_reached" or "group_limit_reached" =>
                 new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, conflict.Code, "Regra de negócio violada", conflict.Message),
             ConflictException conflict => new ProblemMetadata(StatusCodes.Status409Conflict, conflict.Code, "Conflito", conflict.Message),
             DomainException domain when domain.Code == "invalid_occurrence_interval" =>
