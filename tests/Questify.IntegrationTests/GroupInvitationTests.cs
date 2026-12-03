@@ -290,6 +290,104 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
                 .SingleAsync());
     }
 
+    [Fact]
+    public async Task Send_concurrent_requests_create_at_most_one_pending_invitation_and_classify_conflict()
+    {
+        await factory.ResetDatabaseAsync();
+        var seed = await SeedAsync();
+        await using var firstContext = CreateDbContext();
+        await using var secondContext = CreateDbContext();
+        var first = CreateSendUseCase(
+            firstContext,
+            new GroupInvitationRepository(firstContext),
+            seed.Leader.Id);
+        var second = CreateSendUseCase(
+            secondContext,
+            new GroupInvitationRepository(secondContext),
+            seed.Leader.Id);
+
+        var results = await Task.WhenAll(
+            ExecuteSendCaptureAsync(first, seed.Group.Id, seed.Target.Username),
+            ExecuteSendCaptureAsync(second, seed.Group.Id, seed.Target.Username));
+
+        var conflict = Assert.Single(results.Where(result => result.Exception is ConflictException));
+        Assert.Equal("invitation_already_pending", ((ConflictException)conflict.Exception!).Code);
+
+        await using var verify = CreateDbContext();
+        Assert.Equal(
+            1,
+            await verify.GroupInvitations.CountAsync(invitation =>
+                invitation.GroupId == seed.Group.Id
+                && invitation.InvitedUserId == seed.Target.Id
+                && invitation.Status == InvitationStatus.Pending));
+    }
+
+    [Fact]
+    public async Task Removing_member_then_reinviting_and_accepting_preserves_progress()
+    {
+        await factory.ResetDatabaseAsync();
+        var seed = await SeedAsync();
+        await using (var setup = CreateDbContext())
+        {
+            var progress = UserProgress.Create(seed.Target.Id, QuestifyApiFactory.DefaultUtcNow);
+            progress.AddXp(125, QuestifyApiFactory.DefaultUtcNow);
+            progress.RegisterActivityDay(new DateOnly(2030, 12, 1));
+            setup.UserProgresses.Add(progress);
+            setup.GroupMembers.Add(GroupMember.CreateMember(
+                seed.Group.Id,
+                seed.Target.Id,
+                QuestifyApiFactory.DefaultUtcNow));
+            await setup.SaveChangesAsync();
+        }
+
+        await using (var leaveContext = CreateDbContext())
+        {
+            var leave = new LeaveGroupUseCase(
+                CreateAccess(leaveContext, seed.Target.Id),
+                new GroupMemberRepository(leaveContext),
+                new UnitOfWork(leaveContext));
+            await leave.ExecuteAsync(seed.Group.Id, CancellationToken.None);
+        }
+
+        await using (var sendContext = CreateDbContext())
+        {
+            await CreateSendUseCase(
+                    sendContext,
+                    new GroupInvitationRepository(sendContext),
+                    seed.Leader.Id)
+                .ExecuteAsync(
+                    new SendGroupInvitationCommand(seed.Group.Id, seed.Target.Username),
+                    CancellationToken.None);
+        }
+
+        await using (var acceptContext = CreateDbContext())
+        {
+            var invitationId = await acceptContext.GroupInvitations
+                .Where(invitation =>
+                    invitation.GroupId == seed.Group.Id
+                    && invitation.InvitedUserId == seed.Target.Id
+                    && invitation.Status == InvitationStatus.Pending)
+                .Select(invitation => invitation.Id)
+                .SingleAsync();
+            await CreateAcceptUseCase(
+                    acceptContext,
+                    seed.Target.Id,
+                    new RecordingDispatcher())
+                .ExecuteAsync(invitationId, CancellationToken.None);
+        }
+
+        await using var verify = CreateDbContext();
+        var persistedProgress = await verify.UserProgresses
+            .AsNoTracking()
+            .SingleAsync(progress => progress.UserId == seed.Target.Id);
+        Assert.Equal(125, persistedProgress.TotalXp);
+        Assert.Equal(1, persistedProgress.CurrentStreak);
+        Assert.NotNull(await verify.GroupMembers
+            .AsNoTracking()
+            .SingleOrDefaultAsync(member =>
+                member.GroupId == seed.Group.Id && member.UserId == seed.Target.Id));
+    }
+
     private async Task<Seed> SeedAsync()
     {
         await using var dbContext = CreateDbContext();
@@ -376,6 +474,24 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
         }
     }
 
+    private static async Task<SendResult> ExecuteSendCaptureAsync(
+        SendGroupInvitationUseCase useCase,
+        Guid groupId,
+        string username)
+    {
+        try
+        {
+            await useCase.ExecuteAsync(
+                new SendGroupInvitationCommand(groupId, username),
+                CancellationToken.None);
+            return new SendResult(null);
+        }
+        catch (ApplicationExceptionBase exception)
+        {
+            return new SendResult(exception);
+        }
+    }
+
     private static GroupAccessService CreateAccess(QuestifyDbContext dbContext, Guid userId) =>
         new(
             new IntegrationCurrentUser(userId),
@@ -402,6 +518,8 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
     private sealed record AcceptResult(
         AcceptGroupInvitationResponse? Response,
         Exception? Exception);
+
+    private sealed record SendResult(Exception? Exception);
 
     private sealed class RecordingDispatcher : IEventDispatcher
     {

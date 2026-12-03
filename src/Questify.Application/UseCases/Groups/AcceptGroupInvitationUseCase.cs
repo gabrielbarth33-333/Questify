@@ -36,6 +36,16 @@ public sealed class AcceptGroupInvitationUseCase(
         await unitOfWork.ExecuteInTransactionAsync(
             async token =>
             {
+                var groupId = await invitationRepository.FindGroupIdAsync(
+                    invitationId,
+                    token);
+                if (groupId is null)
+                {
+                    throw new NotFoundException("not_found", "Recurso não encontrado.");
+                }
+
+                await memberRepository.LockGroupAsync(groupId.Value, token);
+
                 var invitation = await invitationRepository.FindPendingForUpdateAsync(
                     invitationId,
                     userId,
@@ -44,6 +54,13 @@ public sealed class AcceptGroupInvitationUseCase(
                 if (invitation is null)
                 {
                     throw new NotFoundException("not_found", "Recurso não encontrado.");
+                }
+
+                if (invitation.GroupId != groupId.Value)
+                {
+                    throw new ConflictException(
+                        "concurrency_conflict",
+                        "O convite foi alterado por outra operação.");
                 }
 
                 if (invitation.IsExpired(now))
@@ -60,7 +77,6 @@ public sealed class AcceptGroupInvitationUseCase(
                 }
 
                 await EnsureUserGroupLimitAsync(userId, token);
-                await memberRepository.LockGroupAsync(invitation.GroupId, token);
                 await EnsureGroupMemberLimitAsync(invitation.GroupId, token);
 
                 var member = GroupMember.CreateMember(invitation.GroupId, userId, now);

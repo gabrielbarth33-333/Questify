@@ -451,6 +451,8 @@ public sealed class GroupInvitationUseCaseTests
         }
         public Task<GroupInvitation?> FindPendingForUpdateAsync(Guid invitationId, Guid invitedUserId, CancellationToken cancellationToken) =>
             Task.FromResult(Pending is { Id: var id } invitation && id == invitationId && invitation.InvitedUserId == invitedUserId ? Pending : null);
+        public Task<Guid?> FindGroupIdAsync(Guid invitationId, CancellationToken cancellationToken) =>
+            Task.FromResult<Guid?>(Pending is { Id: var id } invitation && id == invitationId ? invitation.GroupId : null);
         public Task<GroupInvitation?> FindPendingForGroupForUpdateAsync(Guid invitationId, Guid groupId, CancellationToken cancellationToken) =>
             Task.FromResult(Pending is { Id: var id } invitation && id == invitationId && invitation.GroupId == groupId ? Pending : null);
         public Task<GroupInvitation?> FindPendingForGroupAndUserForUpdateAsync(Guid groupId, Guid invitedUserId, CancellationToken cancellationToken) =>

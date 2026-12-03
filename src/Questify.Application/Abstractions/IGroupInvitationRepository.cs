@@ -24,6 +24,10 @@ public interface IGroupInvitationRepository
         Guid invitedUserId,
         CancellationToken cancellationToken);
 
+    Task<Guid?> FindGroupIdAsync(
+        Guid invitationId,
+        CancellationToken cancellationToken);
+
     Task<GroupInvitation?> FindPendingForGroupForUpdateAsync(
         Guid invitationId,
         Guid groupId,

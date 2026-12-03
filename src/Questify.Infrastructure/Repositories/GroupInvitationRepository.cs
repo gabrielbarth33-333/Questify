@@ -75,6 +75,15 @@ public sealed class GroupInvitationRepository(QuestifyDbContext dbContext) : IGr
                 $"SELECT invitation.* FROM \"group_invitations\" AS invitation WHERE invitation.\"id\" = {invitationId} AND invitation.\"invited_user_id\" = {invitedUserId} AND invitation.\"status\" = {"Pending"} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<Guid?> FindGroupIdAsync(
+        Guid invitationId,
+        CancellationToken cancellationToken) =>
+        dbContext.GroupInvitations
+            .AsNoTracking()
+            .Where(invitation => invitation.Id == invitationId)
+            .Select(invitation => (Guid?)invitation.GroupId)
+            .SingleOrDefaultAsync(cancellationToken);
+
     public Task<GroupInvitation?> FindPendingForGroupForUpdateAsync(
         Guid invitationId,
         Guid groupId,
