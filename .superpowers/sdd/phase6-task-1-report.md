@@ -38,14 +38,14 @@ preservadas sem modificação.
 ## Commits
 
 - `3caf605` — `feat: add group and invitation domain model`
-- O relatório foi incluído no commit de documentação subsequente desta task.
+- `91dd9f6` — `docs: report phase 6 task 1`
 
 ## Testes e validação
 
 1. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~GroupTests|FullyQualifiedName~GroupMemberTests|FullyQualifiedName~GroupInvitationTests" --no-restore`
    - PASS — 20 testes.
 2. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore`
-   - PASS — 532 testes.
+   - PASS — 533 testes.
 3. `dotnet build src\Questify.Domain\Questify.Domain.csproj --no-restore -c Release`
    - PASS — 0 warnings, 0 errors.
 4. `git diff --check`
