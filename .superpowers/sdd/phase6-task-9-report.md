@@ -19,6 +19,9 @@ futuras; atividades de grupo não foram incluídas.
   reconhecido por `TimeZoneIdValidator.IsValid`; grupos permanecem documentados
   separadamente como aceitando ID IANA ou Windows reconhecido pelo
   runtime/conversão existente.
+- Corrigida a referência de fusos em `Docs/08_EVOLUCOES_FUTURAS.md` para
+  explicitar que usuários aceitam IDs IANA e grupos aceitam IDs IANA ou Windows
+  reconhecidos pelo runtime.
 - Corrigida a descrição de `activities.group_id`: a coluna e o índice são
   reservados para a Fase 7, não possuem FK para `groups` na migração atual, e
   a FK será adicionada quando atividades de grupo entrarem no escopo.
@@ -55,6 +58,9 @@ futuras; atividades de grupo não foram incluídas.
   aceitam IDs IANA ou Windows reconhecidos pelo runtime/conversão existente;
   `activities.group_id` está documentado como reservado para a Fase 7, sem FK
   atual para `groups`.
+- Busca textual por referências conflitantes — PASS: a referência de fusos em
+  `Docs/08_EVOLUCOES_FUTURAS.md` agora explicita as regras distintas para
+  usuários e grupos; as demais referências consultadas permanecem coerentes.
 - `git status --short` e `git log -8 --oneline` — verificados; os quatro
   relatórios SDD previamente modificados foram preservados.
 - Checks de documentação — PASS por inspeção dos documentos alterados; não há

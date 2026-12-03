@@ -221,7 +221,7 @@ Bloquear usuário (impede convites e aparição mútua), denunciar grupo/usuári
 | `Activity` única com dono polimórfico | EV-08, EV-09 |
 | Ocorrências calculadas, só conclusões persistidas | EV-17, EV-18 (sem migrar dados de ocorrências) |
 | Livro-razão de XP (`xp_transactions`) com tipos | EV-09, EV-16 (novos tipos de transação) |
-| `TimeProvider` e fusos IANA em usuário e grupo | EV-04 (lembretes), EV-11 (fechamento de temporadas) |
+| `TimeProvider`; usuários aceitam IDs IANA, e grupos aceitam IDs IANA ou Windows reconhecidos pelo runtime | EV-04 (lembretes), EV-11 (fechamento de temporadas) |
 | Autenticação por `ITokenService`/`ICurrentUser` | EV-01, EV-02 |
 | Papel de grupo em enum + índice único parcial de líder | EV-06 |
 | Consultas de leitura separadas (`*Queries`) | EV-11 (agregações pré-computadas) |
