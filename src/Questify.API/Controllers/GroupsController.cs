@@ -95,6 +95,7 @@ public sealed class GroupsController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RemoveMember(
         Guid id, Guid userId, CancellationToken cancellationToken)
     {
@@ -108,6 +109,7 @@ public sealed class GroupsController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Leave(Guid id, CancellationToken cancellationToken)
     {
         await writes.LeaveAsync(id, cancellationToken);

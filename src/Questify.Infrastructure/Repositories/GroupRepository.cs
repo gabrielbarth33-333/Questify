@@ -64,6 +64,7 @@ public sealed class GroupRepository(QuestifyDbContext dbContext) : IGroupReposit
                where member.UserId == userId
                    && groupEntity.ArchivedAt == null
                    && leader.Role == GroupRole.Leader
+               orderby groupEntity.CreatedAt descending
                select new GroupResponse(
                    groupEntity.Id,
                    groupEntity.Name,
@@ -72,6 +73,5 @@ public sealed class GroupRepository(QuestifyDbContext dbContext) : IGroupReposit
                    leader.UserId,
                    groupEntity.CreatedAt,
                    groupEntity.UpdatedAt))
-            .OrderByDescending(group => group.CreatedAt)
             .ToListAsync(cancellationToken);
 }

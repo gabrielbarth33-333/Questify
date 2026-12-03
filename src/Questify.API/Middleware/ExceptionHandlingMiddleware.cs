@@ -98,11 +98,13 @@ public sealed class ExceptionHandlingMiddleware
             UnauthorizedException unauthorized => new ProblemMetadata(StatusCodes.Status401Unauthorized, "unauthorized", "Não autorizado", unauthorized.Message),
             ForbiddenException forbidden => new ProblemMetadata(StatusCodes.Status403Forbidden, "forbidden", "Acesso negado", forbidden.Message),
             NotFoundException notFound => new ProblemMetadata(StatusCodes.Status404NotFound, "not_found", "Recurso não encontrado", notFound.Message),
-            ConflictException conflict when conflict.Code is "activity_limit_reached" or "group_limit_reached" =>
+            ConflictException conflict when IsUnprocessableConflict(conflict.Code) =>
                 new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, conflict.Code, "Regra de negócio violada", conflict.Message),
             ConflictException conflict => new ProblemMetadata(StatusCodes.Status409Conflict, conflict.Code, "Conflito", conflict.Message),
             DomainException domain when domain.Code == "invalid_occurrence_interval" =>
                 new ProblemMetadata(StatusCodes.Status400BadRequest, domain.Code, "Requisição inválida", domain.Message),
+            DomainException domain when domain.Code is "invitation_not_pending" or "invitation_expired" =>
+                new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, domain.Code, "Regra de domínio violada", domain.Message),
             DomainException domain => new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, domain.Code, "Regra de domínio violada", domain.Message),
             ExternalServiceUnavailableException externalServiceUnavailable when externalServiceUnavailable.Code == AiEvaluationUnavailableCode =>
                 new ProblemMetadata(
@@ -127,6 +129,15 @@ public sealed class ExceptionHandlingMiddleware
 
         return context.TraceIdentifier;
     }
+
+    private static bool IsUnprocessableConflict(string code) =>
+        code is "activity_limit_reached"
+            or "group_limit_reached"
+            or "group_full"
+            or "leader_cannot_leave"
+            or "cannot_remove_leader"
+            or "invitation_not_pending"
+            or "invitation_expired";
 
     private static ProblemMetadata CreateUnknownProblem()
     {

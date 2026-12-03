@@ -1,5 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Questify.Application.Abstractions;
 using Questify.Application.DTOs;
 using Questify.Application.Exceptions;
@@ -12,6 +16,8 @@ using Questify.Infrastructure.Data;
 using Questify.Infrastructure.Repositories;
 using Questify.Domain.ValueObjects;
 using Xunit;
+
+#pragma warning disable CA1506, CA2234
 
 namespace Questify.IntegrationTests;
 
@@ -387,6 +393,110 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
             .SingleOrDefaultAsync(member =>
                 member.GroupId == seed.Group.Id && member.UserId == seed.Target.Id));
     }
+
+    [Fact]
+    public async Task Invitation_routes_send_cancel_accept_decline_and_expiration_are_http_contracts()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "invite-leader");
+        SetBearer(leaderClient, leader.Token);
+        var create = await leaderClient.PostAsJsonAsync(
+            "/api/v1/groups",
+            new { name = "Convites HTTP", description = (string?)null, timeZoneId = "UTC" });
+        using var group = await JsonDocument.ParseAsync(await create.Content.ReadAsStreamAsync());
+        var groupId = group.RootElement.GetProperty("id").GetGuid();
+
+        using var targetClient = factory.CreateClient();
+        var target = await RegisterAsync(targetClient, "invite-target");
+        SetBearer(targetClient, target.Token);
+        using var otherClient = factory.CreateClient();
+        var other = await RegisterAsync(otherClient, "invite-other");
+        SetBearer(otherClient, other.Token);
+
+        var send = await leaderClient.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/invitations",
+            new { usernameOrEmail = target.Username });
+        Assert.Equal(HttpStatusCode.NoContent, send.StatusCode);
+        var duplicate = await leaderClient.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/invitations",
+            new { usernameOrEmail = target.Username });
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal("invitation_already_pending", await ReadCodeAsync(duplicate));
+
+        var otherInvitations = await otherClient.GetAsync("/api/v1/users/me/invitations");
+        Assert.Equal(HttpStatusCode.OK, otherInvitations.StatusCode);
+        using var otherJson = await JsonDocument.ParseAsync(await otherInvitations.Content.ReadAsStreamAsync());
+        Assert.Empty(otherJson.RootElement.EnumerateArray());
+
+        var received = await targetClient.GetAsync("/api/v1/users/me/invitations");
+        using var receivedJson = await JsonDocument.ParseAsync(await received.Content.ReadAsStreamAsync());
+        var invitationId = receivedJson.RootElement.EnumerateArray().Single().GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, (await leaderClient.PostAsync(
+            $"/api/v1/groups/{groupId}/invitations/{invitationId}/cancel", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherClient.PostAsync(
+            $"/api/v1/groups/{groupId}/invitations/{invitationId}/cancel", null)).StatusCode);
+
+        var resend = await leaderClient.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/invitations",
+            new { usernameOrEmail = target.Username });
+        Assert.Equal(HttpStatusCode.NoContent, resend.StatusCode);
+        using var pendingJson = await JsonDocument.ParseAsync(
+            await (await targetClient.GetAsync("/api/v1/users/me/invitations")).Content.ReadAsStreamAsync());
+        var pendingId = pendingJson.RootElement.EnumerateArray().Single().GetProperty("id").GetGuid();
+
+        factory.Clock.SetUtcNow(factory.Clock.GetUtcNow().AddDays(8));
+        try
+        {
+            var expired = await targetClient.PostAsync(
+                $"/api/v1/users/me/invitations/{pendingId}/accept", null);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, expired.StatusCode);
+            Assert.Equal("invitation_expired", await ReadCodeAsync(expired));
+            var resendAfterExpiration = await leaderClient.PostAsJsonAsync(
+                $"/api/v1/groups/{groupId}/invitations",
+                new { usernameOrEmail = target.Username });
+            Assert.Equal(HttpStatusCode.NoContent, resendAfterExpiration.StatusCode);
+        }
+        finally
+        {
+            factory.Clock.SetUtcNow(QuestifyApiFactory.DefaultUtcNow);
+        }
+
+        using var declineJson = await JsonDocument.ParseAsync(
+            await (await targetClient.GetAsync("/api/v1/users/me/invitations")).Content.ReadAsStreamAsync());
+        var declineId = declineJson.RootElement.EnumerateArray().Single().GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, (await targetClient.PostAsync(
+            $"/api/v1/users/me/invitations/{declineId}/decline", null)).StatusCode);
+    }
+
+    private static async Task<RegisteredUser> RegisterAsync(HttpClient client, string prefix)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..10];
+        var response = await client.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            email = $"{prefix}.{suffix}@example.com",
+            username = $"{prefix.Replace("-", "_", StringComparison.Ordinal)}_{suffix}",
+            displayName = prefix,
+            password = "Senha-forte-123!",
+            timeZoneId = "UTC"
+        });
+        response.EnsureSuccessStatusCode();
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        var user = json.RootElement.GetProperty("user");
+        return new RegisteredUser(
+            json.RootElement.GetProperty("accessToken").GetString()!,
+            user.GetProperty("username").GetString()!);
+    }
+
+    private static void SetBearer(HttpClient client, string token) =>
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+    private static async Task<string?> ReadCodeAsync(HttpResponseMessage response)
+    {
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        return json.RootElement.GetProperty("code").GetString();
+    }
+
+    private sealed record RegisteredUser(string Token, string Username);
 
     private async Task<Seed> SeedAsync()
     {
