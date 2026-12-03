@@ -9,6 +9,9 @@ SDD pré-existentes já modificados.
 
 ## Arquivos atualizados
 
+Inventário dos arquivos diretamente editados pela Task 8; não representa o
+diff completo entre `f93bf79` e `HEAD`.
+
 - `Docs/02_MODELO_DE_DADOS.md`
 - `Docs/03_REGRAS_DE_DOMINIO.md`
 - `Docs/04_API.md`
@@ -66,6 +69,14 @@ hoje como `Pending`.
    `activity_completions`, `xp_transactions`, FKs, checks e índices únicos.
 6. `git diff --check` — sucesso, sem erros de whitespace.
 
+## Registro da correção de rastreabilidade
+
+- Esclarecido que `Arquivos atualizados` lista somente os arquivos diretamente
+  editados pela Task 8, e não o diff completo `f93bf79..HEAD`.
+- `git diff --check` — sucesso, sem erros de whitespace.
+- `git rev-parse --short HEAD` — `9373b4e` confirmado como o HEAD anterior a
+  esta correção documental.
+
 ## Limitações e concerns
 
 - O comando EF exibiu o aviso de design-time
@@ -79,6 +90,7 @@ hoje como `Pending`.
 
 ## Commits
 
+- `9373b4e` — `docs(phase-4): finalize ledger coverage records`
 - `4825280` — `docs(phase-4): document completion, history and agenda delivery`
 - `207edc5` — `docs(phase-4): record task 8 validation ledger`
 - `a856d85` — `fix(phase-4): project overdue unique agenda items`
