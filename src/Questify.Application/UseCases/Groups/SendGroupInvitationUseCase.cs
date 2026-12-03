@@ -22,21 +22,20 @@ public sealed class SendGroupInvitationUseCase(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var leader = await accessService.RequireLeaderAsync(command.GroupId, cancellationToken);
-        var target = await services.UserRepository.FindByLoginAsync(
-            command.UsernameOrEmail.Trim(),
-            cancellationToken);
-
-        if (target is null)
-        {
-            throw new NotFoundException("not_found", "Recurso não encontrado");
-        }
-
         var now = services.TimeProvider.GetUtcNow();
         await unitOfWork.ExecuteInTransactionAsync(
             async token =>
             {
                 await memberRepository.LockGroupAsync(command.GroupId, token);
+                var leader = await accessService.RequireLeaderAsync(command.GroupId, token);
+                var target = await services.UserRepository.FindByLoginAsync(
+                    command.UsernameOrEmail.Trim(),
+                    token);
+
+                if (target is null)
+                {
+                    throw new NotFoundException("not_found", "Recurso não encontrado");
+                }
 
                 if (await memberRepository.FindMemberAsync(command.GroupId, target.Id, token) is not null)
                 {

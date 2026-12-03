@@ -11,6 +11,19 @@ futuras; atividades de grupo não foram incluídas.
 
 ## Fixes desta revisão
 
+- Corrigida a aceitação de convite após arquivamento: o aceite agora adquire o
+  lock advisory do grupo, recarrega o grupo ativo dentro da transação e
+  retorna `not_found` sem criar membro nem publicar evento quando o grupo foi
+  arquivado.
+- Unificado o controle de concorrência de envio, atualização e arquivamento:
+  todos adquirem o mesmo lock por grupo, recarregam o estado ativo e
+  revalidam autorização dentro da transação. Convites não podem ser criados
+  após arquivamento e estado stale não pode sobrescrever o arquivamento.
+- Adicionados testes de integração para archive→accept, archive→send e
+  atualização com estado stale após arquivamento.
+- Renomeada `CountActiveOwnedGroupsAsync` para
+  `CountActiveMembershipsAsync`, atualizando contrato, implementação,
+  callers, testes e plano sem alterar o comportamento da contagem.
 - Corrigida a descrição de integridade em `Docs/02_MODELO_DE_DADOS.md`:
   FKs, chaves compostas e índices únicos parciais são reforçados pelo
   PostgreSQL; nomes, papéis/status e limites permanecem validações de
@@ -48,6 +61,12 @@ futuras; atividades de grupo não foram incluídas.
   determinou migrações aplicadas por credenciais PostgreSQL inválidas, e o
   host também reportou `Jwt:Secret` ausente.
 - `git diff --check` — PASS, sem erros de whitespace.
+- `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore`
+  — PASS: 575/575 após os fixes desta revisão.
+- `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj
+  --no-restore` — PASS: 102/102 após os fixes desta revisão.
+- `dotnet build src\Questify.API\Questify.API.csproj --no-restore` — PASS:
+  0 avisos, 0 erros após os fixes desta revisão.
 - `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj
   --no-restore --filter
   "FullyQualifiedName~UpdateUserProfileValidatorTests|FullyQualifiedName~GroupTests|FullyQualifiedName~UserTests"`

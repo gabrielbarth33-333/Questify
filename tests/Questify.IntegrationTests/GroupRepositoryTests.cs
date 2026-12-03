@@ -34,7 +34,7 @@ public sealed class GroupRepositoryTests : IClassFixture<QuestifyApiFactory>
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
         var repository = new GroupRepository(dbContext);
 
-        var count = await repository.CountActiveOwnedGroupsAsync(userId, CancellationToken.None);
+        var count = await repository.CountActiveMembershipsAsync(userId, CancellationToken.None);
 
         Assert.Equal(1, count);
         await transaction.RollbackAsync();
@@ -52,7 +52,7 @@ public sealed class GroupRepositoryTests : IClassFixture<QuestifyApiFactory>
 
         var firstRepository = new GroupRepository(firstContext);
         var secondRepository = new GroupRepository(secondContext);
-        Assert.Equal(0, await firstRepository.CountActiveOwnedGroupsAsync(userId, CancellationToken.None));
+        Assert.Equal(0, await firstRepository.CountActiveMembershipsAsync(userId, CancellationToken.None));
 
         var group = Group.Create("Concorrente", null, "UTC", DateTimeOffset.UtcNow);
         firstContext.Groups.Add(group);
@@ -62,7 +62,7 @@ public sealed class GroupRepositoryTests : IClassFixture<QuestifyApiFactory>
             DateTimeOffset.UtcNow));
         await firstContext.SaveChangesAsync();
 
-        var secondCountTask = secondRepository.CountActiveOwnedGroupsAsync(
+        var secondCountTask = secondRepository.CountActiveMembershipsAsync(
             userId,
             CancellationToken.None);
         var completed = await Task.WhenAny(secondCountTask, Task.Delay(TimeSpan.FromSeconds(2)));

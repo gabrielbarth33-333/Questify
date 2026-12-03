@@ -33,7 +33,7 @@ public sealed class CreateGroupUseCase(
 
         await unitOfWork.ExecuteInTransactionAsync(async token =>
         {
-            if (await groupRepository.CountActiveOwnedGroupsAsync(userId, token)
+            if (await groupRepository.CountActiveMembershipsAsync(userId, token)
                 >= services.Settings.Limits.MaxGroupsPerUser)
             {
                 throw new ConflictException("group_limit_reached", "Limite de grupos atingido.");

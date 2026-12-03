@@ -345,7 +345,7 @@ public sealed record GroupInvitationResponse(Guid Id, Guid GroupId, string Group
 As interfaces devem expor operações pequenas e explícitas:
 
 ```csharp
-Task<int> CountActiveOwnedGroupsAsync(Guid userId, CancellationToken cancellationToken);
+Task<int> CountActiveMembershipsAsync(Guid userId, CancellationToken cancellationToken);
 Task AddAsync(Group group, CancellationToken cancellationToken);
 Task<Group?> FindVisibleToUserAsync(Guid groupId, Guid userId, CancellationToken cancellationToken);
 Task<IReadOnlyList<GroupResponse>> ListVisibleAsync(Guid userId, CancellationToken cancellationToken);

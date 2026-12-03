@@ -8,16 +8,21 @@ namespace Questify.Application.UseCases.Groups;
 public sealed class ArchiveGroupUseCase(
     GroupAccessService accessService,
     IGroupRepository groupRepository,
+    IGroupMemberRepository memberRepository,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
     public async Task ExecuteAsync(Guid groupId, CancellationToken cancellationToken)
     {
-        await accessService.RequireLeaderAsync(groupId, cancellationToken);
-        var group = await accessService.RequireVisibleGroupAsync(groupId, cancellationToken);
-        group.Archive(timeProvider.GetUtcNow());
         await unitOfWork.ExecuteInTransactionAsync(
-            token => groupRepository.UpdateAsync(group, token),
+            async token =>
+            {
+                await memberRepository.LockGroupAsync(groupId, token);
+                await accessService.RequireLeaderAsync(groupId, token);
+                var group = await accessService.RequireVisibleGroupAsync(groupId, token);
+                group.Archive(timeProvider.GetUtcNow());
+                await groupRepository.UpdateAsync(group, token);
+            },
             cancellationToken);
     }
 }

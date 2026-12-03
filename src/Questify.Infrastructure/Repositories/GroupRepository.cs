@@ -9,7 +9,7 @@ namespace Questify.Infrastructure.Repositories;
 
 public sealed class GroupRepository(QuestifyDbContext dbContext) : IGroupRepository
 {
-    public async Task<int> CountActiveOwnedGroupsAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<int> CountActiveMembershipsAsync(Guid userId, CancellationToken cancellationToken)
     {
         if (dbContext.Database.CurrentTransaction is null)
         {
@@ -40,6 +40,14 @@ public sealed class GroupRepository(QuestifyDbContext dbContext) : IGroupReposit
         dbContext.Groups.Update(group);
         return Task.CompletedTask;
     }
+
+    public Task<Group?> FindActiveByIdAsync(
+        Guid groupId,
+        CancellationToken cancellationToken) =>
+        dbContext.Groups
+            .SingleOrDefaultAsync(
+                group => group.Id == groupId && group.ArchivedAt == null,
+                cancellationToken);
 
     public Task<Group?> FindVisibleToUserAsync(
         Guid groupId,

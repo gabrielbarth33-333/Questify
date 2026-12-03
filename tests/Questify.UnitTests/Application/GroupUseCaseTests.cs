@@ -309,6 +309,7 @@ public sealed class GroupUseCaseTests
         new(
             new GroupAccessService(new FakeCurrentUser(userId), groups, members),
             groups,
+            members,
             new FakeUnitOfWork(),
             new FixedTimeProvider(DateTimeOffset.UtcNow));
 
@@ -318,6 +319,7 @@ public sealed class GroupUseCaseTests
         new(
             new GroupAccessService(new FakeCurrentUser(Guid.NewGuid()), groups, members),
             groups,
+            members,
             new FakeUnitOfWork(),
             new FixedTimeProvider(DateTimeOffset.UtcNow));
 
@@ -341,7 +343,7 @@ public sealed class GroupUseCaseTests
 
         public int UpdateCallCount { get; private set; }
 
-        public Task<int> CountActiveOwnedGroupsAsync(
+        public Task<int> CountActiveMembershipsAsync(
             Guid userId,
             CancellationToken cancellationToken) =>
             Task.FromResult(ActiveGroupCount);
@@ -358,6 +360,11 @@ public sealed class GroupUseCaseTests
             UpdateCallCount++;
             return Task.CompletedTask;
         }
+
+        public Task<Group?> FindActiveByIdAsync(
+            Guid groupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(VisibleGroup?.ArchivedAt is null ? VisibleGroup : null);
 
         public Task<Group?> FindVisibleToUserAsync(
             Guid groupId,

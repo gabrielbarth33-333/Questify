@@ -5,11 +5,13 @@ namespace Questify.Application.Abstractions;
 
 public interface IGroupRepository
 {
-    Task<int> CountActiveOwnedGroupsAsync(Guid userId, CancellationToken cancellationToken);
+    Task<int> CountActiveMembershipsAsync(Guid userId, CancellationToken cancellationToken);
 
     Task AddAsync(Group group, CancellationToken cancellationToken);
 
     Task UpdateAsync(Group group, CancellationToken cancellationToken);
+
+    Task<Group?> FindActiveByIdAsync(Guid groupId, CancellationToken cancellationToken);
 
     Task<Group?> FindVisibleToUserAsync(
         Guid groupId,

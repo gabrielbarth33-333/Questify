@@ -46,6 +46,11 @@ public sealed class AcceptGroupInvitationUseCase(
 
                 await memberRepository.LockGroupAsync(groupId.Value, token);
 
+                if (await services.GroupRepository.FindActiveByIdAsync(groupId.Value, token) is null)
+                {
+                    throw new NotFoundException("not_found", "Recurso não encontrado.");
+                }
+
                 var invitation = await invitationRepository.FindPendingForUpdateAsync(
                     invitationId,
                     userId,
@@ -107,7 +112,7 @@ public sealed class AcceptGroupInvitationUseCase(
         Guid userId,
         CancellationToken cancellationToken)
     {
-        if (await services.GroupRepository.CountActiveOwnedGroupsAsync(userId, cancellationToken)
+        if (await services.GroupRepository.CountActiveMembershipsAsync(userId, cancellationToken)
             >= services.Limits.MaxGroupsPerUser)
         {
             throw new ConflictException(

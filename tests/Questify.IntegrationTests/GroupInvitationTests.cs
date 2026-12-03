@@ -107,6 +107,133 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
     }
 
     [Fact]
+    public async Task Accept_after_group_archive_returns_not_found_and_does_not_add_member()
+    {
+        await factory.ResetDatabaseAsync();
+        var seed = await SeedAsync();
+        var invitation = GroupInvitation.Create(
+            seed.Group.Id,
+            seed.Target.Id,
+            seed.Leader.Id,
+            QuestifyApiFactory.DefaultUtcNow);
+
+        await using (var setup = CreateDbContext())
+        {
+            setup.GroupInvitations.Add(invitation);
+            await setup.SaveChangesAsync();
+        }
+
+        await using (var archiveContext = CreateDbContext())
+        {
+            var archive = new ArchiveGroupUseCase(
+                CreateAccess(archiveContext, seed.Leader.Id),
+                new GroupRepository(archiveContext),
+                new GroupMemberRepository(archiveContext),
+                new UnitOfWork(archiveContext),
+                factory.Clock);
+            await archive.ExecuteAsync(seed.Group.Id, CancellationToken.None);
+        }
+
+        await using (var acceptContext = CreateDbContext())
+        {
+            var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+                CreateAcceptUseCase(
+                        acceptContext,
+                        seed.Target.Id,
+                        new RecordingDispatcher())
+                    .ExecuteAsync(invitation.Id, CancellationToken.None));
+
+            Assert.Equal("not_found", exception.Code);
+        }
+
+        await using var verify = CreateDbContext();
+        Assert.False(await verify.GroupMembers.AnyAsync(member =>
+            member.GroupId == seed.Group.Id && member.UserId == seed.Target.Id));
+        Assert.Equal(
+            InvitationStatus.Pending,
+            await verify.GroupInvitations
+                .Where(item => item.Id == invitation.Id)
+                .Select(item => item.Status)
+                .SingleAsync());
+    }
+
+    [Fact]
+    public async Task Send_after_group_archive_returns_not_found_and_does_not_create_invitation()
+    {
+        await factory.ResetDatabaseAsync();
+        var seed = await SeedAsync();
+
+        await using (var archiveContext = CreateDbContext())
+        {
+            await new ArchiveGroupUseCase(
+                    CreateAccess(archiveContext, seed.Leader.Id),
+                    new GroupRepository(archiveContext),
+                    new GroupMemberRepository(archiveContext),
+                    new UnitOfWork(archiveContext),
+                    factory.Clock)
+                .ExecuteAsync(seed.Group.Id, CancellationToken.None);
+        }
+
+        await using (var sendContext = CreateDbContext())
+        {
+            var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+                CreateSendUseCase(
+                        sendContext,
+                        new GroupInvitationRepository(sendContext),
+                        seed.Leader.Id)
+                    .ExecuteAsync(
+                        new SendGroupInvitationCommand(seed.Group.Id, seed.Target.Username),
+                        CancellationToken.None));
+
+            Assert.Equal("not_found", exception.Code);
+        }
+
+        await using var verify = CreateDbContext();
+        Assert.False(await verify.GroupInvitations.AnyAsync(invitation =>
+            invitation.GroupId == seed.Group.Id && invitation.InvitedUserId == seed.Target.Id));
+    }
+
+    [Fact]
+    public async Task Update_with_stale_group_state_cannot_overwrite_archive()
+    {
+        await factory.ResetDatabaseAsync();
+        var seed = await SeedAsync();
+
+        await using var updateContext = CreateDbContext();
+        _ = await updateContext.Groups.SingleAsync(group => group.Id == seed.Group.Id);
+
+        await using (var archiveContext = CreateDbContext())
+        {
+            await new ArchiveGroupUseCase(
+                    CreateAccess(archiveContext, seed.Leader.Id),
+                    new GroupRepository(archiveContext),
+                    new GroupMemberRepository(archiveContext),
+                    new UnitOfWork(archiveContext),
+                    factory.Clock)
+                .ExecuteAsync(seed.Group.Id, CancellationToken.None);
+        }
+
+        var update = new UpdateGroupUseCase(
+            CreateAccess(updateContext, seed.Leader.Id),
+            new GroupRepository(updateContext),
+            new GroupMemberRepository(updateContext),
+            new UnitOfWork(updateContext),
+            factory.Clock);
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+            update.ExecuteAsync(
+                seed.Group.Id,
+                new UpdateGroupCommand("Sobrescrito", null, "UTC"),
+                CancellationToken.None));
+
+        Assert.Equal("not_found", exception.Code);
+        await using var verify = CreateDbContext();
+        var persisted = await verify.Groups.AsNoTracking().SingleAsync(group => group.Id == seed.Group.Id);
+        Assert.NotNull(persisted.ArchivedAt);
+        Assert.Equal(seed.Group.Name, persisted.Name);
+    }
+
+    [Fact]
     public async Task Send_replaces_expired_invitation_and_enforces_group_capacity()
     {
         await factory.ResetDatabaseAsync();

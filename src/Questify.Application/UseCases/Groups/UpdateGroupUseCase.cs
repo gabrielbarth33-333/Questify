@@ -9,6 +9,7 @@ namespace Questify.Application.UseCases.Groups;
 public sealed class UpdateGroupUseCase(
     GroupAccessService accessService,
     IGroupRepository groupRepository,
+    IGroupMemberRepository memberRepository,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
@@ -18,23 +19,30 @@ public sealed class UpdateGroupUseCase(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        await accessService.RequireLeaderAsync(groupId, cancellationToken);
-        var group = await accessService.RequireVisibleGroupAsync(groupId, cancellationToken);
-        var leader = await accessService.RequireLeaderAsync(groupId, cancellationToken);
-        var now = timeProvider.GetUtcNow();
-
-        group.Update(command.Name, command.Description, command.TimeZoneId, now);
+        GroupResponse? response = null;
         await unitOfWork.ExecuteInTransactionAsync(
-            token => groupRepository.UpdateAsync(group, token),
+            async token =>
+            {
+                await memberRepository.LockGroupAsync(groupId, token);
+                var leader = await accessService.RequireLeaderAsync(groupId, token);
+                var group = await accessService.RequireVisibleGroupAsync(groupId, token);
+                group.Update(
+                    command.Name,
+                    command.Description,
+                    command.TimeZoneId,
+                    timeProvider.GetUtcNow());
+                await groupRepository.UpdateAsync(group, token);
+                response = new GroupResponse(
+                    group.Id,
+                    group.Name,
+                    group.Description,
+                    group.TimeZoneId,
+                    leader.UserId,
+                    group.CreatedAt,
+                    group.UpdatedAt);
+            },
             cancellationToken);
 
-        return new GroupResponse(
-            group.Id,
-            group.Name,
-            group.Description,
-            group.TimeZoneId,
-            leader.UserId,
-            group.CreatedAt,
-            group.UpdatedAt);
+        return response!;
     }
 }

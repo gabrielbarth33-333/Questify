@@ -340,7 +340,11 @@ public sealed class GroupInvitationUseCaseTests
     {
         var invitations = new FakeInvitations { Pending = invitation };
         var members = new FakeMembers { MemberCount = memberCount };
-        var groups = new FakeGroups { ActiveGroupCount = userGroupCount };
+        var groups = new FakeGroups
+        {
+            Group = Group.Create("Test", null, "UTC", Now),
+            ActiveGroupCount = userGroupCount
+        };
         var unitOfWork = new FakeUnitOfWork();
         var dispatcher = new FakeEventDispatcher();
         var sut = new AcceptGroupInvitationUseCase(
@@ -385,10 +389,13 @@ public sealed class GroupInvitationUseCaseTests
     {
         public Group? Group { get; init; }
         public int ActiveGroupCount { get; init; }
-        public Task<int> CountActiveOwnedGroupsAsync(Guid userId, CancellationToken cancellationToken) =>
+        public Task<int> CountActiveMembershipsAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult(ActiveGroupCount);
         public Task AddAsync(Group group, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task UpdateAsync(Group group, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<Group?> FindActiveByIdAsync(Guid groupId, CancellationToken cancellationToken) =>
+            Task.FromResult(Group?.ArchivedAt is null ? Group : null);
         public Task<Group?> FindVisibleToUserAsync(Guid groupId, Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult(Group);
         public Task<IReadOnlyList<GroupResponse>> ListVisibleAsync(Guid userId, CancellationToken cancellationToken) =>
