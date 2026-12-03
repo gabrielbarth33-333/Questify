@@ -10,13 +10,17 @@
 - **Chaves primárias:** `uuid` gerado na aplicação (`Guid.CreateVersion7()` disponível no .NET 9; no .NET 8 usar `Guid.NewGuid()`).
 - **Timestamps:** `timestamptz`, sempre UTC.
 - **Datas de calendário:** `date` (`DateOnly`) — ocorrência e data local.
-- **Enums:** `varchar` armazenando o nome do enum, com `CHECK` listando os valores válidos.
+- **Enums:** `varchar` armazenando o nome do enum; valores aceitos são
+  validados no domínio/Application. Não há `CHECK` genérico para enums.
 - **Concorrência otimista:** `activities` usa `xmin` como token de concorrência.
   `activity_completions` e `xp_transactions` não têm token próprio; a
   unicidade da ocorrência é garantida pelo índice único e conflitos de unidade
   de trabalho são classificados pela infraestrutura.
 - **Sem exclusão física** de atividades, conclusões ou transações de XP (RN-33).
-- Todos os `CHECK` abaixo devem existir **no banco**, além das validações no domínio.
+- O PostgreSQL reforça as FKs, chaves primárias/compostas e índices únicos
+  (inclusive parciais) declarados abaixo. Regras de nome, papel/status e
+  limites são validadas no domínio/Application; só os `CHECK` explicitamente
+  mapeados nas configurações de infraestrutura existem no banco.
 
 ## 2. Diagrama
 
@@ -65,7 +69,7 @@ Rótulos PT-BR de categoria (para documentação/UI futura): Estudos, Saúde, Tr
 | `username` | varchar(30) | NOT NULL, **UNIQUE**, armazenado em minúsculas, `CHECK (username ~ '^[a-z0-9_.]{3,30}$')` |
 | `display_name` | varchar(60) | NOT NULL |
 | `password_hash` | varchar(200) | NOT NULL |
-| `time_zone_id` | varchar(64) | NOT NULL, default `'America/Sao_Paulo'` (ID IANA validado na aplicação) |
+| `time_zone_id` | varchar(64) | NOT NULL, default `'America/Sao_Paulo'` (ID IANA ou Windows aceito pelo runtime/conversão existente e validado na aplicação) |
 | `created_at` | timestamptz | NOT NULL |
 | `updated_at` | timestamptz | NOT NULL |
 
@@ -219,9 +223,9 @@ posterior. O tipo `AchievementReward` também não é produzido nesta fase.
 | Coluna | Tipo | Regras |
 |---|---|---|
 | `id` | uuid | PK |
-| `name` | varchar(60) | NOT NULL, `CHECK (char_length(trim(name)) >= 3)` |
+| `name` | varchar(60) | NOT NULL; comprimento e normalização validados no domínio |
 | `description` | varchar(500) | NULL |
-| `time_zone_id` | varchar(100) | NOT NULL — fuso IANA associado ao grupo |
+| `time_zone_id` | varchar(100) | NOT NULL — ID IANA ou Windows aceito pelo runtime/conversão existente |
 | `created_at` | timestamptz | NOT NULL |
 | `updated_at` | timestamptz | NOT NULL |
 | `archived_at` | timestamptz | NULL — grupo arquivado fica inacessível |
@@ -232,7 +236,7 @@ posterior. O tipo `AchievementReward` também não é produzido nesta fase.
 |---|---|---|
 | `group_id` | uuid | FK → `groups(id)` |
 | `user_id` | uuid | FK → `users(id)` |
-| `role` | varchar(10) | NOT NULL, CHECK em `GroupRole` |
+| `role` | varchar(10) | NOT NULL; papel validado no domínio |
 | `joined_at` | timestamptz | NOT NULL |
 
 **PK:** `(group_id, user_id)`.
@@ -249,7 +253,7 @@ A remoção de integrante apaga a linha. XP já ganho permanece (as conclusões 
 | `group_id` | uuid | NOT NULL, FK → `groups(id)` |
 | `invited_user_id` | uuid | NOT NULL, FK → `users(id)` |
 | `invited_by_user_id` | uuid | NOT NULL, FK → `users(id)` |
-| `status` | varchar(10) | NOT NULL, default `'Pending'` |
+| `status` | varchar(10) | NOT NULL, default `'Pending'`; transições validadas no domínio |
 | `created_at` | timestamptz | NOT NULL |
 | `expires_at` | timestamptz | NOT NULL (`created_at` + `InvitationExpirationDays`) |
 | `responded_at` | timestamptz | NULL |

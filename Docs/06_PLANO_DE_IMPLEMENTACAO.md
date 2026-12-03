@@ -202,8 +202,11 @@ entrega. A infraestrutura de eventos permanece preparada para essa evolução.
 
 **Objetivo:** estrutura social do grupo.
 
-**Status:** concluída na Task 9, após validação unitária, de integração e da
-solução completa. Fases 5 e 8 permanecem adiadas.
+**Status:** funcionalmente concluída na Task 9, com validação unitária, de
+integração e da API aprovada. A validação da solution completa permanece
+bloqueada neste ambiente porque o SDK/MSBuild disponível não suporta o formato
+`.slnx`; portanto, a solution completa não foi declarada como validada.
+Fases 5 e 8 permanecem adiadas.
 
 **Entregas**
 

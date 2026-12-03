@@ -2,7 +2,10 @@
 
 ## Status
 
-Implementação concluída na Task 9. As Fases 5 (conquistas) e 8 (ranking)
+Implementação funcional concluída na Task 9, com validação unitária, de
+integração e da API aprovada. A validação da solution completa ficou bloqueada
+neste ambiente porque o SDK/MSBuild disponível não suporta `.slnx`; a solution
+completa não foi declarada como validada. As Fases 5 (conquistas) e 8 (ranking)
 permanecem adiadas para uma implementação futura.
 
 ## Objetivo

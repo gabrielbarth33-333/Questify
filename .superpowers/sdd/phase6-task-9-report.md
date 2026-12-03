@@ -2,9 +2,23 @@
 
 ## Status
 
-Fase 6 concluída. A documentação foi alinhada à implementação efetiva de
-grupos, integrantes e convites. Fases 5 (conquistas) e 8 (ranking) continuam
+Fase 6 funcionalmente concluída. A documentação foi alinhada à implementação
+efetiva de grupos, integrantes e convites. A validação unitária, de integração
+e da API foi aprovada; a validação da solution completa ficou bloqueada pelo
+SDK/MSBuild disponível, que não suporta `.slnx`. Portanto, a solution completa
+não foi declarada como validada. Fases 5 (conquistas) e 8 (ranking) continuam
 futuras; atividades de grupo não foram incluídas.
+
+## Fixes desta revisão
+
+- Corrigida a descrição de integridade em `Docs/02_MODELO_DE_DADOS.md`:
+  FKs, chaves compostas e índices únicos parciais são reforçados pelo
+  PostgreSQL; nomes, papéis/status e limites permanecem validações de
+  domínio/Application, sem declarar `CHECK` inexistentes.
+- Documentados `time_zone_id` de usuários e grupos como IDs IANA ou Windows
+  aceitos pelo runtime/conversão existente.
+- Marcada a Fase 6 como funcionalmente concluída sem afirmar validação da
+  solution `.slnx`; Fases 5 e 8 continuam futuras.
 
 ## Validação executada
 
@@ -28,10 +42,12 @@ futuras; atividades de grupo não foram incluídas.
 - `git diff --check` — PASS, sem erros de whitespace.
 - `git status --short` e `git log -8 --oneline` — verificados; os quatro
   relatórios SDD previamente modificados foram preservados.
+- Checks de documentação — PASS por inspeção dos documentos alterados; não há
+  runner dedicado no checkout.
 
 ## Self-review
 
-As alterações estão restritas aos cinco documentos solicitados e a este
-relatório. Rotas, payloads, limites, índices, expiração, transação,
-autorização e publicação pós-commit foram conferidos contra o código e os
-testes existentes.
+As alterações estão restritas aos três documentos de especificação e a este
+relatório; os quatro relatórios SDD previamente modificados foram preservados.
+Rotas, payloads, limites, índices, expiração, transação, autorização e
+publicação pós-commit foram conferidos contra o código e os testes existentes.
