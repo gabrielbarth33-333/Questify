@@ -1,6 +1,7 @@
 using Questify.Application.Abstractions;
 using Questify.Application.DTOs;
 using Questify.Application.Exceptions;
+using Questify.Application.Options;
 using Questify.Application.UseCases.Groups;
 using Questify.Domain.Entities;
 using Questify.Domain.Events;
@@ -34,9 +35,12 @@ public sealed class GroupUseCaseTests
     [Fact]
     public async Task Create_group_rejects_the_group_limit()
     {
-        var groups = new FakeGroupRepository { ActiveGroupCount = 10 };
+        var groups = new FakeGroupRepository { ActiveGroupCount = 3 };
         var unitOfWork = new FakeUnitOfWork();
-        var sut = CreateCreateGroupUseCase(groups, unitOfWork: unitOfWork);
+        var sut = CreateCreateGroupUseCase(
+            groups,
+            unitOfWork: unitOfWork,
+            limits: new GroupLimitsOptions { MaxGroupsPerUser = 3 });
 
         var action = () => sut.ExecuteAsync(
             new CreateGroupCommand("Estudos", null, "UTC"),
@@ -44,7 +48,37 @@ public sealed class GroupUseCaseTests
 
         var exception = await Assert.ThrowsAsync<ConflictException>(action);
         Assert.Equal("group_limit_reached", exception.Code);
-        Assert.Equal(0, unitOfWork.TransactionCallCount);
+        Assert.Equal(1, unitOfWork.TransactionCallCount);
+    }
+
+    [Fact]
+    public async Task Create_group_uses_configured_group_limit()
+    {
+        var groups = new FakeGroupRepository { ActiveGroupCount = 4 };
+        var unitOfWork = new FakeUnitOfWork();
+        var sut = CreateCreateGroupUseCase(
+            groups,
+            unitOfWork: unitOfWork,
+            limits: new GroupLimitsOptions { MaxGroupsPerUser = 5 });
+
+        var result = await sut.ExecuteAsync(
+            new CreateGroupCommand("Estudos", null, "UTC"),
+            CancellationToken.None);
+
+        Assert.Equal("Estudos", result.Name);
+        Assert.Equal(1, unitOfWork.TransactionCallCount);
+    }
+
+    [Fact]
+    public void Group_limits_default_to_ten_and_reject_invalid_values()
+    {
+        var defaults = new GroupLimitsOptions();
+        defaults.Validate();
+
+        Assert.Equal(10, defaults.MaxGroupsPerUser);
+
+        var invalid = new GroupLimitsOptions { MaxGroupsPerUser = 0 };
+        Assert.Throws<InvalidOperationException>(invalid.Validate);
     }
 
     [Fact]
@@ -185,7 +219,8 @@ public sealed class GroupUseCaseTests
         FakeGroupMemberRepository? members = null,
         FakeUnitOfWork? unitOfWork = null,
         FakeEventDispatcher? dispatcher = null,
-        Guid? userId = null) =>
+        Guid? userId = null,
+        GroupLimitsOptions? limits = null) =>
         new(
             new FakeCurrentUser(userId ?? Guid.NewGuid()),
             groups,
@@ -194,7 +229,9 @@ public sealed class GroupUseCaseTests
             new GroupCreationServices(
                 new FakeUserRepository(),
                 dispatcher ?? new FakeEventDispatcher(),
-                new FixedTimeProvider(DateTimeOffset.UtcNow)));
+                new GroupCreationSettings(
+                    new FixedTimeProvider(DateTimeOffset.UtcNow),
+                    limits ?? new GroupLimitsOptions())));
 
     private static UpdateGroupUseCase CreateUpdateGroupUseCase(
         FakeGroupRepository groups,

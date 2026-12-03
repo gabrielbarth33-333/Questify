@@ -9,14 +9,25 @@ namespace Questify.Infrastructure.Repositories;
 
 public sealed class GroupRepository(QuestifyDbContext dbContext) : IGroupRepository
 {
-    public Task<int> CountActiveOwnedGroupsAsync(Guid userId, CancellationToken cancellationToken) =>
-        (from groupEntity in dbContext.Groups
+    public async Task<int> CountActiveOwnedGroupsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "Active group counts must be read inside a transaction.");
+        }
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({userId.ToString()}, 0))",
+            cancellationToken);
+
+        return await (from groupEntity in dbContext.Groups
          join member in dbContext.GroupMembers on groupEntity.Id equals member.GroupId
          where member.UserId == userId
-             && member.Role == GroupRole.Leader
              && member.RemovedAt == null
              && groupEntity.ArchivedAt == null
          select groupEntity).CountAsync(cancellationToken);
+    }
 
     public Task AddAsync(Group group, CancellationToken cancellationToken)
     {

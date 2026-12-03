@@ -311,6 +311,7 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
                 ["Jwt:Issuer"] = "Questify.Test",
                 ["Jwt:Audience"] = "Questify.Test.Client",
                 ["Auth:AccessTokenMinutes"] = "60",
+                ["Limits:MaxGroupsPerUser"] = "10",
                 ["Cors:AllowedOrigins:0"] = "http://localhost:3000"
             })
             .Build();
@@ -336,6 +337,7 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
                 ["Jwt:Issuer"] = "Questify.Test",
                 ["Jwt:Audience"] = "Questify.Test.Client",
                 ["Auth:AccessTokenMinutes"] = "60",
+                ["Limits:MaxGroupsPerUser"] = "10",
                 ["Cors:AllowedOrigins:0"] = "http://localhost:3000"
             })
             .Build();
@@ -448,6 +450,8 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
 
 public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public string DatabaseConnectionString => _postgresContainer.GetConnectionString();
+
     public static readonly DateTimeOffset DefaultUtcNow =
         new(2030, 12, 1, 22, 30, 0, TimeSpan.Zero);
 
@@ -484,6 +488,7 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncL
                 ["Jwt:Issuer"] = "Questify.Test",
                 ["Jwt:Audience"] = "Questify.Client",
                 ["Auth:AccessTokenMinutes"] = "60",
+                ["Limits:MaxGroupsPerUser"] = "10",
                 ["Cors:AllowedOrigins:0"] = "http://localhost:3000"
             });
         });

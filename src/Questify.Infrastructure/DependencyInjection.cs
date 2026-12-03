@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Questify.Application.Abstractions;
+using Questify.Application.Options;
 using Questify.Domain.Interfaces;
 using Questify.Infrastructure.Authentication;
 using Questify.Infrastructure.Data;
@@ -18,13 +19,30 @@ public static class InfrastructureServiceCollectionExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var jwtTokenConfiguration = JwtTokenConfiguration.FromConfiguration(configuration);
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Connection string 'Default' was not found.");
 
         ConfigureDatabase(services, connectionString);
 
+        ConfigureApplicationServices(services, configuration);
+        ConfigureAuthentication(services, configuration);
+        ConfigureAiEvaluator(services, configuration);
+
+        return services;
+    }
+
+    private static void ConfigureApplicationServices(
+        IServiceCollection services,
+        IConfiguration configuration)
+    {
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        var groupLimitsOptions = new GroupLimitsOptions();
+        configuration.GetSection("Limits").Bind(groupLimitsOptions);
+        groupLimitsOptions.Validate();
+        services.AddSingleton(groupLimitsOptions);
         services.AddScoped<IEventDispatcher, InProcessEventDispatcher>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IGroupRepository, GroupRepository>();
@@ -37,17 +55,28 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ICompletionQueries, CompletionQueries>();
         services.AddScoped<IXpTransactionQueries, XpTransactionQueries>();
         services.AddScoped<IAgendaQueries, AgendaQueries>();
-        var aiOptions = AiOptions.FromConfiguration(configuration);
-        services.AddSingleton(aiOptions);
-        ConfigureActivityEvaluator(services, aiOptions);
-        services.AddScoped<IPasswordHasher, PasswordHasher>();
+    }
+
+    private static void ConfigureAuthentication(
+        IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var jwtTokenConfiguration = JwtTokenConfiguration.FromConfiguration(configuration);
         services.AddSingleton(jwtTokenConfiguration);
         services.AddScoped<ITokenService>(provider =>
             new JwtTokenService(
                 provider.GetRequiredService<JwtTokenConfiguration>(),
                 provider.GetService<TimeProvider>() ?? TimeProvider.System));
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
+    }
 
-        return services;
+    private static void ConfigureAiEvaluator(
+        IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var aiOptions = AiOptions.FromConfiguration(configuration);
+        services.AddSingleton(aiOptions);
+        ConfigureActivityEvaluator(services, aiOptions);
     }
 
     private static void ConfigureActivityEvaluator(IServiceCollection services, AiOptions aiOptions)

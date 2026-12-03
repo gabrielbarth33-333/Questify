@@ -16,8 +16,6 @@ public sealed class CreateGroupUseCase(
     IUnitOfWork unitOfWork,
     GroupCreationServices services)
 {
-    private const int MaxGroupsPerUser = 10;
-
     public async Task<GroupResponse> ExecuteAsync(
         CreateGroupCommand command,
         CancellationToken cancellationToken)
@@ -29,17 +27,18 @@ public sealed class CreateGroupUseCase(
             throw new NotFoundException("user_not_found", "Usuário não encontrado.");
         }
 
-        if (await groupRepository.CountActiveOwnedGroupsAsync(userId, cancellationToken) >= MaxGroupsPerUser)
-        {
-            throw new ConflictException("group_limit_reached", "Limite de grupos atingido.");
-        }
-
-        var now = services.TimeProvider.GetUtcNow();
+        var now = services.Settings.TimeProvider.GetUtcNow();
         var group = Group.Create(command.Name, command.Description, command.TimeZoneId, now);
         var leader = GroupMember.CreateLeader(group.Id, userId, now);
 
         await unitOfWork.ExecuteInTransactionAsync(async token =>
         {
+            if (await groupRepository.CountActiveOwnedGroupsAsync(userId, token)
+                >= services.Settings.Limits.MaxGroupsPerUser)
+            {
+                throw new ConflictException("group_limit_reached", "Limite de grupos atingido.");
+            }
+
             await groupRepository.AddAsync(group, token);
             await memberRepository.AddAsync(leader, token);
         }, cancellationToken);
