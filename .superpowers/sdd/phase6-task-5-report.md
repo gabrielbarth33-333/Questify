@@ -18,7 +18,9 @@ Nenhum endpoint HTTP foi adicionado.
 - `GroupMemberRepository` lista todas as associações existentes e exclui a linha
   diretamente; membros removidos desaparecem das listagens.
 - `GroupMember` e o schema não possuem `RemovedAt`; a migration
-  `RemoveGroupMemberSoftDeleteFinal` remove a coluna.
+  `RemoveGroupMemberSoftDeleteFinal` exclui fisicamente primeiro as linhas
+  legadas com `removed_at IS NOT NULL` via SQL PostgreSQL explícito e só então
+  remove a coluna, preservando as associações ativas.
 - O teste de integração confirma que a mesma chave `(GroupId, UserId)` pode ser
   reinserida após a remoção, sem alterar XP ou progresso.
 - Registrados os três use cases no DI.
@@ -39,6 +41,22 @@ Nenhum endpoint HTTP foi adicionado.
   — PASS, 0 avisos, 0 erros.
 - A tentativa de integração sem `-p:NuGetAudit=false` foi bloqueada pelo índice
   privado de auditoria NuGet indisponível (`NU1900`).
+- Correção do finding High: `Up` agora executa
+  `DELETE FROM "group_members" WHERE "removed_at" IS NOT NULL;` antes de
+  `DropColumn`, mantendo as linhas ativas.
+- Verificação de migration existente:
+  `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj
+  --filter FullyQualifiedName~AuthenticationTests.IntegrationDatabase_UsesMigrationsAndEnforcesConstraints
+  -p:NuGetAudit=false` — PASS, 1 teste; confirma migrations aplicadas e
+  nenhuma pendente.
+- A validação de dados legados permanece estrutural: o projeto não possui
+  harness para executar uma migration histórica sobre um banco PostgreSQL
+  semeado antes do `Up`; o SQL é explícito, restrito a `removed_at IS NOT NULL`
+  e foi revisado junto com o teste de migrations disponível.
+- Verificações adicionais após a correção: testes unitários — PASS, 555;
+  `GroupMemberTests` — PASS, 1; build da solução — PASS, 0 avisos/0 erros;
+  build de Infrastructure — PASS, 0 avisos/0 erros; `git diff --check` —
+  PASS (apenas avisos de conversão LF/CRLF em relatórios SDD preexistentes).
 
 ## Concerns
 

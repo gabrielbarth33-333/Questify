@@ -13,6 +13,12 @@ namespace Questify.Infrastructure.Data.Migrations
         {
             ArgumentNullException.ThrowIfNull(migrationBuilder);
 
+            migrationBuilder.Sql(
+                """
+                DELETE FROM "group_members"
+                WHERE "removed_at" IS NOT NULL;
+                """);
+
             migrationBuilder.DropColumn(
                 name: "removed_at",
                 table: "group_members");
