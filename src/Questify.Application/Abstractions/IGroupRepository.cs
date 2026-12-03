@@ -9,6 +9,8 @@ public interface IGroupRepository
 
     Task AddAsync(Group group, CancellationToken cancellationToken);
 
+    Task UpdateAsync(Group group, CancellationToken cancellationToken);
+
     Task<Group?> FindVisibleToUserAsync(
         Guid groupId,
         Guid userId,

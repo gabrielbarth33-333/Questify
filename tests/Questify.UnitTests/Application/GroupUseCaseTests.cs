@@ -3,6 +3,7 @@ using Questify.Application.DTOs;
 using Questify.Application.Exceptions;
 using Questify.Application.UseCases.Groups;
 using Questify.Domain.Entities;
+using Questify.Domain.Events;
 using Questify.Domain.ValueObjects;
 using Xunit;
 
@@ -10,6 +11,75 @@ namespace Questify.UnitTests.Application;
 
 public sealed class GroupUseCaseTests
 {
+    [Fact]
+    public async Task Create_group_persists_group_and_leader_in_one_transaction()
+    {
+        var groups = new FakeGroupRepository();
+        var members = new FakeGroupMemberRepository();
+        var unitOfWork = new FakeUnitOfWork();
+        var dispatcher = new FakeEventDispatcher();
+        var sut = CreateCreateGroupUseCase(groups, members, unitOfWork, dispatcher);
+
+        var result = await sut.ExecuteAsync(
+            new CreateGroupCommand("Estudos", null, "UTC"),
+            CancellationToken.None);
+
+        Assert.Equal(1, unitOfWork.TransactionCallCount);
+        Assert.Equal(1, groups.AddCallCount);
+        Assert.Equal(1, members.AddCallCount);
+        Assert.Equal("Estudos", result.Name);
+        Assert.Single(dispatcher.Events);
+    }
+
+    [Fact]
+    public async Task Create_group_rejects_the_group_limit()
+    {
+        var groups = new FakeGroupRepository { ActiveGroupCount = 10 };
+        var unitOfWork = new FakeUnitOfWork();
+        var sut = CreateCreateGroupUseCase(groups, unitOfWork: unitOfWork);
+
+        var action = () => sut.ExecuteAsync(
+            new CreateGroupCommand("Estudos", null, "UTC"),
+            CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(action);
+        Assert.Equal("group_limit_reached", exception.Code);
+        Assert.Equal(0, unitOfWork.TransactionCallCount);
+    }
+
+    [Fact]
+    public async Task Update_group_requires_leader_and_persists_changes()
+    {
+        var group = CreateGroup();
+        var member = GroupMember.CreateLeader(group.Id, Guid.NewGuid(), DateTimeOffset.UtcNow);
+        var groups = new FakeGroupRepository { VisibleGroup = group };
+        var members = new FakeGroupMemberRepository { Member = member };
+        var sut = CreateUpdateGroupUseCase(groups, members, member.UserId);
+
+        var result = await sut.ExecuteAsync(
+            group.Id,
+            new UpdateGroupCommand("Novo nome", "Descrição", "UTC"),
+            CancellationToken.None);
+
+        Assert.Equal("Novo nome", result.Name);
+        Assert.Equal(1, groups.UpdateCallCount);
+    }
+
+    [Fact]
+    public async Task Archive_group_returns_not_found_when_already_archived()
+    {
+        var group = CreateGroup();
+        group.Archive(DateTimeOffset.UtcNow);
+        var sut = CreateArchiveGroupUseCase(
+            new FakeGroupRepository { VisibleGroup = group },
+            new FakeGroupMemberRepository());
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+            sut.ExecuteAsync(group.Id, CancellationToken.None));
+
+        Assert.Equal("not_found", exception.Code);
+    }
+
     [Fact]
     public void Group_access_requires_authentication()
     {
@@ -110,6 +180,41 @@ public sealed class GroupUseCaseTests
             repository ?? new FakeGroupRepository { VisibleGroup = CreateGroup() },
             memberRepository ?? new FakeGroupMemberRepository());
 
+    private static CreateGroupUseCase CreateCreateGroupUseCase(
+        FakeGroupRepository groups,
+        FakeGroupMemberRepository? members = null,
+        FakeUnitOfWork? unitOfWork = null,
+        FakeEventDispatcher? dispatcher = null,
+        Guid? userId = null) =>
+        new(
+            new FakeCurrentUser(userId ?? Guid.NewGuid()),
+            groups,
+            members ?? new FakeGroupMemberRepository(),
+            unitOfWork ?? new FakeUnitOfWork(),
+            new GroupCreationServices(
+                new FakeUserRepository(),
+                dispatcher ?? new FakeEventDispatcher(),
+                new FixedTimeProvider(DateTimeOffset.UtcNow)));
+
+    private static UpdateGroupUseCase CreateUpdateGroupUseCase(
+        FakeGroupRepository groups,
+        FakeGroupMemberRepository members,
+        Guid userId) =>
+        new(
+            new GroupAccessService(new FakeCurrentUser(userId), groups, members),
+            groups,
+            new FakeUnitOfWork(),
+            new FixedTimeProvider(DateTimeOffset.UtcNow));
+
+    private static ArchiveGroupUseCase CreateArchiveGroupUseCase(
+        FakeGroupRepository groups,
+        FakeGroupMemberRepository members) =>
+        new(
+            new GroupAccessService(new FakeCurrentUser(Guid.NewGuid()), groups, members),
+            groups,
+            new FakeUnitOfWork(),
+            new FixedTimeProvider(DateTimeOffset.UtcNow));
+
     private static Group CreateGroup() =>
         Group.Create("Grupo de teste", null, "UTC", DateTimeOffset.UtcNow);
 
@@ -122,15 +227,31 @@ public sealed class GroupUseCaseTests
 
     private sealed class FakeGroupRepository : IGroupRepository
     {
-        public Group? VisibleGroup { get; init; }
+        public Group? VisibleGroup { get; set; }
+
+        public int ActiveGroupCount { get; init; }
+
+        public int AddCallCount { get; private set; }
+
+        public int UpdateCallCount { get; private set; }
 
         public Task<int> CountActiveOwnedGroupsAsync(
             Guid userId,
             CancellationToken cancellationToken) =>
-            Task.FromResult(0);
+            Task.FromResult(ActiveGroupCount);
 
-        public Task AddAsync(Group group, CancellationToken cancellationToken) =>
-            Task.CompletedTask;
+        public Task AddAsync(Group group, CancellationToken cancellationToken)
+        {
+            AddCallCount++;
+            VisibleGroup = group;
+            return Task.CompletedTask;
+        }
+
+        public Task UpdateAsync(Group group, CancellationToken cancellationToken)
+        {
+            UpdateCallCount++;
+            return Task.CompletedTask;
+        }
 
         public Task<Group?> FindVisibleToUserAsync(
             Guid groupId,
@@ -146,7 +267,9 @@ public sealed class GroupUseCaseTests
 
     private sealed class FakeGroupMemberRepository : IGroupMemberRepository
     {
-        public GroupMember? Member { get; init; }
+        public GroupMember? Member { get; set; }
+
+        public int AddCallCount { get; private set; }
 
         public Task<GroupMember?> FindMemberAsync(
             Guid groupId,
@@ -157,10 +280,62 @@ public sealed class GroupUseCaseTests
         public Task<int> CountMembersAsync(Guid groupId, CancellationToken cancellationToken) =>
             Task.FromResult(0);
 
-        public Task AddAsync(GroupMember member, CancellationToken cancellationToken) =>
-            Task.CompletedTask;
+        public Task AddAsync(GroupMember member, CancellationToken cancellationToken)
+        {
+            AddCallCount++;
+            Member = member;
+            return Task.CompletedTask;
+        }
 
         public Task RemoveAsync(GroupMember member, CancellationToken cancellationToken) =>
             Task.CompletedTask;
+    }
+
+    private sealed class FakeUserRepository : Questify.Domain.Interfaces.IUserRepository
+    {
+        public Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task<bool> ExistsByUsernameAsync(string username, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task<User?> FindByLoginAsync(string emailOrUsername, CancellationToken cancellationToken) => Task.FromResult<User?>(null);
+        public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<User?>(new UserStub(userId).Value);
+        public Task<UserProgress?> FindProgressByUserIdAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<UserProgress?>(null);
+        public Task AddAsync(User user, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task AddProgressAsync(UserProgress progress, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Questify.Domain.Interfaces.UserRegistrationConflict? ClassifyRegistrationConflict(Exception exception) => null;
+    }
+
+    private sealed class UserStub
+    {
+        public UserStub(Guid id) => Value = User.Create("user@example.com", "user", "User", "hash", "UTC", DateTimeOffset.UtcNow);
+        public User Value { get; }
+    }
+
+    private sealed class FakeUnitOfWork : IUnitOfWork
+    {
+        public int TransactionCallCount { get; private set; }
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
+        public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
+        {
+            TransactionCallCount++;
+            await action(cancellationToken);
+        }
+    }
+
+    private sealed class FakeEventDispatcher : IEventDispatcher
+    {
+        public List<GroupMemberJoined> Events { get; } = [];
+        public Task PublishAsync<TEvent>(TEvent domainEvent, CancellationToken cancellationToken)
+        {
+            if (domainEvent is GroupMemberJoined joined)
+            {
+                Events.Add(joined);
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 }

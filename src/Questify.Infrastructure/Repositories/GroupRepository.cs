@@ -1,0 +1,70 @@
+using Microsoft.EntityFrameworkCore;
+using Questify.Application.Abstractions;
+using Questify.Application.DTOs;
+using Questify.Domain.Entities;
+using Questify.Domain.ValueObjects;
+using Questify.Infrastructure.Data;
+
+namespace Questify.Infrastructure.Repositories;
+
+public sealed class GroupRepository(QuestifyDbContext dbContext) : IGroupRepository
+{
+    public Task<int> CountActiveOwnedGroupsAsync(Guid userId, CancellationToken cancellationToken) =>
+        (from groupEntity in dbContext.Groups
+         join member in dbContext.GroupMembers on groupEntity.Id equals member.GroupId
+         where member.UserId == userId
+             && member.Role == GroupRole.Leader
+             && member.RemovedAt == null
+             && groupEntity.ArchivedAt == null
+         select groupEntity).CountAsync(cancellationToken);
+
+    public Task AddAsync(Group group, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        return dbContext.Groups.AddAsync(group, cancellationToken).AsTask();
+    }
+
+    public Task UpdateAsync(Group group, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        dbContext.Groups.Update(group);
+        return Task.CompletedTask;
+    }
+
+    public Task<Group?> FindVisibleToUserAsync(
+        Guid groupId,
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        dbContext.Groups
+            .Where(group => group.Id == groupId
+                && group.ArchivedAt == null
+                && dbContext.GroupMembers.Any(member =>
+                    member.GroupId == group.Id
+                    && member.UserId == userId
+                    && member.RemovedAt == null))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<GroupResponse>> ListVisibleAsync(
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        await (from groupEntity in dbContext.Groups.AsNoTracking()
+               join member in dbContext.GroupMembers.AsNoTracking()
+                   on groupEntity.Id equals member.GroupId
+               join leader in dbContext.GroupMembers.AsNoTracking()
+                   on member.GroupId equals leader.GroupId
+               where member.UserId == userId
+                   && member.RemovedAt == null
+                   && groupEntity.ArchivedAt == null
+                   && leader.Role == GroupRole.Leader
+                   && leader.RemovedAt == null
+               select new GroupResponse(
+                   groupEntity.Id,
+                   groupEntity.Name,
+                   groupEntity.Description,
+                   groupEntity.TimeZoneId,
+                   leader.UserId,
+                   groupEntity.CreatedAt,
+                   groupEntity.UpdatedAt))
+            .OrderByDescending(group => group.CreatedAt)
+            .ToListAsync(cancellationToken);
+}

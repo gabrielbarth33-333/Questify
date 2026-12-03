@@ -27,6 +27,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IEventDispatcher, InProcessEventDispatcher>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IGroupRepository, GroupRepository>();
+        services.AddScoped<IGroupMemberRepository, GroupMemberRepository>();
+        services.AddScoped<IGroupInvitationRepository, GroupInvitationRepository>();
         services.AddScoped<IActivityRepository, ActivityRepository>();
         services.AddScoped<ICompletionRepository, CompletionRepository>();
         services.AddScoped<IProgressRepository, ProgressRepository>();

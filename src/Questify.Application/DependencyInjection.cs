@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Questify.Application.Abstractions;
 using Questify.Application.UseCases.Activities;
+using Questify.Application.UseCases.Groups;
 using Questify.Application.UseCases.Users;
 using Questify.Application.Validators;
 using Questify.Application.Services;
@@ -13,6 +14,14 @@ public static class ApplicationServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        RegisterUserServices(services);
+        RegisterActivityServices(services);
+        RegisterGroupServices(services);
+        return services;
+    }
+
+    private static void RegisterUserServices(IServiceCollection services)
+    {
         services.AddScoped<RegisterUserUseCase>();
         services.AddScoped<LoginUseCase>();
         services.AddScoped<GetCurrentUserProfileUseCase>();
@@ -22,6 +31,10 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GetXpTransactionHistoryUseCase>();
         services.AddScoped<GetAgendaUseCase>();
         services.AddScoped<UserHistoryUseCases>();
+    }
+
+    private static void RegisterActivityServices(IServiceCollection services)
+    {
         services.AddScoped<CreateActivityUseCase>();
         services.AddScoped<ListActivitiesUseCase>();
         services.AddScoped<GetActivityUseCase>();
@@ -36,11 +49,21 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<CompleteOccurrenceUseCase>();
         services.AddScoped<ActivityUpdateServices>();
         services.AddScoped<ActivityManagementUseCases>();
+    }
+
+    private static void RegisterGroupServices(IServiceCollection services)
+    {
+        services.AddScoped<GroupAccessService>();
+        services.AddScoped<CreateGroupUseCase>();
+        services.AddScoped<GetGroupUseCase>();
+        services.AddScoped<ListGroupsUseCase>();
+        services.AddScoped<UpdateGroupUseCase>();
+        services.AddScoped<ArchiveGroupUseCase>();
+        services.AddScoped<GroupCreationServices>();
         services.AddScoped<IActivityEvaluationService, ActivityEvaluationService>();
         services.AddSingleton<ActivityEvaluationResultValidator>();
         services.AddSingleton<IActivityEvaluationResultValidator>(
             serviceProvider => serviceProvider.GetRequiredService<ActivityEvaluationResultValidator>());
 
-        return services;
     }
 }
