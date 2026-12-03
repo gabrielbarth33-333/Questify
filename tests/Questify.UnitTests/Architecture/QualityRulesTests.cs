@@ -110,6 +110,42 @@ public sealed class QualityRulesTests
                 typeof(DateTimeOffset)
             ],
             modifiers: null);
+        var expectedGroupCreate = typeof(Questify.Domain.Entities.Group).GetMethod(
+            nameof(Questify.Domain.Entities.Group.Create),
+            BindingFlags.Public | BindingFlags.Static,
+            binder: null,
+            types:
+            [
+                typeof(string),
+                typeof(string),
+                typeof(string),
+                typeof(DateTimeOffset)
+            ],
+            modifiers: null);
+        var expectedGroupUpdate = typeof(Questify.Domain.Entities.Group).GetMethod(
+            nameof(Questify.Domain.Entities.Group.Update),
+            BindingFlags.Public | BindingFlags.Instance,
+            binder: null,
+            types:
+            [
+                typeof(string),
+                typeof(string),
+                typeof(string),
+                typeof(DateTimeOffset)
+            ],
+            modifiers: null);
+        var expectedInvitationCreate = typeof(Questify.Domain.Entities.GroupInvitation).GetMethod(
+            nameof(Questify.Domain.Entities.GroupInvitation.Create),
+            BindingFlags.Public | BindingFlags.Static,
+            binder: null,
+            types:
+            [
+                typeof(Guid),
+                typeof(Guid),
+                typeof(Guid),
+                typeof(DateTimeOffset)
+            ],
+            modifiers: null);
 
         return (expectedMethod is not null
             && method == expectedMethod
@@ -118,11 +154,9 @@ public sealed class QualityRulesTests
                 && method.Name == nameof(Questify.Domain.Entities.ActivityCompletion.Create)
             || method.DeclaringType == typeof(Questify.Domain.Entities.XpTransaction)
                 && method.Name == nameof(Questify.Domain.Entities.XpTransaction.CreateActivityCompletion)
-            || method.DeclaringType == typeof(Questify.Domain.Entities.Group)
-                && method.Name is nameof(Questify.Domain.Entities.Group.Create)
-                    or nameof(Questify.Domain.Entities.Group.Update)
-            || method.DeclaringType == typeof(Questify.Domain.Entities.GroupInvitation)
-                && method.Name == nameof(Questify.Domain.Entities.GroupInvitation.Create);
+            || method == expectedGroupCreate
+            || method == expectedGroupUpdate
+            || method == expectedInvitationCreate;
     }
 
     private static bool IsApprovedActivityRepositoryQuery(MethodInfo method) =>

@@ -56,11 +56,13 @@ public sealed class GroupInvitation
 
     public void Accept(DateTimeOffset now)
     {
+        EnsureNotExpired(now);
         TransitionTo(InvitationStatus.Accepted, now);
     }
 
     public void Decline(DateTimeOffset now)
     {
+        EnsureNotExpired(now);
         TransitionTo(InvitationStatus.Declined, now);
     }
 
@@ -80,6 +82,16 @@ public sealed class GroupInvitation
 
         Status = status;
         RespondedAt = now.UtcDateTime;
+    }
+
+    private void EnsureNotExpired(DateTimeOffset now)
+    {
+        if (IsExpired(now))
+        {
+            throw new DomainException(
+                "invitation_expired",
+                "O convite expirou.");
+        }
     }
 
     private static void ValidateIds(Guid groupId, Guid invitedUserId, Guid invitedByUserId)

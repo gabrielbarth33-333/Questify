@@ -35,6 +35,32 @@ public sealed class GroupInvitationTests
         Assert.Equal(acceptedAt.UtcDateTime, invitation.RespondedAt);
     }
 
+    [Fact]
+    public void Accept_RejectsExpiredInvitation()
+    {
+        var invitation = CreateInvitation();
+
+        var exception = Assert.Throws<DomainException>(() =>
+            invitation.Accept(Created.AddDays(7)));
+
+        Assert.Equal("invitation_expired", exception.Code);
+        Assert.Equal(InvitationStatus.Pending, invitation.Status);
+        Assert.Null(invitation.RespondedAt);
+    }
+
+    [Fact]
+    public void Decline_RejectsExpiredInvitation()
+    {
+        var invitation = CreateInvitation();
+
+        var exception = Assert.Throws<DomainException>(() =>
+            invitation.Decline(Created.AddDays(7)));
+
+        Assert.Equal("invitation_expired", exception.Code);
+        Assert.Equal(InvitationStatus.Pending, invitation.Status);
+        Assert.Null(invitation.RespondedAt);
+    }
+
     [Theory]
     [InlineData(nameof(GroupInvitation.Decline))]
     [InlineData(nameof(GroupInvitation.Cancel))]

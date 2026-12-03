@@ -56,3 +56,34 @@ preservadas sem modificação.
 Nenhuma concern funcional ou de validação conhecida. O ajuste na regra
 arquitetural foi necessário porque as assinaturas de quatro parâmetros são
 explicitamente exigidas pelo contrato da Task 1.
+
+## Fix da revisão
+
+### Arquivos
+
+- `src/Questify.Domain/Entities/GroupInvitation.cs`
+- `tests/Questify.UnitTests/Domain/GroupInvitationTests.cs`
+- `tests/Questify.UnitTests/Architecture/QualityRulesTests.cs`
+
+### Alterações
+
+- `Accept` e `Decline` agora rejeitam convites expirados, inclusive no instante
+  limite, com `DomainException` de código `invitation_expired`, antes de
+  qualquer transição.
+- Adicionados testes unitários para aceite e recusa após expiração.
+- A exceção arquitetural agora compara `MethodInfo` com as assinaturas exatas
+  de `Group.Create`, `Group.Update` e `GroupInvitation.Create`, em vez de
+  aprovar qualquer método futuro com esses nomes.
+
+### Comandos e resultados
+
+1. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~GroupInvitationTests" --no-restore`
+   - FAIL esperado antes da correção — 2 testes de expiração falharam.
+2. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~GroupInvitationTests|FullyQualifiedName~QualityRulesTests" --no-restore`
+   - PASS — 12 testes.
+3. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore`
+   - PASS — 535 testes.
+4. `git diff --check`
+   - PASS.
+
+Os quatro relatórios SDD pré-existentes foram preservados sem modificação.
