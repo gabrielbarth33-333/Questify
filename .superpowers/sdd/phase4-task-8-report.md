@@ -90,6 +90,7 @@ hoje como `Pending`.
 
 ## Commits
 
+- `130e279` — `docs(phase-4): correct task 8 traceability report`
 - `9373b4e` — `docs(phase-4): finalize ledger coverage records`
 - `4825280` — `docs(phase-4): document completion, history and agenda delivery`
 - `207edc5` — `docs(phase-4): record task 8 validation ledger`
