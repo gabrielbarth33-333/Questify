@@ -15,6 +15,16 @@ internal static class ActivityUseCaseSupport
         }
     }
 
+    public static void EnsureCanBeCompleted(Activity activity)
+    {
+        if (activity.Status == Domain.ValueObjects.ActivityStatus.Archived)
+        {
+            throw new ConflictException(
+                "activity_archived",
+                "Atividades arquivadas não podem ser concluídas.");
+        }
+    }
+
     public static ActivityResponse Map(Activity activity, ActivityEvaluationResponse? evaluation = null) =>
         new(
             activity.Id,

@@ -108,6 +108,22 @@ public sealed class CompleteOccurrenceUseCaseTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_WhenActivityIsArchivedAfterPreparation_RejectsWithoutPersisting()
+    {
+        var fixture = CompletionUseCaseFixture.ValidDailyActivity();
+        fixture.UnitOfWork.BeforeAction = () => fixture.Activity.Archive(FixedNow);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            fixture.UseCase.ExecuteAsync(
+                new CompleteOccurrenceCommand(fixture.Activity.Id),
+                CancellationToken.None));
+
+        Assert.Equal("activity_archived", exception.Code);
+        Assert.Null(fixture.Completion);
+        Assert.Empty(fixture.XpTransactions.Items);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_WhenActivityIsMissing_RejectsAsNotFound()
     {
         var fixture = CompletionUseCaseFixture.ValidDailyActivity();
@@ -252,6 +268,7 @@ internal sealed class CompletionUseCaseFixture
             activities,
             new CompletionClock(Clock));
         var persistence = new CompletionPersistence(
+            activities,
             progress,
             completions,
             xpTransactions,
@@ -471,6 +488,7 @@ internal sealed class FakeXpTransactionRepository : IXpTransactionRepository
 internal sealed class FakeUnitOfWork : IUnitOfWork
 {
     public Exception? Exception { get; set; }
+    public Action? BeforeAction { get; set; }
     public int ConcurrencyConflictsBeforeSuccess { get; set; }
     public int TransactionCallCount { get; private set; }
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
@@ -482,6 +500,7 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
             throw Exception;
         }
 
+        BeforeAction?.Invoke();
         await action(cancellationToken);
         if (ConcurrencyConflictsBeforeSuccess > 0)
         {

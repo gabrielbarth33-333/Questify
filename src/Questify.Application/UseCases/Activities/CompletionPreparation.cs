@@ -45,18 +45,8 @@ public sealed class CompletionPreparation
                 command.ActivityId,
                 cancellationToken)
             ?? throw new NotFoundException("activity_not_found", "Atividade não encontrada.");
-        EnsureCanBeCompleted(activity);
+        ActivityUseCaseSupport.EnsureCanBeCompleted(activity);
         var occurrenceDate = OccurrenceResolver.ResolveForCompletion(activity, timing.LocalDate);
         return new CompletionContext(_currentUser.UserId, activity, occurrenceDate, timing);
-    }
-
-    private static void EnsureCanBeCompleted(Activity activity)
-    {
-        if (activity.Status == Domain.ValueObjects.ActivityStatus.Archived)
-        {
-            throw new ConflictException(
-                "activity_archived",
-                "Atividades arquivadas não podem ser concluídas.");
-        }
     }
 }

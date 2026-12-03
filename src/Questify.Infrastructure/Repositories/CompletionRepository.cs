@@ -93,12 +93,12 @@ public sealed class CompletionRepository(QuestifyDbContext dbContext) : IComplet
             .Where(completion => completion.UserId == filter.UserId);
         if (filter.From is { } from)
         {
-            query = query.Where(completion => completion.OccurrenceDate >= from);
+            query = query.Where(completion => completion.CompletedOnLocalDate >= from);
         }
 
         if (filter.To is { } to)
         {
-            query = query.Where(completion => completion.OccurrenceDate <= to);
+            query = query.Where(completion => completion.CompletedOnLocalDate <= to);
         }
 
         if (filter.ActivityId is { } activityId)

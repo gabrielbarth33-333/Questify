@@ -37,6 +37,15 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
                 activity => activity.OwnerUserId == ownerUserId && activity.Id == activityId,
                 cancellationToken);
 
+    public Task<Activity?> FindOwnedByIdForUpdateAsync(
+        Guid ownerUserId,
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        dbContext.Activities
+            .FromSqlInterpolated(
+                $"SELECT activity.*, activity.xmin AS \"xmin\" FROM \"activities\" AS activity WHERE activity.\"owner_user_id\" = {ownerUserId} AND activity.\"id\" = {activityId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+
     public Task<Activity?> FindOwnedActiveByIdAsync(
         Guid ownerUserId,
         Guid activityId,

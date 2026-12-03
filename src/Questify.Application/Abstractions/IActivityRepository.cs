@@ -15,6 +15,12 @@ public interface IActivityRepository
         Guid activityId,
         CancellationToken cancellationToken);
 
+    async Task<Activity?> FindOwnedByIdForUpdateAsync(
+        Guid ownerUserId,
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        await FindOwnedByIdAsync(ownerUserId, activityId, cancellationToken);
+
     async Task<Activity?> FindOwnedActiveByIdAsync(
         Guid ownerUserId,
         Guid activityId,
