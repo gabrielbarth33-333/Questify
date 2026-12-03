@@ -22,6 +22,20 @@
 
 As fases 2 e 6 não dependem de IA nem de atividades e podem ser feitas em paralelo com outras, mas a ordem numérica é a recomendada para um único executor.
 
+## Escopo da primeira entrega
+
+A primeira entrega será reduzida às fases já concluídas e às fases sociais
+necessárias para a entrega inicial:
+
+- **Incluídas:** Fases 0, 1, 2, 3, 4, 6, 7 e 9.
+- **Adiada:** Fase 5 (Conquistas).
+- **Adiada:** Fase 8 (Ranking).
+
+As Fases 5 e 8 permanecem especificadas neste documento para implementação
+futura, mas não bloqueiam a conclusão da primeira entrega. A Fase 9 deve
+validar somente as regras, endpoints e critérios pertencentes ao escopo
+incluído.
+
 ---
 
 ## Fase 0 — Fundação
@@ -164,6 +178,10 @@ validação final são fechadas pela Task 8.
 
 **Objetivo:** conquistas fixas verificadas por eventos.
 
+**Status:** adiada para uma implementação futura; não faz parte da primeira
+entrega. A infraestrutura de eventos da Fase 4 permanece preparada para essa
+evolução.
+
 **Entregas**
 
 - Entidades `Achievement`, `UserAchievement`; seed das 5 conquistas (GUIDs fixos).
@@ -235,6 +253,10 @@ validação final são fechadas pela Task 8.
 
 **Objetivo:** competição entre integrantes.
 
+**Status:** adiada para uma implementação futura; não faz parte da primeira
+entrega. Os grupos e as atividades de grupo da Fase 6/7 continuam sem ranking
+até a implementação desta fase.
+
 **Entregas**
 
 - `IRankingQueries` com projeção eficiente (agregação no banco).
@@ -265,9 +287,9 @@ validação final são fechadas pela Task 8.
 
 **Critérios de aceite**
 
-- [ ] Clone limpo → `docker compose up` → API funcional, migrações aplicadas, seed de conquistas presente.
+- [ ] Clone limpo → `docker compose up` → API funcional e migrações aplicadas; seeds de conquistas ficam fora da primeira entrega.
 - [ ] `dotnet test` verde (unitários + integração).
-- [ ] Toda RN (`RN-01` a `RN-37`) tem ao menos um teste referenciado em `RASTREABILIDADE.md`.
+- [ ] Toda RN do escopo da primeira entrega tem ao menos um teste referenciado em `RASTREABILIDADE.md`; RN-23 e RN-19/RN-30 relacionadas ao ranking ficam para as Fases 5 e 8.
 - [ ] Nenhum `TODO` crítico ou decisão pendente aberta em `DECISOES_PENDENTES.md` sem resolução registrada.
 - [ ] Revisão final: nenhuma violação da regra de dependência; nenhum `DateTime.UtcNow` direto; nenhum segredo versionado.
 - [ ] Limites de qualidade (`01`, seção 10.1) respeitados em todo o `src/`: build limpo com os analisadores em `error`, teste de arquitetura de qualidade verde, nenhuma supressão sem `Justification`, nenhum código comentado.

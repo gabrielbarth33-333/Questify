@@ -109,6 +109,11 @@ Configurada pelo usuário ao criar/editar a atividade. Tipos no MVP: **única, d
 
 ## 4. Escopo do MVP
 
+> **Nota de entrega:** para a primeira entrega desta implementação, o escopo
+> foi reduzido às Fases 0–4, 6, 7 e 9. Conquistas (Fase 5) e ranking (Fase 8)
+> permanecem especificados como trabalho futuro em
+> `docs/08_EVOLUCOES_FUTURAS.md` e não bloqueiam essa primeira entrega.
+
 ### Incluído
 
 - Cadastro e autenticação de usuários (JWT).

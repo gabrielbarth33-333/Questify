@@ -9,6 +9,18 @@
 
 Prioridade sugerida considerando valor para o usuário e dependências técnicas. Esforço: **P** (pequeno, dias), **M** (médio, 1–2 semanas), **G** (grande, várias semanas).
 
+### Escopo explicitamente adiado da primeira entrega
+
+As seguintes fases foram removidas da primeira entrega para reduzir o escopo,
+mas continuam planejadas como uma implementação futura:
+
+- **Fase 5 — Conquistas:** catálogo fixo, critérios, recompensas e endpoints.
+- **Fase 8 — Ranking:** ranking de grupo, períodos, desempates e agregações.
+
+As Fases 6, 7 e 9 permanecem no escopo da primeira entrega. A ausência
+temporária de conquistas não impede a publicação dos eventos de domínio, e a
+ausência temporária de ranking não impede grupos nem atividades de grupo.
+
 | ID | Evolução | Prioridade | Esforço | Depende de |
 |---|---|---|---|---|
 | EV-01 | Login com Google (OAuth/OIDC) | Alta | M | Verificação de e-mail (EV-03) para vínculo seguro |
