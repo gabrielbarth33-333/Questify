@@ -37,4 +37,20 @@ public static class UnitOfWorkConflictClassifier
 
         return false;
     }
+
+    public static bool IsGroupMemberUniqueViolation(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException postgresException)
+            {
+                return postgresException.SqlState == PostgresErrorCodes.UniqueViolation
+                    && postgresException.ConstraintName == "pk_group_members";
+            }
+        }
+
+        return false;
+    }
 }

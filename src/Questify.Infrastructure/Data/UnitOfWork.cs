@@ -41,6 +41,14 @@ public sealed class UnitOfWork(QuestifyDbContext dbContext) : IUnitOfWork
                 "Já existe um convite pendente para este usuário.");
         }
         catch (DbUpdateException exception) when (
+            UnitOfWorkConflictClassifier.IsGroupMemberUniqueViolation(exception))
+        {
+            await RollbackAndClearAsync(transaction, cancellationToken);
+            throw new ConflictException(
+                "already_member",
+                "O usuário já participa do grupo.");
+        }
+        catch (DbUpdateException exception) when (
             UnitOfWorkConflictClassifier.IsOccurrenceUniqueViolation(exception))
         {
             await RollbackAndClearAsync(transaction, cancellationToken);

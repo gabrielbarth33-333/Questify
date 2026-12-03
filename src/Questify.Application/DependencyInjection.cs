@@ -66,6 +66,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ListSentInvitationsUseCase>();
         services.AddScoped<CancelGroupInvitationUseCase>();
         services.AddScoped<ListReceivedInvitationsUseCase>();
+        services.AddScoped<AcceptGroupInvitationUseCase>();
+        services.AddScoped<GroupAcceptanceServices>();
         services.AddScoped<DeclineGroupInvitationUseCase>();
         services.AddScoped<GroupInvitationServices>();
         services.AddScoped<GroupCreationSettings>();

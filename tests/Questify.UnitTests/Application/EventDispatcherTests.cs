@@ -76,4 +76,26 @@ public sealed class EventDispatcherTests
 
         Assert.Same(expected, actual);
     }
+
+    [Fact]
+    public async Task PublishAsync_DeliversGroupMemberJoinedAfterAcceptance()
+    {
+        GroupMemberJoined? received = null;
+        var dispatcher = new InProcessEventDispatcher(
+        [
+            (domainEvent, _) =>
+            {
+                received = Assert.IsType<GroupMemberJoined>(domainEvent);
+                return Task.CompletedTask;
+            }
+        ]);
+        var expected = new GroupMemberJoined(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            DateTime.UtcNow);
+
+        await dispatcher.PublishAsync(expected, CancellationToken.None);
+
+        Assert.Equal(expected, received);
+    }
 }

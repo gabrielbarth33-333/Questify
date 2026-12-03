@@ -6,6 +6,7 @@ using Questify.Application.Exceptions;
 using Questify.Application.Options;
 using Questify.Application.UseCases.Groups;
 using Questify.Domain.Entities;
+using Questify.Domain.Events;
 using Questify.Domain.Interfaces;
 using Questify.Infrastructure.Data;
 using Questify.Infrastructure.Repositories;
@@ -243,6 +244,52 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
         await secondTransaction.RollbackAsync();
     }
 
+    [Fact]
+    public async Task Accept_concurrent_requests_create_one_membership_and_one_acceptance()
+    {
+        await factory.ResetDatabaseAsync();
+        var seed = await SeedAsync();
+        var invitation = GroupInvitation.Create(
+            seed.Group.Id,
+            seed.Target.Id,
+            seed.Leader.Id,
+            QuestifyApiFactory.DefaultUtcNow);
+
+        await using (var setup = CreateDbContext())
+        {
+            setup.GroupInvitations.Add(invitation);
+            await setup.SaveChangesAsync();
+        }
+
+        await using var firstContext = CreateDbContext();
+        await using var secondContext = CreateDbContext();
+        var firstDispatcher = new RecordingDispatcher();
+        var secondDispatcher = new RecordingDispatcher();
+        var first = CreateAcceptUseCase(firstContext, seed.Target.Id, firstDispatcher);
+        var second = CreateAcceptUseCase(secondContext, seed.Target.Id, secondDispatcher);
+
+        var results = await Task.WhenAll(
+            ExecuteCaptureAsync(first, invitation.Id),
+            ExecuteCaptureAsync(second, invitation.Id));
+
+        Assert.Equal(1, results.Count(result => result.Response?.Status == InvitationStatus.Accepted));
+        Assert.Equal(1, results.Count(result => result.Exception is not null));
+        Assert.Single(
+            firstDispatcher.Events.Concat(secondDispatcher.Events));
+
+        await using var verify = CreateDbContext();
+        Assert.Equal(
+            1,
+            await verify.GroupMembers.CountAsync(member =>
+                member.GroupId == seed.Group.Id && member.UserId == seed.Target.Id));
+        Assert.Equal(
+            InvitationStatus.Accepted,
+            await verify.GroupInvitations
+                .Where(item => item.Id == invitation.Id)
+                .Select(item => item.Status)
+                .SingleAsync());
+    }
+
     private async Task<Seed> SeedAsync()
     {
         await using var dbContext = CreateDbContext();
@@ -298,6 +345,37 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
                 factory.Clock,
                 new GroupLimitsOptions()));
 
+    private AcceptGroupInvitationUseCase CreateAcceptUseCase(
+        QuestifyDbContext dbContext,
+        Guid userId,
+        IEventDispatcher dispatcher) =>
+        new(
+            new IntegrationCurrentUser(userId),
+            new GroupInvitationRepository(dbContext),
+            new GroupMemberRepository(dbContext),
+            new UnitOfWork(dbContext),
+            new GroupAcceptanceServices(
+                new GroupRepository(dbContext),
+                dispatcher,
+                factory.Clock,
+                new GroupLimitsOptions()));
+
+    private static async Task<AcceptResult> ExecuteCaptureAsync(
+        AcceptGroupInvitationUseCase useCase,
+        Guid invitationId)
+    {
+        try
+        {
+            return new AcceptResult(
+                await useCase.ExecuteAsync(invitationId, CancellationToken.None),
+                null);
+        }
+        catch (ApplicationExceptionBase exception)
+        {
+            return new AcceptResult(null, exception);
+        }
+    }
+
     private static GroupAccessService CreateAccess(QuestifyDbContext dbContext, Guid userId) =>
         new(
             new IntegrationCurrentUser(userId),
@@ -320,6 +398,27 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
     }
 
     private sealed record Seed(Group Group, User Leader, User Target, User Other);
+
+    private sealed record AcceptResult(
+        AcceptGroupInvitationResponse? Response,
+        Exception? Exception);
+
+    private sealed class RecordingDispatcher : IEventDispatcher
+    {
+        public List<GroupMemberJoined> Events { get; } = [];
+
+        public Task PublishAsync<TEvent>(
+            TEvent domainEvent,
+            CancellationToken cancellationToken)
+        {
+            if (domainEvent is GroupMemberJoined joined)
+            {
+                Events.Add(joined);
+            }
+
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class IntegrationCurrentUser(Guid userId) : ICurrentUser
     {

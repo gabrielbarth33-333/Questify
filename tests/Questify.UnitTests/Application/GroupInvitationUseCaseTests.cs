@@ -4,6 +4,7 @@ using Questify.Application.Exceptions;
 using Questify.Application.Options;
 using Questify.Application.UseCases.Groups;
 using Questify.Domain.Entities;
+using Questify.Domain.Events;
 using Questify.Domain.Interfaces;
 using Questify.Domain.ValueObjects;
 using Xunit;
@@ -113,6 +114,69 @@ public sealed class GroupInvitationUseCaseTests
             context.Decline.ExecuteAsync(context.Invitations.Pending.Id, CancellationToken.None));
 
         Assert.Equal("invitation_expired", exception.Code);
+    }
+
+    [Fact]
+    public async Task Accept_adds_member_and_marks_invitation_accepted_in_one_transaction()
+    {
+        var invitation = GroupInvitation.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Now);
+        var context = CreateAcceptContext(invitation);
+
+        var result = await context.Sut.ExecuteAsync(invitation.Id, CancellationToken.None);
+
+        Assert.Equal(InvitationStatus.Accepted, result.Status);
+        Assert.Equal(1, context.UnitOfWork.TransactionCallCount);
+        Assert.Single(context.Members.Added);
+        Assert.Equal(invitation.InvitedUserId, context.Dispatcher.PublishedEvent!.UserId);
+        Assert.Equal(InvitationStatus.Accepted, invitation.Status);
+    }
+
+    [Fact]
+    public async Task Accept_expired_invitation_returns_expired_conflict_without_event()
+    {
+        var clock = new FixedTimeProvider(Now);
+        var invitation = GroupInvitation.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Now.AddDays(-8));
+        var context = CreateAcceptContext(invitation, clock);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            context.Sut.ExecuteAsync(invitation.Id, CancellationToken.None));
+
+        Assert.Equal("invitation_expired", exception.Code);
+        Assert.Empty(context.Dispatcher.Events);
+        Assert.Empty(context.Members.Added);
+    }
+
+    [Theory]
+    [InlineData("group_limit_reached", 10, 1)]
+    [InlineData("group_full", 0, 30)]
+    public async Task Accept_rejects_limits_without_event(
+        string code,
+        int userGroupCount,
+        int memberCount)
+    {
+        var invitation = GroupInvitation.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Now);
+        var context = CreateAcceptContext(
+            invitation,
+            userGroupCount: userGroupCount,
+            memberCount: memberCount);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            context.Sut.ExecuteAsync(invitation.Id, CancellationToken.None));
+
+        Assert.Equal(code, exception.Code);
+        Assert.Empty(context.Dispatcher.Events);
     }
 
     [Fact]
@@ -268,6 +332,30 @@ public sealed class GroupInvitationUseCaseTests
             new ListReceivedInvitationsUseCase(access, invitations, time));
     }
 
+    private static AcceptContext CreateAcceptContext(
+        GroupInvitation invitation,
+        TimeProvider? clock = null,
+        int userGroupCount = 0,
+        int memberCount = 1)
+    {
+        var invitations = new FakeInvitations { Pending = invitation };
+        var members = new FakeMembers { MemberCount = memberCount };
+        var groups = new FakeGroups { ActiveGroupCount = userGroupCount };
+        var unitOfWork = new FakeUnitOfWork();
+        var dispatcher = new FakeEventDispatcher();
+        var sut = new AcceptGroupInvitationUseCase(
+            new FakeCurrentUser(invitation.InvitedUserId, authenticated: true),
+            invitations,
+            members,
+            unitOfWork,
+            new GroupAcceptanceServices(
+                groups,
+                dispatcher,
+                clock ?? new FixedTimeProvider(Now),
+                new GroupLimitsOptions()));
+        return new AcceptContext(sut, unitOfWork, members, dispatcher);
+    }
+
     private sealed record Context(
         Guid GroupId,
         Guid LeaderId,
@@ -281,6 +369,12 @@ public sealed class GroupInvitationUseCaseTests
         ListSentInvitationsUseCase ListSent,
         ListReceivedInvitationsUseCase ListReceived);
 
+    private sealed record AcceptContext(
+        AcceptGroupInvitationUseCase Sut,
+        FakeUnitOfWork UnitOfWork,
+        FakeMembers Members,
+        FakeEventDispatcher Dispatcher);
+
     private sealed class FakeCurrentUser(Guid userId, bool authenticated) : ICurrentUser
     {
         public Guid UserId { get; } = userId;
@@ -290,8 +384,9 @@ public sealed class GroupInvitationUseCaseTests
     private sealed class FakeGroups : IGroupRepository
     {
         public Group? Group { get; init; }
+        public int ActiveGroupCount { get; init; }
         public Task<int> CountActiveOwnedGroupsAsync(Guid userId, CancellationToken cancellationToken) =>
-            Task.FromResult(0);
+            Task.FromResult(ActiveGroupCount);
         public Task AddAsync(Group group, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task UpdateAsync(Group group, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task<Group?> FindVisibleToUserAsync(Guid groupId, Guid userId, CancellationToken cancellationToken) =>
@@ -306,6 +401,7 @@ public sealed class GroupInvitationUseCaseTests
         public GroupMember? TargetMember { get; set; }
         public int MemberCount { get; set; } = 1;
         public int LockCallCount { get; private set; }
+        public List<GroupMember> Added { get; } = [];
         public Task<IReadOnlyList<GroupMemberResponse>> ListMembersAsync(Guid groupId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<GroupMemberResponse>>([]);
         public Task<GroupMember?> FindMemberAsync(Guid groupId, Guid userId, CancellationToken cancellationToken) =>
@@ -317,7 +413,11 @@ public sealed class GroupInvitationUseCaseTests
             LockCallCount++;
             return Task.CompletedTask;
         }
-        public Task AddAsync(GroupMember member, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task AddAsync(GroupMember member, CancellationToken cancellationToken)
+        {
+            Added.Add(member);
+            return Task.CompletedTask;
+        }
         public Task RemoveAsync(GroupMember member, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
@@ -336,6 +436,8 @@ public sealed class GroupInvitationUseCaseTests
             Pending = invitation;
             return Task.CompletedTask;
         }
+        public Task UpdateAsync(GroupInvitation invitation, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
         public Task<IReadOnlyList<GroupInvitationResponse>> ListSentAsync(Guid groupId, CancellationToken cancellationToken)
         {
             ListedSentGroupId = groupId;
@@ -372,9 +474,31 @@ public sealed class GroupInvitationUseCaseTests
 
     private sealed class FakeUnitOfWork : IUnitOfWork
     {
+        public int TransactionCallCount { get; private set; }
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
-        public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) =>
+        public async Task ExecuteInTransactionAsync(
+            Func<CancellationToken, Task> action,
+            CancellationToken cancellationToken = default)
+        {
+            TransactionCallCount++;
             await action(cancellationToken);
+        }
+    }
+
+    private sealed class FakeEventDispatcher : IEventDispatcher
+    {
+        public List<GroupMemberJoined> Events { get; } = [];
+        public GroupMemberJoined? PublishedEvent => Events.LastOrDefault();
+
+        public Task PublishAsync<TEvent>(TEvent domainEvent, CancellationToken cancellationToken)
+        {
+            if (domainEvent is GroupMemberJoined joined)
+            {
+                Events.Add(joined);
+            }
+
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

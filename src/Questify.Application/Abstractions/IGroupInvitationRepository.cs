@@ -34,6 +34,8 @@ public interface IGroupInvitationRepository
         Guid invitedUserId,
         CancellationToken cancellationToken);
 
+    Task UpdateAsync(GroupInvitation invitation, CancellationToken cancellationToken);
+
     Task<bool> ExistsPendingAsync(
         Guid groupId,
         Guid invitedUserId,

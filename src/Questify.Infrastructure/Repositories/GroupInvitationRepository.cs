@@ -15,6 +15,13 @@ public sealed class GroupInvitationRepository(QuestifyDbContext dbContext) : IGr
         return dbContext.GroupInvitations.AddAsync(invitation, cancellationToken).AsTask();
     }
 
+    public Task UpdateAsync(GroupInvitation invitation, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(invitation);
+        dbContext.GroupInvitations.Update(invitation);
+        return Task.CompletedTask;
+    }
+
     public async Task<IReadOnlyList<GroupInvitationResponse>> ListSentAsync(
         Guid groupId,
         CancellationToken cancellationToken) =>

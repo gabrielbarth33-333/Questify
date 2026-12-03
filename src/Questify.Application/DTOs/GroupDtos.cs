@@ -34,3 +34,5 @@ public sealed record GroupInvitationResponse(
     DateTime CreatedAt,
     DateTime ExpiresAt,
     DateTime? RespondedAt);
+
+public sealed record AcceptGroupInvitationResponse(InvitationStatus Status);
