@@ -66,13 +66,13 @@ public sealed class GroupInvitationRepository(QuestifyDbContext dbContext) : IGr
                    invitation.RespondedAt))
             .ToListAsync(cancellationToken);
 
-    public Task<GroupInvitation?> FindPendingForUpdateAsync(
+    public Task<GroupInvitation?> FindForUpdateAsync(
         Guid invitationId,
         Guid invitedUserId,
         CancellationToken cancellationToken) =>
         dbContext.GroupInvitations
             .FromSqlInterpolated(
-                $"SELECT invitation.* FROM \"group_invitations\" AS invitation WHERE invitation.\"id\" = {invitationId} AND invitation.\"invited_user_id\" = {invitedUserId} AND invitation.\"status\" = {"Pending"} FOR UPDATE")
+                $"SELECT invitation.* FROM \"group_invitations\" AS invitation WHERE invitation.\"id\" = {invitationId} AND invitation.\"invited_user_id\" = {invitedUserId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<Guid?> FindGroupIdAsync(
@@ -84,13 +84,13 @@ public sealed class GroupInvitationRepository(QuestifyDbContext dbContext) : IGr
             .Select(invitation => (Guid?)invitation.GroupId)
             .SingleOrDefaultAsync(cancellationToken);
 
-    public Task<GroupInvitation?> FindPendingForGroupForUpdateAsync(
+    public Task<GroupInvitation?> FindForGroupForUpdateAsync(
         Guid invitationId,
         Guid groupId,
         CancellationToken cancellationToken) =>
         dbContext.GroupInvitations
             .FromSqlInterpolated(
-                $"SELECT invitation.* FROM \"group_invitations\" AS invitation WHERE invitation.\"id\" = {invitationId} AND invitation.\"group_id\" = {groupId} AND invitation.\"status\" = {"Pending"} FOR UPDATE")
+                $"SELECT invitation.* FROM \"group_invitations\" AS invitation WHERE invitation.\"id\" = {invitationId} AND invitation.\"group_id\" = {groupId} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<GroupInvitation?> FindPendingForGroupAndUserForUpdateAsync(

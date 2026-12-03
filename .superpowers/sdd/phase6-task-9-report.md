@@ -134,3 +134,29 @@ código e os testes existentes.
   permanece documentada como HTTP 422 e alinhada ao middleware.
 
 Os cinco relatórios SDD modificados anteriormente foram preservados.
+
+## Correção do finding final da revisão r4
+
+- Os repositórios de convites agora carregam o convite por identidade e
+  autorização (`invitationId` + usuário convidado, ou `invitationId` +
+  grupo), com `FOR UPDATE`, sem filtrar `Pending` antes da decisão.
+- Aceite, recusa e cancelamento agora conseguem distinguir convite visível já
+  respondido/cancelado de convite não visível. O primeiro retorna HTTP 422 com
+  `invitation_not_pending`; o segundo continua retornando 404
+  `not_found`, sem expor convites de terceiros ou de grupos diferentes.
+- O aceite preserva a precedência de `invitation_expired` para convite
+  pendente expirado; convite já respondido retorna `invitation_not_pending`
+  mesmo quando sua data de expiração também passou.
+- Adicionado teste HTTP cobrindo aceite repetido, recusa repetida,
+  cancelamento repetido e cancelamento de convite já respondido, verificando
+  HTTP 422 e o código estável.
+
+## Validação do finding final
+
+- `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore`
+  — PASS: 575/575.
+- `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj
+  --no-restore` — PASS: 113/113, incluindo os cenários HTTP repetidos.
+- `dotnet build src\Questify.API\Questify.API.csproj --no-restore` — PASS:
+  0 avisos, 0 erros.
+- `git diff --check` — PASS.

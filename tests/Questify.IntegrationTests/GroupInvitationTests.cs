@@ -609,6 +609,59 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
             $"/api/v1/users/me/invitations/{declineId}/decline", null)).StatusCode);
     }
 
+    [Fact]
+    public async Task Repeated_or_already_responded_invitation_actions_return_not_pending()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "repeat-leader");
+        SetBearer(leaderClient, leader.Token);
+        var create = await leaderClient.PostAsJsonAsync(
+            "/api/v1/groups",
+            new { name = "Convites repetidos", description = (string?)null, timeZoneId = "UTC" });
+        using var group = await JsonDocument.ParseAsync(await create.Content.ReadAsStreamAsync());
+        var groupId = group.RootElement.GetProperty("id").GetGuid();
+
+        using var acceptedClient = factory.CreateClient();
+        var accepted = await RegisterAsync(acceptedClient, "repeat-accepted");
+        SetBearer(acceptedClient, accepted.Token);
+        await SendInvitationAsync(leaderClient, groupId, accepted.Username);
+        var acceptedInvitationId = await ReceivedInvitationIdAsync(acceptedClient);
+        Assert.Equal(HttpStatusCode.NoContent, (await acceptedClient.PostAsync(
+            $"/api/v1/users/me/invitations/{acceptedInvitationId}/accept", null)).StatusCode);
+        var repeatedAccept = await acceptedClient.PostAsync(
+            $"/api/v1/users/me/invitations/{acceptedInvitationId}/accept", null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, repeatedAccept.StatusCode);
+        Assert.Equal("invitation_not_pending", await ReadCodeAsync(repeatedAccept));
+
+        using var declinedClient = factory.CreateClient();
+        var declined = await RegisterAsync(declinedClient, "repeat-declined");
+        SetBearer(declinedClient, declined.Token);
+        await SendInvitationAsync(leaderClient, groupId, declined.Username);
+        var declinedInvitationId = await ReceivedInvitationIdAsync(declinedClient);
+        Assert.Equal(HttpStatusCode.NoContent, (await declinedClient.PostAsync(
+            $"/api/v1/users/me/invitations/{declinedInvitationId}/decline", null)).StatusCode);
+        var repeatedDecline = await declinedClient.PostAsync(
+            $"/api/v1/users/me/invitations/{declinedInvitationId}/decline", null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, repeatedDecline.StatusCode);
+        Assert.Equal("invitation_not_pending", await ReadCodeAsync(repeatedDecline));
+
+        using var cancelledClient = factory.CreateClient();
+        var cancelled = await RegisterAsync(cancelledClient, "repeat-cancelled");
+        SetBearer(cancelledClient, cancelled.Token);
+        await SendInvitationAsync(leaderClient, groupId, cancelled.Username);
+        var cancelledInvitationId = await ReceivedInvitationIdAsync(cancelledClient);
+        var cancelPath = $"/api/v1/groups/{groupId}/invitations/{cancelledInvitationId}/cancel";
+        Assert.Equal(HttpStatusCode.NoContent, (await leaderClient.PostAsync(cancelPath, null)).StatusCode);
+        var repeatedCancel = await leaderClient.PostAsync(cancelPath, null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, repeatedCancel.StatusCode);
+        Assert.Equal("invitation_not_pending", await ReadCodeAsync(repeatedCancel));
+
+        var cancelResponded = await leaderClient.PostAsync(
+            $"/api/v1/groups/{groupId}/invitations/{declinedInvitationId}/cancel", null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, cancelResponded.StatusCode);
+        Assert.Equal("invitation_not_pending", await ReadCodeAsync(cancelResponded));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(null)]
@@ -723,6 +776,24 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
 
     private static void SetBearer(HttpClient client, string token) =>
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+    private static async Task SendInvitationAsync(
+        HttpClient leaderClient,
+        Guid groupId,
+        string username)
+    {
+        var response = await leaderClient.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/invitations",
+            new { usernameOrEmail = username });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    private static async Task<Guid> ReceivedInvitationIdAsync(HttpClient client)
+    {
+        using var json = await JsonDocument.ParseAsync(
+            await (await client.GetAsync("/api/v1/users/me/invitations")).Content.ReadAsStreamAsync());
+        return json.RootElement.EnumerateArray().Single().GetProperty("id").GetGuid();
+    }
 
     private static async Task<string?> ReadCodeAsync(HttpResponseMessage response)
     {

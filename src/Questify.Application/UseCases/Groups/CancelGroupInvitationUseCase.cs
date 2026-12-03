@@ -27,7 +27,7 @@ public sealed class CancelGroupInvitationUseCase(
                 throw new NotFoundException("not_found", "Recurso não encontrado");
             }
 
-            var invitation = await invitationRepository.FindPendingForGroupForUpdateAsync(
+            var invitation = await invitationRepository.FindForGroupForUpdateAsync(
                 invitationId,
                 groupId,
                 token);

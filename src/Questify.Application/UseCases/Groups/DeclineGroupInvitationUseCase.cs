@@ -33,7 +33,7 @@ public sealed class DeclineGroupInvitationUseCase(
                 throw new NotFoundException("not_found", "Recurso não encontrado");
             }
 
-            var invitation = await invitationRepository.FindPendingForUpdateAsync(
+            var invitation = await invitationRepository.FindForUpdateAsync(
                 invitationId,
                 userId,
                 token);

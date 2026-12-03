@@ -29,6 +29,8 @@ public sealed class GroupInvitation
 
     public DateTime? RespondedAt { get; private set; }
 
+    public bool IsPending => Status == InvitationStatus.Pending;
+
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "Factory signature is defined by the phase-6 domain contract.")]
     public static GroupInvitation Create(
         Guid groupId,

@@ -51,7 +51,7 @@ public sealed class AcceptGroupInvitationUseCase(
                     throw new NotFoundException("not_found", "Recurso não encontrado.");
                 }
 
-                var invitation = await invitationRepository.FindPendingForUpdateAsync(
+                var invitation = await invitationRepository.FindForUpdateAsync(
                     invitationId,
                     userId,
                     token);
@@ -68,10 +68,7 @@ public sealed class AcceptGroupInvitationUseCase(
                         "O convite foi alterado por outra operação.");
                 }
 
-                if (invitation.IsExpired(now))
-                {
-                    throw new ConflictException("invitation_expired", "O convite expirou.");
-                }
+                EnsureInvitationCanBeAccepted(invitation, now);
 
                 if (await memberRepository.FindMemberAsync(invitation.GroupId, userId, token)
                     is not null)
@@ -131,6 +128,23 @@ public sealed class AcceptGroupInvitationUseCase(
             throw new ConflictException(
                 "group_full",
                 "O grupo atingiu o limite de membros.");
+        }
+    }
+
+    private static void EnsureInvitationCanBeAccepted(
+        GroupInvitation invitation,
+        DateTimeOffset now)
+    {
+        if (!invitation.IsPending)
+        {
+            throw new ConflictException(
+                "invitation_not_pending",
+                "O convite não está pendente.");
+        }
+
+        if (invitation.IsExpired(now))
+        {
+            throw new ConflictException("invitation_expired", "O convite expirou.");
         }
     }
 }

@@ -19,7 +19,7 @@ public interface IGroupInvitationRepository
         DateTime now,
         CancellationToken cancellationToken);
 
-    Task<GroupInvitation?> FindPendingForUpdateAsync(
+    Task<GroupInvitation?> FindForUpdateAsync(
         Guid invitationId,
         Guid invitedUserId,
         CancellationToken cancellationToken);
@@ -28,7 +28,7 @@ public interface IGroupInvitationRepository
         Guid invitationId,
         CancellationToken cancellationToken);
 
-    Task<GroupInvitation?> FindPendingForGroupForUpdateAsync(
+    Task<GroupInvitation?> FindForGroupForUpdateAsync(
         Guid invitationId,
         Guid groupId,
         CancellationToken cancellationToken);
