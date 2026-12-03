@@ -117,7 +117,12 @@ public sealed class QualityRulesTests
             || method.DeclaringType == typeof(Questify.Domain.Entities.ActivityCompletion)
                 && method.Name == nameof(Questify.Domain.Entities.ActivityCompletion.Create)
             || method.DeclaringType == typeof(Questify.Domain.Entities.XpTransaction)
-                && method.Name == nameof(Questify.Domain.Entities.XpTransaction.CreateActivityCompletion);
+                && method.Name == nameof(Questify.Domain.Entities.XpTransaction.CreateActivityCompletion)
+            || method.DeclaringType == typeof(Questify.Domain.Entities.Group)
+                && method.Name is nameof(Questify.Domain.Entities.Group.Create)
+                    or nameof(Questify.Domain.Entities.Group.Update)
+            || method.DeclaringType == typeof(Questify.Domain.Entities.GroupInvitation)
+                && method.Name == nameof(Questify.Domain.Entities.GroupInvitation.Create);
     }
 
     private static bool IsApprovedActivityRepositoryQuery(MethodInfo method) =>
