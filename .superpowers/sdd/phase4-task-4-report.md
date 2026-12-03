@@ -72,6 +72,28 @@ CONCLUÍDA
 - `git diff --check`
   - **sem falhas de whitespace**
 
+## Cobertura HTTP adicional de conclusão
+
+- Preservado o teste de conclusão para atividade pertencente a outro usuário,
+  verificando HTTP 404 e código `not_found`.
+- Adicionado o teste para `activityId` inexistente, verificando HTTP 404 e
+  código `not_found`.
+- Ambos os cenários usam clientes autenticados isolados e não persistem
+  conclusões indevidas.
+
+### Validação desta cobertura
+
+- `dotnet test tests\Questify.IntegrationTests --filter FullyQualifiedName~ActivityCompletionTests --no-restore`
+  - **13 aprovados, 0 falhas**
+- `dotnet test tests\Questify.IntegrationTests --no-restore`
+  - **76 aprovados, 0 falhas**
+- `dotnet test tests\Questify.UnitTests --no-restore`
+  - **512 aprovados, 0 falhas**
+- `dotnet build src\Questify.API\Questify.API.csproj --no-restore`
+  - **0 avisos, 0 erros**
+- `git diff --check`
+  - **sem falhas de whitespace**
+
 Docker/PostgreSQL estava disponível; portanto, os testes de integração foram
 executados contra o container PostgreSQL real.
 

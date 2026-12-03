@@ -100,6 +100,19 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
     }
 
     [Fact]
+    public async Task Complete_UnknownActivity_ReturnsNotFound()
+    {
+        using var client = await CreateDirectlyAuthenticatedClientAsync();
+
+        var response = await client.PostAsync(
+            new Uri($"/api/v1/activities/{Guid.NewGuid()}/completions", UriKind.Relative),
+            content: null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
     public async Task Complete_WhenOccurrenceIsUnavailable_ReturnsUnprocessableEntity()
     {
         using var client = await CreateAuthenticatedClientAsync();
