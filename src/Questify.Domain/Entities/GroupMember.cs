@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Questify.Domain.Exceptions;
 using Questify.Domain.ValueObjects;
 
 namespace Questify.Domain.Entities;
@@ -20,23 +19,11 @@ public sealed class GroupMember
 
     public DateTime JoinedAt { get; private set; }
 
-    public DateTime? RemovedAt { get; private set; }
-
     public static GroupMember CreateLeader(Guid groupId, Guid userId, DateTimeOffset now) =>
         Create(groupId, userId, GroupRole.Leader, now);
 
     public static GroupMember CreateMember(Guid groupId, Guid userId, DateTimeOffset now) =>
         Create(groupId, userId, GroupRole.Member, now);
-
-    public void Remove(DateTimeOffset now)
-    {
-        if (Role == GroupRole.Leader)
-        {
-            throw new DomainException("leader_cannot_leave", "O líder não pode sair ou ser removido.");
-        }
-
-        RemovedAt ??= now.UtcDateTime;
-    }
 
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "Factory helper preserves the public phase-6 factory signatures.")]
     private static GroupMember Create(

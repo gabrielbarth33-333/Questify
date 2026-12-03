@@ -49,7 +49,7 @@ public sealed class GroupAccessService(
             currentUser.UserId,
             cancellationToken);
 
-        if (member is null || member.RemovedAt.HasValue)
+        if (member is null)
         {
             throw new ForbiddenException("forbidden", "Permissão insuficiente.");
         }

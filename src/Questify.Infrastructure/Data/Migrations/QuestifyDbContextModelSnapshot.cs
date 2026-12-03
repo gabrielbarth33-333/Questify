@@ -421,10 +421,6 @@ namespace Questify.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("joined_at");
 
-                    b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("removed_at");
-
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(10)

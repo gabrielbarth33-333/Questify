@@ -44,10 +44,12 @@ public sealed class GroupMemberTests : IClassFixture<QuestifyApiFactory>
         var unitOfWork = new UnitOfWork(dbContext);
         await unitOfWork.ExecuteInTransactionAsync(async cancellationToken =>
         {
-            member.Remove(DateTimeOffset.UtcNow);
             await repository.RemoveAsync(member, cancellationToken);
         });
 
+        var removedMembership = await dbContext.GroupMembers
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.GroupId == group.Id && item.UserId == user.Id);
         var persistedProgress = await dbContext.UserProgresses
             .AsNoTracking()
             .SingleAsync(item => item.UserId == user.Id);
@@ -57,6 +59,15 @@ public sealed class GroupMemberTests : IClassFixture<QuestifyApiFactory>
 
         Assert.Equal(125, persistedProgress.TotalXp);
         Assert.Equal(1, persistedProgress.CurrentStreak);
+        Assert.Null(removedMembership);
         Assert.Empty(visibleMembers);
+
+        dbContext.GroupMembers.Add(
+            GroupMember.CreateMember(group.Id, user.Id, DateTimeOffset.UtcNow));
+        await dbContext.SaveChangesAsync();
+
+        Assert.NotNull(await dbContext.GroupMembers
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.GroupId == group.Id && item.UserId == user.Id));
     }
 }

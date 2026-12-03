@@ -1,5 +1,4 @@
 using Questify.Domain.Entities;
-using Questify.Domain.Exceptions;
 using Questify.Domain.Events;
 using Questify.Domain.ValueObjects;
 using Xunit;
@@ -37,26 +36,6 @@ public sealed class GroupMemberTests
     {
         Assert.Throws<ArgumentException>(() => GroupMember.CreateLeader(Guid.Empty, Guid.NewGuid(), FixedNow));
         Assert.Throws<ArgumentException>(() => GroupMember.CreateMember(Guid.NewGuid(), Guid.Empty, FixedNow));
-    }
-
-    [Fact]
-    public void Leader_CannotBeRemoved()
-    {
-        var leader = GroupMember.CreateLeader(Guid.NewGuid(), Guid.NewGuid(), FixedNow);
-
-        var exception = Assert.Throws<DomainException>(() => leader.Remove(FixedNow.AddHours(1)));
-
-        Assert.Equal("leader_cannot_leave", exception.Code);
-    }
-
-    [Fact]
-    public void Member_CanBeRemoved()
-    {
-        var member = GroupMember.CreateMember(Guid.NewGuid(), Guid.NewGuid(), FixedNow);
-
-        member.Remove(FixedNow.AddHours(1));
-
-        Assert.Equal(FixedNow.AddHours(1).UtcDateTime, member.RemovedAt);
     }
 
     [Fact]

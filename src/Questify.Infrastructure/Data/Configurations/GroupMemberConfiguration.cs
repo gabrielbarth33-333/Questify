@@ -19,9 +19,6 @@ public sealed class GroupMemberConfiguration : IEntityTypeConfiguration<GroupMem
         builder.Property(member => member.JoinedAt)
             .HasColumnType("timestamp with time zone")
             .IsRequired();
-        builder.Property(member => member.RemovedAt)
-            .HasColumnType("timestamp with time zone");
-
         builder.HasIndex(member => new { member.GroupId, member.Role })
             .IsUnique()
             .HasFilter("\"role\" = 'Leader'");

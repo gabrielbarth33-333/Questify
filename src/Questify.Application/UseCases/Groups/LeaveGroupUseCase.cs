@@ -22,11 +22,7 @@ public sealed class LeaveGroupUseCase(
         }
 
         await unitOfWork.ExecuteInTransactionAsync(
-            token =>
-            {
-                member.Remove(DateTimeOffset.UtcNow);
-                return memberRepository.RemoveAsync(member, token);
-            },
+            token => memberRepository.RemoveAsync(member, token),
             cancellationToken);
     }
 }

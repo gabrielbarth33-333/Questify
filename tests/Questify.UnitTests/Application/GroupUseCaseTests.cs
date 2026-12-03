@@ -165,15 +165,13 @@ public sealed class GroupUseCaseTests
     }
 
     [Fact]
-    public async Task Removed_member_cannot_access_group()
+    public async Task Non_member_cannot_access_group()
     {
-        var member = GroupMember.CreateMember(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow);
-        member.Remove(DateTimeOffset.UtcNow);
         var sut = CreateAccessService(
-            memberRepository: new FakeGroupMemberRepository { Member = member });
+            memberRepository: new FakeGroupMemberRepository { Member = null });
 
         var exception = await Assert.ThrowsAsync<ForbiddenException>(() =>
-            sut.RequireMemberAsync(member.GroupId, CancellationToken.None));
+            sut.RequireMemberAsync(Guid.NewGuid(), CancellationToken.None));
 
         Assert.Equal("forbidden", exception.Code);
     }
@@ -272,7 +270,6 @@ public sealed class GroupUseCaseTests
         await new RemoveGroupMemberUseCase(access, members, unitOfWork)
             .ExecuteAsync(group.Id, target.UserId, CancellationToken.None);
 
-        Assert.NotNull(target.RemovedAt);
         Assert.Equal(1, unitOfWork.TransactionCallCount);
         Assert.Equal(1, members.RemoveCallCount);
     }

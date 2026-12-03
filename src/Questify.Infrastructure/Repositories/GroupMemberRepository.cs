@@ -13,7 +13,7 @@ public sealed class GroupMemberRepository(QuestifyDbContext dbContext) : IGroupM
         CancellationToken cancellationToken) =>
         await (from member in dbContext.GroupMembers.AsNoTracking()
                join user in dbContext.Users.AsNoTracking() on member.UserId equals user.Id
-               where member.GroupId == groupId && member.RemovedAt == null
+               where member.GroupId == groupId
                orderby member.JoinedAt
                select new GroupMemberResponse(
                    user.Id,
@@ -36,7 +36,7 @@ public sealed class GroupMemberRepository(QuestifyDbContext dbContext) : IGroupM
     public Task<int> CountMembersAsync(Guid groupId, CancellationToken cancellationToken) =>
         dbContext.GroupMembers
             .AsNoTracking()
-            .CountAsync(member => member.GroupId == groupId && member.RemovedAt == null, cancellationToken);
+            .CountAsync(member => member.GroupId == groupId, cancellationToken);
 
     public Task AddAsync(GroupMember member, CancellationToken cancellationToken)
     {
@@ -47,7 +47,7 @@ public sealed class GroupMemberRepository(QuestifyDbContext dbContext) : IGroupM
     public Task RemoveAsync(GroupMember member, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(member);
-        dbContext.GroupMembers.Update(member);
+        dbContext.GroupMembers.Remove(member);
         return Task.CompletedTask;
     }
 }

@@ -24,7 +24,6 @@ public sealed class GroupRepository(QuestifyDbContext dbContext) : IGroupReposit
         return await (from groupEntity in dbContext.Groups
          join member in dbContext.GroupMembers on groupEntity.Id equals member.GroupId
          where member.UserId == userId
-             && member.RemovedAt == null
              && groupEntity.ArchivedAt == null
          select groupEntity).CountAsync(cancellationToken);
     }
@@ -51,8 +50,7 @@ public sealed class GroupRepository(QuestifyDbContext dbContext) : IGroupReposit
                 && group.ArchivedAt == null
                 && dbContext.GroupMembers.Any(member =>
                     member.GroupId == group.Id
-                    && member.UserId == userId
-                    && member.RemovedAt == null))
+                    && member.UserId == userId))
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<GroupResponse>> ListVisibleAsync(
@@ -64,10 +62,8 @@ public sealed class GroupRepository(QuestifyDbContext dbContext) : IGroupReposit
                join leader in dbContext.GroupMembers.AsNoTracking()
                    on member.GroupId equals leader.GroupId
                where member.UserId == userId
-                   && member.RemovedAt == null
                    && groupEntity.ArchivedAt == null
                    && leader.Role == GroupRole.Leader
-                   && leader.RemovedAt == null
                select new GroupResponse(
                    groupEntity.Id,
                    groupEntity.Name,

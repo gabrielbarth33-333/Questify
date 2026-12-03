@@ -21,7 +21,7 @@ public sealed class RemoveGroupMemberUseCase(
             userId,
             cancellationToken);
 
-        if (member is null || member.RemovedAt.HasValue)
+        if (member is null)
         {
             throw new NotFoundException("not_found", "Recurso não encontrado");
         }
@@ -34,11 +34,7 @@ public sealed class RemoveGroupMemberUseCase(
         }
 
         await unitOfWork.ExecuteInTransactionAsync(
-            token =>
-            {
-                member.Remove(DateTimeOffset.UtcNow);
-                return memberRepository.RemoveAsync(member, token);
-            },
+            token => memberRepository.RemoveAsync(member, token),
             cancellationToken);
     }
 }
