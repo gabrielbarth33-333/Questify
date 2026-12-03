@@ -130,6 +130,96 @@ public sealed class GroupInvitationUseCaseTests
         Assert.Equal(InvitationStatus.Cancelled, context.Invitations.Pending.Status);
     }
 
+    [Fact]
+    public async Task List_sent_requires_leader_and_returns_repository_projection()
+    {
+        var context = CreateContext();
+        var expected = InvitationResponse(context.GroupId, context.Target!.Id, "target");
+        context.Invitations.Sent = [expected];
+
+        var result = await context.ListSent.ExecuteAsync(
+            context.GroupId,
+            CancellationToken.None);
+
+        Assert.Equal([expected], result);
+        Assert.Equal(context.GroupId, context.Invitations.ListedSentGroupId);
+    }
+
+    [Fact]
+    public async Task List_sent_rejects_regular_member()
+    {
+        var context = CreateContext(leader: false);
+
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(() =>
+            context.ListSent.ExecuteAsync(context.GroupId, CancellationToken.None));
+
+        Assert.Equal("forbidden", exception.Code);
+    }
+
+    [Fact]
+    public async Task List_received_requires_authentication_and_is_isolated_to_current_user()
+    {
+        var context = CreateContext();
+        var expected = InvitationResponse(context.GroupId, context.CurrentUserId, "current");
+        context.Invitations.Received = [expected];
+
+        var result = await context.ListReceived.ExecuteAsync(CancellationToken.None);
+
+        Assert.Equal([expected], result);
+        Assert.Equal(context.CurrentUserId, context.Invitations.ListedReceivedUserId);
+        Assert.Equal(Now.UtcDateTime, context.Invitations.ListedReceivedAt);
+
+        var unauthenticated = CreateContext(authenticated: false);
+        await Assert.ThrowsAsync<UnauthorizedException>(() =>
+            unauthenticated.ListReceived.ExecuteAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Cancel_rejects_invitation_from_another_group()
+    {
+        var context = CreateContext();
+        context.Invitations.Pending = GroupInvitation.Create(
+            Guid.NewGuid(), context.Target!.Id, context.LeaderId, Now);
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+            context.Cancel.ExecuteAsync(
+                context.GroupId,
+                context.Invitations.Pending.Id,
+                CancellationToken.None));
+
+        Assert.Equal("not_found", exception.Code);
+    }
+
+    [Fact]
+    public async Task Decline_rejects_invitation_for_another_user()
+    {
+        var context = CreateContext();
+        context.Invitations.Pending = GroupInvitation.Create(
+            context.GroupId, Guid.NewGuid(), context.LeaderId, Now);
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+            context.Decline.ExecuteAsync(
+                context.Invitations.Pending.Id,
+                CancellationToken.None));
+
+        Assert.Equal("not_found", exception.Code);
+    }
+
+    private static GroupInvitationResponse InvitationResponse(
+        Guid groupId,
+        Guid invitedUserId,
+        string username) =>
+        new(
+            Guid.NewGuid(),
+            groupId,
+            "Group",
+            invitedUserId,
+            username,
+            InvitationStatus.Pending,
+            Now.UtcDateTime,
+            Now.UtcDateTime.AddDays(7),
+            null);
+
     private static Context CreateContext(
         bool authenticated = true,
         bool leader = true,
@@ -173,7 +263,9 @@ public sealed class GroupInvitationUseCaseTests
             invitations,
             new SendGroupInvitationUseCase(access, invitations, members, unitOfWork, services),
             new CancelGroupInvitationUseCase(access, invitations, unitOfWork, time),
-            new DeclineGroupInvitationUseCase(access, invitations, unitOfWork, time));
+            new DeclineGroupInvitationUseCase(access, invitations, unitOfWork, time),
+            new ListSentInvitationsUseCase(access, invitations),
+            new ListReceivedInvitationsUseCase(access, invitations, time));
     }
 
     private sealed record Context(
@@ -185,7 +277,9 @@ public sealed class GroupInvitationUseCaseTests
         FakeInvitations Invitations,
         SendGroupInvitationUseCase Sut,
         CancelGroupInvitationUseCase Cancel,
-        DeclineGroupInvitationUseCase Decline);
+        DeclineGroupInvitationUseCase Decline,
+        ListSentInvitationsUseCase ListSent,
+        ListReceivedInvitationsUseCase ListReceived);
 
     private sealed class FakeCurrentUser(Guid userId, bool authenticated) : ICurrentUser
     {
@@ -231,16 +325,28 @@ public sealed class GroupInvitationUseCaseTests
     {
         public GroupInvitation? Pending { get; set; }
         public List<GroupInvitation> Added { get; } = [];
+        public IReadOnlyList<GroupInvitationResponse> Sent { get; set; } = [];
+        public IReadOnlyList<GroupInvitationResponse> Received { get; set; } = [];
+        public Guid ListedSentGroupId { get; private set; }
+        public Guid ListedReceivedUserId { get; private set; }
+        public DateTime ListedReceivedAt { get; private set; }
         public Task AddAsync(GroupInvitation invitation, CancellationToken cancellationToken)
         {
             Added.Add(invitation);
             Pending = invitation;
             return Task.CompletedTask;
         }
-        public Task<IReadOnlyList<GroupInvitationResponse>> ListSentAsync(Guid groupId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<GroupInvitationResponse>>([]);
-        public Task<IReadOnlyList<GroupInvitationResponse>> ListReceivedAsync(Guid userId, DateTime now, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<GroupInvitationResponse>>([]);
+        public Task<IReadOnlyList<GroupInvitationResponse>> ListSentAsync(Guid groupId, CancellationToken cancellationToken)
+        {
+            ListedSentGroupId = groupId;
+            return Task.FromResult(Sent);
+        }
+        public Task<IReadOnlyList<GroupInvitationResponse>> ListReceivedAsync(Guid userId, DateTime now, CancellationToken cancellationToken)
+        {
+            ListedReceivedUserId = userId;
+            ListedReceivedAt = now;
+            return Task.FromResult(Received);
+        }
         public Task<GroupInvitation?> FindPendingForUpdateAsync(Guid invitationId, Guid invitedUserId, CancellationToken cancellationToken) =>
             Task.FromResult(Pending is { Id: var id } invitation && id == invitationId && invitation.InvitedUserId == invitedUserId ? Pending : null);
         public Task<GroupInvitation?> FindPendingForGroupForUpdateAsync(Guid invitationId, Guid groupId, CancellationToken cancellationToken) =>

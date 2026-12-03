@@ -40,15 +40,20 @@
 
 ## Validação da correção
 
-- `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter "FullyQualifiedName~GroupInvitationUseCaseTests|FullyQualifiedName~UnitOfWorkConflictClassifierTests"` — PASS, 12 testes.
-- `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore` — PASS.
-- `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --no-restore --filter FullyQualifiedName~GroupInvitationTests` — PASS, 1 teste.
+- `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~GroupInvitationUseCaseTests` — PASS, 14 testes.
+- `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --no-restore --filter FullyQualifiedName~GroupInvitationTests` — PASS, 6 testes PostgreSQL.
+- `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore` — PASS, 570 testes.
+- `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --no-restore` — PASS, 89 testes.
 - `dotnet build --no-restore` — PASS.
 - `git diff --check` — PASS esperado; os avisos de conversão LF/CRLF dos relatórios SDD preexistentes permanecem.
 
-## Limitações
+## Cobertura adicionada nesta re-revisão
 
-- O checkout ainda não possui controllers/rotas HTTP de grupos/convites; portanto o teste de
-  integração cobre o fluxo PostgreSQL/repositório disponível, não chamadas HTTP.
-- O teste de concorrência end-to-end depende dos endpoints ausentes; a serialização é coberta pelo
-  advisory lock e pela classificação do índice no código e por testes unitários.
+- Unitários: autorização de líder/membro para listagem enviada, autenticação e isolamento do
+  usuário na listagem recebida, preservação da projeção, além de cancelamento por grupo incorreto
+  e recusa por usuário incorreto.
+- PostgreSQL: envio pelo use case, projeção/isolamento das consultas de enviados e recebidos,
+  reenvio após expiração, limite de 30 membros, violação da constraint de duplicidade,
+  cancelamento, recusa e rejeição de usuário/grupo incorretos.
+- Concorrência: o teste de integração verifica que `pg_advisory_xact_lock` serializa o lock do
+  grupo; não há endpoints HTTP de convites nesta fase (controllers são da Task 8).
