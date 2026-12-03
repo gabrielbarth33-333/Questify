@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Questify.Application.Abstractions;
 using Questify.Application.DTOs;
 using Questify.Application.Exceptions;
+using Questify.Application.Validators;
 using Questify.Domain.Entities;
 using Questify.Domain.Events;
 
@@ -9,6 +10,8 @@ namespace Questify.Application.UseCases.Groups;
 
 [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
     Justification = "Use case dependencies are explicit by design.")]
+[SuppressMessage("Major Code Smell", "S138:Methods should not be too long",
+    Justification = "The group creation workflow keeps validation and persistence in one application operation.")]
 public sealed class CreateGroupUseCase(
     ICurrentUser currentUser,
     IGroupRepository groupRepository,
@@ -20,7 +23,12 @@ public sealed class CreateGroupUseCase(
         CreateGroupCommand command,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(command);
+        if (command is null)
+        {
+            throw new ValidationException("validation_error", "Payload inválido.");
+        }
+
+        ValidateCommand(command);
         var userId = RequireAuthenticatedUser();
         if (await services.UserRepository.FindByIdAsync(userId, cancellationToken) is null)
         {
@@ -61,4 +69,10 @@ public sealed class CreateGroupUseCase(
         !currentUser.IsAuthenticated || currentUser.UserId == Guid.Empty
             ? throw new UnauthorizedException("unauthorized", "Autenticação obrigatória.")
             : currentUser.UserId;
+
+    private static void ValidateCommand(CreateGroupCommand command) =>
+        GroupRequestValidator.ValidateGroup(
+            command.Name,
+            command.Description,
+            command.TimeZoneId);
 }

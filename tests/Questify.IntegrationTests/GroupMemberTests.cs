@@ -135,6 +135,77 @@ public sealed class GroupMemberTests : IClassFixture<QuestifyApiFactory>
             $"/api/v1/groups/{groupId}/members")).StatusCode);
     }
 
+    [Fact]
+    public async Task Archive_then_remove_member_returns_not_found_without_removing_membership()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "arc-remove-lead");
+        SetBearer(leaderClient, leader.Token);
+        var groupResponse = await leaderClient.PostAsJsonAsync(
+            "/api/v1/groups",
+            new { name = "Archive remove", description = (string?)null, timeZoneId = "UTC" });
+        using var group = await JsonDocument.ParseAsync(await groupResponse.Content.ReadAsStreamAsync());
+        var groupId = group.RootElement.GetProperty("id").GetGuid();
+
+        using var memberClient = factory.CreateClient();
+        var member = await RegisterAsync(memberClient, "arc-remove-memb");
+        SetBearer(memberClient, member.Token);
+        Assert.Equal(HttpStatusCode.NoContent, (await leaderClient.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/invitations",
+            new { usernameOrEmail = member.Username })).StatusCode);
+        using var invitations = await JsonDocument.ParseAsync(
+            await (await memberClient.GetAsync("/api/v1/users/me/invitations")).Content.ReadAsStreamAsync());
+        var invitationId = invitations.RootElement.EnumerateArray().Single().GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await memberClient.PostAsync($"/api/v1/users/me/invitations/{invitationId}/accept", null)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await leaderClient.PostAsync($"/api/v1/groups/{groupId}/archive", null)).StatusCode);
+        var remove = await leaderClient.DeleteAsync(
+            $"/api/v1/groups/{groupId}/members/{member.UserId}");
+
+        Assert.Equal(HttpStatusCode.NotFound, remove.StatusCode);
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        Assert.True(await dbContext.GroupMembers.AnyAsync(item =>
+            item.GroupId == groupId && item.UserId == member.UserId));
+    }
+
+    [Fact]
+    public async Task Archive_then_leave_returns_not_found_without_removing_membership()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "arc-leave-lead");
+        SetBearer(leaderClient, leader.Token);
+        var groupResponse = await leaderClient.PostAsJsonAsync(
+            "/api/v1/groups",
+            new { name = "Archive leave", description = (string?)null, timeZoneId = "UTC" });
+        using var group = await JsonDocument.ParseAsync(await groupResponse.Content.ReadAsStreamAsync());
+        var groupId = group.RootElement.GetProperty("id").GetGuid();
+
+        using var memberClient = factory.CreateClient();
+        var member = await RegisterAsync(memberClient, "arc-leave-memb");
+        SetBearer(memberClient, member.Token);
+        Assert.Equal(HttpStatusCode.NoContent, (await leaderClient.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/invitations",
+            new { usernameOrEmail = member.Username })).StatusCode);
+        using var invitations = await JsonDocument.ParseAsync(
+            await (await memberClient.GetAsync("/api/v1/users/me/invitations")).Content.ReadAsStreamAsync());
+        var invitationId = invitations.RootElement.EnumerateArray().Single().GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await memberClient.PostAsync($"/api/v1/users/me/invitations/{invitationId}/accept", null)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await leaderClient.PostAsync($"/api/v1/groups/{groupId}/archive", null)).StatusCode);
+        var leave = await memberClient.PostAsync($"/api/v1/groups/{groupId}/leave", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, leave.StatusCode);
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        Assert.True(await dbContext.GroupMembers.AnyAsync(item =>
+            item.GroupId == groupId && item.UserId == member.UserId));
+    }
+
     private static async Task<RegisteredUser> RegisterAsync(HttpClient client, string prefix)
     {
         var suffix = Guid.NewGuid().ToString("N")[..10];

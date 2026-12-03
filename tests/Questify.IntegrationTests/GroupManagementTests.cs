@@ -78,6 +78,49 @@ public sealed class GroupManagementTests : IClassFixture<QuestifyApiFactory>
     }
 
     [Theory]
+    [InlineData("ab", "UTC")]
+    [InlineData("Estudos", "Invalid/TimeZone")]
+    public async Task Create_group_with_invalid_payload_returns_validation_error(
+        string name,
+        string timeZoneId)
+    {
+        using var client = _factory.CreateClient();
+        var user = await RegisterAsync(client, "g-invalid-create");
+        SetBearer(client, user.AccessToken);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/groups",
+            new { name, description = (string?)null, timeZoneId });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("validation_error", await ReadCodeAsync(response));
+    }
+
+    [Theory]
+    [InlineData("ab", "UTC")]
+    [InlineData("Estudos", "Invalid/TimeZone")]
+    public async Task Update_group_with_invalid_payload_returns_validation_error(
+        string name,
+        string timeZoneId)
+    {
+        using var client = _factory.CreateClient();
+        var user = await RegisterAsync(client, "g-invalid-update");
+        SetBearer(client, user.AccessToken);
+        var create = await client.PostAsJsonAsync(
+            "/api/v1/groups",
+            new { name = "Estudos", description = (string?)null, timeZoneId = "UTC" });
+        using var created = await JsonDocument.ParseAsync(await create.Content.ReadAsStreamAsync());
+        var groupId = created.RootElement.GetProperty("id").GetGuid();
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/v1/groups/{groupId}",
+            new { name, description = (string?)null, timeZoneId });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("validation_error", await ReadCodeAsync(response));
+    }
+
+    [Theory]
     [InlineData("GET", "/api/v1/groups")]
     [InlineData("POST", "/api/v1/groups")]
     public async Task Group_endpoints_without_authentication_return_401(string method, string route)
@@ -112,6 +155,12 @@ public sealed class GroupManagementTests : IClassFixture<QuestifyApiFactory>
 
     private static void SetBearer(HttpClient client, string token) =>
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+    private static async Task<string?> ReadCodeAsync(HttpResponseMessage response)
+    {
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        return json.RootElement.GetProperty("code").GetString();
+    }
 
     private sealed record RegisteredUser(string AccessToken);
 }

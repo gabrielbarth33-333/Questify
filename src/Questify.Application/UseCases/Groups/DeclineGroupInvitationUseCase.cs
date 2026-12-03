@@ -11,7 +11,8 @@ public sealed class DeclineGroupInvitationUseCase(
     GroupAccessService accessService,
     IGroupInvitationRepository invitationRepository,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    GroupInvitationMutationServices services)
 {
     public async Task ExecuteAsync(
         Guid invitationId,
@@ -20,6 +21,18 @@ public sealed class DeclineGroupInvitationUseCase(
         var userId = accessService.RequireAuthenticatedUser();
         await unitOfWork.ExecuteInTransactionAsync(async token =>
         {
+            var groupId = await invitationRepository.FindGroupIdAsync(invitationId, token);
+            if (groupId is null)
+            {
+                throw new NotFoundException("not_found", "Recurso não encontrado");
+            }
+
+            await services.MemberRepository.LockGroupAsync(groupId.Value, token);
+            if (await services.GroupRepository.FindActiveByIdAsync(groupId.Value, token) is null)
+            {
+                throw new NotFoundException("not_found", "Recurso não encontrado");
+            }
+
             var invitation = await invitationRepository.FindPendingForUpdateAsync(
                 invitationId,
                 userId,

@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using Questify.Application.Abstractions;
 using Questify.Application.DTOs;
+using Questify.Application.Exceptions;
+using Questify.Application.Validators;
 
 namespace Questify.Application.UseCases.Groups;
 
@@ -18,7 +20,12 @@ public sealed class UpdateGroupUseCase(
         UpdateGroupCommand command,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(command);
+        if (command is null)
+        {
+            throw new ValidationException("validation_error", "Payload inválido.");
+        }
+
+        ValidateCommand(command);
         GroupResponse? response = null;
         await unitOfWork.ExecuteInTransactionAsync(
             async token =>
@@ -45,4 +52,10 @@ public sealed class UpdateGroupUseCase(
 
         return response!;
     }
+
+    private static void ValidateCommand(UpdateGroupCommand command) =>
+        GroupRequestValidator.ValidateGroup(
+            command.Name,
+            command.Description,
+            command.TimeZoneId);
 }

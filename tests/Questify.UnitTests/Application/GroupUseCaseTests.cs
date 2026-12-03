@@ -230,7 +230,7 @@ public sealed class GroupUseCaseTests
         Assert.Equal(
             operation == "remove" ? "cannot_remove_leader" : "leader_cannot_leave",
             exception.Code);
-        Assert.Equal(0, unitOfWork.TransactionCallCount);
+        Assert.Equal(1, unitOfWork.TransactionCallCount);
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public sealed class GroupUseCaseTests
                 .ExecuteAsync(group.Id, Guid.NewGuid(), CancellationToken.None));
 
         Assert.Equal("forbidden", exception.Code);
-        Assert.Equal(0, unitOfWork.TransactionCallCount);
+        Assert.Equal(1, unitOfWork.TransactionCallCount);
     }
 
     [Fact]

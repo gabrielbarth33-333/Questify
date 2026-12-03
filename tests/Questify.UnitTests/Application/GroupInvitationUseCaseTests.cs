@@ -311,9 +311,10 @@ public sealed class GroupInvitationUseCaseTests
         };
         var invitations = new FakeInvitations();
         var users = new FakeUsers { Target = targetExists ? target : null };
+        var groups = new FakeGroups { Group = group };
         var access = new GroupAccessService(
             new FakeCurrentUser(currentUserId, authenticated),
-            new FakeGroups { Group = group },
+            groups,
             members);
         var time = new FixedTimeProvider(Now);
         var services = new GroupInvitationServices(users, time, new GroupLimitsOptions());
@@ -326,8 +327,12 @@ public sealed class GroupInvitationUseCaseTests
             members,
             invitations,
             new SendGroupInvitationUseCase(access, invitations, members, unitOfWork, services),
-            new CancelGroupInvitationUseCase(access, invitations, unitOfWork, time),
-            new DeclineGroupInvitationUseCase(access, invitations, unitOfWork, time),
+            new CancelGroupInvitationUseCase(
+                access, invitations, unitOfWork, time,
+                new GroupInvitationMutationServices(groups, members)),
+            new DeclineGroupInvitationUseCase(
+                access, invitations, unitOfWork, time,
+                new GroupInvitationMutationServices(groups, members)),
             new ListSentInvitationsUseCase(access, invitations),
             new ListReceivedInvitationsUseCase(access, invitations, time));
     }

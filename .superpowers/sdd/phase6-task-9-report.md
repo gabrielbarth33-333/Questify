@@ -87,7 +87,43 @@ futuras; atividades de grupo não foram incluídas.
 
 ## Self-review
 
-As alterações estão restritas aos documentos de especificação relacionados e a
-este relatório; os relatórios SDD previamente modificados foram preservados.
-Rotas, payloads, limites, índices, expiração, transação, autorização e
-publicação pós-commit foram conferidos contra o código e os testes existentes.
+As alterações de documentação permanecem restritas aos documentos de
+especificação relacionados e a este relatório; os relatórios SDD previamente
+modificados foram preservados. Rotas, payloads, limites, índices, expiração,
+transação, autorização e publicação pós-commit foram conferidos contra o
+código e os testes existentes.
+
+## Correções do review amplo r2
+
+- Adicionada validação de Application/API para criação e atualização de grupo:
+  nome entre 3 e 60 caracteres, descrição até 500 caracteres e timezone
+  reconhecido. O envio de convite rejeita `usernameOrEmail` nulo ou vazio.
+  Todas essas falhas usam `ValidationException("validation_error", ...)`;
+  controllers também tratam body nulo sem deixar `ArgumentNullException` chegar
+  ao middleware.
+- Adicionados testes HTTP para create/update inválidos e envio de convite com
+  valor vazio/nulo, confirmando HTTP 400 e `validation_error`.
+- Cancelamento e recusa de convite agora obtêm o advisory lock comum do grupo
+  dentro da transação, recarregam/revalidam o grupo ativo e só então bloqueiam
+  ou alteram o convite.
+- Remoção e saída de integrante agora obtêm o mesmo lock dentro da transação,
+  recarregam/revalidam autorização e associação, preservando a proteção do
+  líder e a remoção física/histórico de progresso.
+- Adicionados cenários HTTP/PostgreSQL archive→cancel, archive→decline,
+  archive→remove e archive→leave; todos retornam 404 e deixam o estado
+  persistido inalterado.
+- Atualizado `phase6-task-3-brief.md` para
+  `CountActiveMembershipsAsync`, eliminando a orientação histórica conflitante.
+
+## Validação desta rodada
+
+- `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore`
+  — PASS: 575/575.
+- `dotnet test tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --no-restore`
+  — PASS: 112/112.
+- `dotnet build src\Questify.API\Questify.API.csproj --no-restore`
+  — PASS: 0 avisos, 0 erros.
+- `git diff --check` — PASS; somente avisos normais de conversão LF/CRLF em
+  relatórios SDD preexistentes.
+
+Os cinco relatórios SDD modificados anteriormente foram preservados.

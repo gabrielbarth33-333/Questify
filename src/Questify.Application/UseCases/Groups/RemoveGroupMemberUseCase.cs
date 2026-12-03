@@ -14,27 +14,27 @@ public sealed class RemoveGroupMemberUseCase(
         Guid userId,
         CancellationToken cancellationToken)
     {
-        await accessService.RequireLeaderAsync(groupId, cancellationToken);
-
-        var member = await memberRepository.FindMemberAsync(
-            groupId,
-            userId,
-            cancellationToken);
-
-        if (member is null)
-        {
-            throw new NotFoundException("not_found", "Recurso não encontrado");
-        }
-
-        if (member.Role == GroupRole.Leader)
-        {
-            throw new ConflictException(
-                "cannot_remove_leader",
-                "O líder não pode ser removido.");
-        }
-
         await unitOfWork.ExecuteInTransactionAsync(
-            token => memberRepository.RemoveAsync(member, token),
+            async token =>
+            {
+                await memberRepository.LockGroupAsync(groupId, token);
+                await accessService.RequireLeaderAsync(groupId, token);
+
+                var member = await memberRepository.FindMemberAsync(groupId, userId, token);
+                if (member is null)
+                {
+                    throw new NotFoundException("not_found", "Recurso não encontrado");
+                }
+
+                if (member.Role == GroupRole.Leader)
+                {
+                    throw new ConflictException(
+                        "cannot_remove_leader",
+                        "O líder não pode ser removido.");
+                }
+
+                await memberRepository.RemoveAsync(member, token);
+            },
             cancellationToken);
     }
 }

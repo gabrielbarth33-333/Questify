@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Questify.API.Contracts.Groups;
 using ApplicationDtos = Questify.Application.DTOs;
+using Questify.Application.Exceptions;
 using Questify.Application.UseCases.Groups;
 
 namespace Questify.API.Controllers;
@@ -27,9 +28,15 @@ public sealed class GroupsController(
         [FromBody] CreateGroupRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        if (request is null)
+        {
+            throw new ValidationException("validation_error", "Payload inválido.");
+        }
         var result = await writes.CreateAsync(
-            new ApplicationDtos.CreateGroupCommand(request.Name, request.Description, request.TimeZoneId),
+            new ApplicationDtos.CreateGroupCommand(
+                request.Name ?? string.Empty,
+                request.Description,
+                request.TimeZoneId ?? string.Empty),
             cancellationToken);
         var response = Map(result);
         return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
@@ -61,10 +68,16 @@ public sealed class GroupsController(
         [FromBody] UpdateGroupRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        if (request is null)
+        {
+            throw new ValidationException("validation_error", "Payload inválido.");
+        }
         var result = await writes.UpdateAsync(
             id,
-            new ApplicationDtos.UpdateGroupCommand(request.Name, request.Description, request.TimeZoneId),
+            new ApplicationDtos.UpdateGroupCommand(
+                request.Name ?? string.Empty,
+                request.Description,
+                request.TimeZoneId ?? string.Empty),
             cancellationToken);
         return Ok(Map(result));
     }
@@ -129,9 +142,14 @@ public sealed class GroupsController(
         [FromBody] SendInvitationRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        if (request is null)
+        {
+            throw new ValidationException("validation_error", "Payload inválido.");
+        }
         await invitations.SendAsync(
-            new ApplicationDtos.SendGroupInvitationCommand(id, request.UsernameOrEmail),
+            new ApplicationDtos.SendGroupInvitationCommand(
+                id,
+                request.UsernameOrEmail ?? string.Empty),
             cancellationToken);
         return NoContent();
     }

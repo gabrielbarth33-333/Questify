@@ -326,12 +326,18 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
             CreateAccess(dbContext, seed.Leader.Id),
             repository,
             new UnitOfWork(dbContext),
-            factory.Clock);
+            factory.Clock,
+            new GroupInvitationMutationServices(
+                new GroupRepository(dbContext),
+                new GroupMemberRepository(dbContext)));
         var decline = new DeclineGroupInvitationUseCase(
             CreateAccess(dbContext, seed.Other.Id),
             repository,
             new UnitOfWork(dbContext),
-            factory.Clock);
+            factory.Clock,
+            new GroupInvitationMutationServices(
+                new GroupRepository(dbContext),
+                new GroupMemberRepository(dbContext)));
 
         await Assert.ThrowsAsync<NotFoundException>(() =>
             cancel.ExecuteAsync(Guid.NewGuid(), invite.Id, CancellationToken.None));
@@ -340,7 +346,11 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
                 CreateAccess(dbContext, seed.Leader.Id),
                 repository,
                 new UnitOfWork(dbContext),
-                factory.Clock).ExecuteAsync(invite.Id, CancellationToken.None));
+                factory.Clock,
+                new GroupInvitationMutationServices(
+                    new GroupRepository(dbContext),
+                    new GroupMemberRepository(dbContext)))
+                .ExecuteAsync(invite.Id, CancellationToken.None));
 
         await cancel.ExecuteAsync(seed.Group.Id, invite.Id, CancellationToken.None);
         await decline.ExecuteAsync(declineInvite.Id, CancellationToken.None);
@@ -597,6 +607,99 @@ public sealed class GroupInvitationTests : IClassFixture<QuestifyApiFactory>
         var declineId = declineJson.RootElement.EnumerateArray().Single().GetProperty("id").GetGuid();
         Assert.Equal(HttpStatusCode.NoContent, (await targetClient.PostAsync(
             $"/api/v1/users/me/invitations/{declineId}/decline", null)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task Send_invitation_with_empty_username_or_email_returns_validation_error(
+        string? usernameOrEmail)
+    {
+        using var client = factory.CreateClient();
+        var leader = await RegisterAsync(client, "inv-invalid");
+        SetBearer(client, leader.Token);
+        var create = await client.PostAsJsonAsync(
+            "/api/v1/groups",
+            new { name = "Convites inválidos", description = (string?)null, timeZoneId = "UTC" });
+        using var group = await JsonDocument.ParseAsync(await create.Content.ReadAsStreamAsync());
+        var groupId = group.RootElement.GetProperty("id").GetGuid();
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/invitations",
+            new { usernameOrEmail });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("validation_error", await ReadCodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Archive_then_cancel_invitation_returns_not_found_without_mutating_invitation()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "arc-cancel-lead");
+        SetBearer(leaderClient, leader.Token);
+        var create = await leaderClient.PostAsJsonAsync(
+            "/api/v1/groups",
+            new { name = "Archive cancel", description = (string?)null, timeZoneId = "UTC" });
+        using var group = await JsonDocument.ParseAsync(await create.Content.ReadAsStreamAsync());
+        var groupId = group.RootElement.GetProperty("id").GetGuid();
+
+        using var targetClient = factory.CreateClient();
+        var target = await RegisterAsync(targetClient, "arc-cancel-target");
+        SetBearer(targetClient, target.Token);
+        Assert.Equal(HttpStatusCode.NoContent, (await leaderClient.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/invitations",
+            new { usernameOrEmail = target.Username })).StatusCode);
+        using var received = await JsonDocument.ParseAsync(
+            await (await targetClient.GetAsync("/api/v1/users/me/invitations")).Content.ReadAsStreamAsync());
+        var invitationId = received.RootElement.EnumerateArray().Single().GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await leaderClient.PostAsync($"/api/v1/groups/{groupId}/archive", null)).StatusCode);
+        var cancel = await leaderClient.PostAsync(
+            $"/api/v1/groups/{groupId}/invitations/{invitationId}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, cancel.StatusCode);
+        await using var verify = CreateDbContext();
+        Assert.Equal(
+            InvitationStatus.Pending,
+            await verify.GroupInvitations.Where(item => item.Id == invitationId)
+                .Select(item => item.Status).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Archive_then_decline_invitation_returns_not_found_without_mutating_invitation()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "arc-decline-lead");
+        SetBearer(leaderClient, leader.Token);
+        var create = await leaderClient.PostAsJsonAsync(
+            "/api/v1/groups",
+            new { name = "Archive decline", description = (string?)null, timeZoneId = "UTC" });
+        using var group = await JsonDocument.ParseAsync(await create.Content.ReadAsStreamAsync());
+        var groupId = group.RootElement.GetProperty("id").GetGuid();
+
+        using var targetClient = factory.CreateClient();
+        var target = await RegisterAsync(targetClient, "arc-decline-target");
+        SetBearer(targetClient, target.Token);
+        Assert.Equal(HttpStatusCode.NoContent, (await leaderClient.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/invitations",
+            new { usernameOrEmail = target.Username })).StatusCode);
+        using var received = await JsonDocument.ParseAsync(
+            await (await targetClient.GetAsync("/api/v1/users/me/invitations")).Content.ReadAsStreamAsync());
+        var invitationId = received.RootElement.EnumerateArray().Single().GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await leaderClient.PostAsync($"/api/v1/groups/{groupId}/archive", null)).StatusCode);
+        var decline = await targetClient.PostAsync(
+            $"/api/v1/users/me/invitations/{invitationId}/decline", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, decline.StatusCode);
+        await using var verify = CreateDbContext();
+        Assert.Equal(
+            InvitationStatus.Pending,
+            await verify.GroupInvitations.Where(item => item.Id == invitationId)
+                .Select(item => item.Status).SingleAsync());
     }
 
     private static async Task<RegisteredUser> RegisterAsync(HttpClient client, string prefix)

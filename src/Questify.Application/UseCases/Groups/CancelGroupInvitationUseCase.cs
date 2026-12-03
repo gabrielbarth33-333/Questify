@@ -10,16 +10,23 @@ public sealed class CancelGroupInvitationUseCase(
     GroupAccessService accessService,
     IGroupInvitationRepository invitationRepository,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    GroupInvitationMutationServices services)
 {
     public async Task ExecuteAsync(
         Guid groupId,
         Guid invitationId,
         CancellationToken cancellationToken)
     {
-        await accessService.RequireLeaderAsync(groupId, cancellationToken);
         await unitOfWork.ExecuteInTransactionAsync(async token =>
         {
+            await services.MemberRepository.LockGroupAsync(groupId, token);
+            await accessService.RequireLeaderAsync(groupId, token);
+            if (await services.GroupRepository.FindActiveByIdAsync(groupId, token) is null)
+            {
+                throw new NotFoundException("not_found", "Recurso não encontrado");
+            }
+
             var invitation = await invitationRepository.FindPendingForGroupForUpdateAsync(
                 invitationId,
                 groupId,

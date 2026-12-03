@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Questify.Application.Abstractions;
 using Questify.Application.DTOs;
 using Questify.Application.Exceptions;
+using Questify.Application.Validators;
 using Questify.Domain.Entities;
 
 namespace Questify.Application.UseCases.Groups;
@@ -21,7 +22,13 @@ public sealed class SendGroupInvitationUseCase(
         SendGroupInvitationCommand command,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(command);
+        if (command is null)
+        {
+            throw new ValidationException("validation_error", "Payload inválido.");
+        }
+
+        var usernameOrEmail = GroupRequestValidator.NormalizeUsernameOrEmail(
+            command.UsernameOrEmail);
         var now = services.TimeProvider.GetUtcNow();
         await unitOfWork.ExecuteInTransactionAsync(
             async token =>
@@ -29,7 +36,7 @@ public sealed class SendGroupInvitationUseCase(
                 await memberRepository.LockGroupAsync(command.GroupId, token);
                 var leader = await accessService.RequireLeaderAsync(command.GroupId, token);
                 var target = await services.UserRepository.FindByLoginAsync(
-                    command.UsernameOrEmail.Trim(),
+                    usernameOrEmail,
                     token);
 
                 if (target is null)

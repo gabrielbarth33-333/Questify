@@ -13,16 +13,20 @@ public sealed class LeaveGroupUseCase(
         Guid groupId,
         CancellationToken cancellationToken)
     {
-        var member = await accessService.RequireMemberAsync(groupId, cancellationToken);
-        if (member.Role == GroupRole.Leader)
-        {
-            throw new ConflictException(
-                "leader_cannot_leave",
-                "O líder não pode sair do grupo.");
-        }
-
         await unitOfWork.ExecuteInTransactionAsync(
-            token => memberRepository.RemoveAsync(member, token),
+            async token =>
+            {
+                await memberRepository.LockGroupAsync(groupId, token);
+                var member = await accessService.RequireMemberAsync(groupId, token);
+                if (member.Role == GroupRole.Leader)
+                {
+                    throw new ConflictException(
+                        "leader_cannot_leave",
+                        "O líder não pode sair do grupo.");
+                }
+
+                await memberRepository.RemoveAsync(member, token);
+            },
             cancellationToken);
     }
 }
