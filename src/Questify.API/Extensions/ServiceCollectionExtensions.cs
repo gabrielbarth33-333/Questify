@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
     public const string CorsPolicyName = "questify-default";
     public const string AuthRateLimitPolicy = "auth";
     public const string AiEvaluationRateLimitPolicy = "ai-evaluation";
+    public const string TestRateLimitPartitionHeader = "X-Test-RateLimit-Partition";
     private const string ProblemJsonContentType = "application/problem+json";
     private const string TraceIdItemKey = "traceId";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -58,7 +59,7 @@ public static class ServiceCollectionExtensions
         ConfigureApiBehavior(services);
         ConfigureAuthorization(services);
         ConfigureCors(services, configuration);
-        ConfigureRateLimiting(services);
+        ConfigureRateLimiting(services, environment);
         ConfigureSwagger(services, environment);
 
         return services;
@@ -138,7 +139,7 @@ public static class ServiceCollectionExtensions
         });
     }
 
-    private static void ConfigureRateLimiting(IServiceCollection services)
+    private static void ConfigureRateLimiting(IServiceCollection services, IHostEnvironment environment)
     {
         services.AddRateLimiter(options =>
         {
@@ -147,7 +148,7 @@ public static class ServiceCollectionExtensions
 
             options.AddPolicy(AuthRateLimitPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "global",
+                    partitionKey: ResolveAuthPartitionKey(context, environment),
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 10,
@@ -169,6 +170,18 @@ public static class ServiceCollectionExtensions
                         AutoReplenishment = true
                     }));
         });
+    }
+
+    private static string ResolveAuthPartitionKey(HttpContext context, IHostEnvironment environment)
+    {
+        if (environment.IsEnvironment("IntegrationTests")
+            && context.Request.Headers.TryGetValue(TestRateLimitPartitionHeader, out var partition)
+            && !string.IsNullOrWhiteSpace(partition))
+        {
+            return $"test:{partition}";
+        }
+
+        return $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "global"}";
     }
 
     private static async ValueTask OnRateLimitRejected(OnRejectedContext context, CancellationToken cancellationToken)

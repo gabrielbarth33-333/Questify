@@ -246,6 +246,21 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
         Assert.False(disposableLimiter.AttemptAcquire(1).IsAcquired);
     }
 
+    [Fact]
+    public void AuthRateLimitPolicy_UsesTestPartitionHeaderInIntegrationEnvironment()
+    {
+        var services = new ServiceCollection();
+        var environment = new TestHostEnvironment { EnvironmentName = "IntegrationTests" };
+        services.AddQuestifyApiServices(CreateValidConfiguration(), environment);
+        using var provider = services.BuildServiceProvider();
+
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = IPAddress.Parse("127.0.0.1");
+        context.Request.Headers["X-Test-RateLimit-Partition"] = "client-a";
+
+        Assert.Equal("test:client-a", InvokeAuthPartitionResolver(context, environment));
+    }
+
     [Theory]
     [InlineData("appsettings.json")]
     [InlineData("appsettings.Development.json")]
@@ -334,6 +349,16 @@ public sealed class HealthTests : IClassFixture<QuestifyApiFactory>
 
         Assert.NotNull(resolver);
         return resolver!.Invoke(null, new object[] { context }) as string;
+    }
+
+    private static string? InvokeAuthPartitionResolver(HttpContext context, IHostEnvironment environment)
+    {
+        var resolver = typeof(ServiceCollectionExtensions).GetMethod(
+            "ResolveAuthPartitionKey",
+            BindingFlags.Static | BindingFlags.NonPublic);
+
+        Assert.NotNull(resolver);
+        return resolver!.Invoke(null, new object[] { context, environment }) as string;
     }
 
     private static object InvokeRateLimitPolicy(RateLimiterOptions options, string policyName, HttpContext context)
@@ -481,6 +506,15 @@ public sealed class QuestifyApiFactory : WebApplicationFactory<Program>, IAsyncL
                     serviceProvider.GetRequiredService<CompletionRepository>(),
                     CancellationProbe));
         });
+    }
+
+    protected override void ConfigureClient(HttpClient client)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add(
+            ServiceCollectionExtensions.TestRateLimitPartitionHeader,
+            Guid.NewGuid().ToString("N"));
     }
 
     protected override void Dispose(bool disposing)
