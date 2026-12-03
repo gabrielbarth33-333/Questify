@@ -47,7 +47,7 @@ Task 5 (Fase 4): complete (commits e277f51..082fa9e, review clean)
 Task 6 (Fase 4): complete (commits 082fa9e..477648c, review clean after pagination and DateOnly boundary fixes)
 Task 7 (Fase 4): complete (commits 477648c..f93bf79, review clean)
 
-Task 8 (Fase 4): complete (commits `f93bf79..498c11f`, review clean; 512 unit
+Task 8 (Fase 4): complete (commits `f93bf79..d03e7de`, review clean; 512 unit
 tests and 77 integration tests passed; solution build passed with 0
 warnings/errors; idempotent migration script generated; diff check clean).
 The EF design-time host emitted the accepted warning that `Jwt:Secret` was not
@@ -57,3 +57,5 @@ The ledger invariant is covered by
 traceability report distinguishes Task 8's direct files from the accumulated
 phase diff and records the corrective commits. No secrets or changes to the
 four pre-existing modified SDD reports were made.
+Phase 4: complete (broad final review approved at HEAD `d03e7de`; no
+Critical/Important findings).
