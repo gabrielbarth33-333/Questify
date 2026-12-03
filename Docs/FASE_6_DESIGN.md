@@ -43,8 +43,8 @@ Fora do escopo desta fase:
 Windows reconhecido pelo runtime, validado e convertido pela aplicação,
 timestamps e `ArchivedAt`. A validação/conversão de fuso existente é mantida.
 O contrato de usuário permanece mais restritivo quando aplicável: o
-`time_zone_id` de usuário continua aceitando somente IDs IANA suportados pelo
-runtime. Grupo arquivado fica inacessível às operações normais e não aceita
+`time_zone_id` de usuário aceita IDs IANA ou Windows reconhecidos pelo
+runtime/conversão existente. Grupo arquivado fica inacessível às operações normais e não aceita
 novos convites ou integrantes.
 
 O criador é persistido como integrante com papel `Leader` na mesma transação

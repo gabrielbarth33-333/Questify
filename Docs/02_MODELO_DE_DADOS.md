@@ -69,7 +69,7 @@ Rótulos PT-BR de categoria (para documentação/UI futura): Estudos, Saúde, Tr
 | `username` | varchar(30) | NOT NULL, **UNIQUE**, armazenado em minúsculas, `CHECK (username ~ '^[a-z0-9_.]{3,30}$')` |
 | `display_name` | varchar(60) | NOT NULL |
 | `password_hash` | varchar(200) | NOT NULL |
-| `time_zone_id` | varchar(64) | NOT NULL, default `'America/Sao_Paulo'` (ID IANA suportado pelo runtime e validado na aplicação) |
+| `time_zone_id` | varchar(64) | NOT NULL, default `'America/Sao_Paulo'` (ID IANA ou Windows reconhecido pelo runtime/conversão existente e validado na aplicação) |
 | `created_at` | timestamptz | NOT NULL |
 | `updated_at` | timestamptz | NOT NULL |
 
@@ -93,7 +93,7 @@ Criada junto com o usuário (1:1).
 |---|---|---|
 | `id` | uuid | PK |
 | `owner_user_id` | uuid | NOT NULL, FK → `users(id)` |
-| `group_id` | uuid | NULL, FK → `groups(id)` |
+| `group_id` | uuid | NULL, sem FK nesta fase; coluna reservada para a Fase 7 |
 | `created_by_user_id` | uuid | NOT NULL, FK → `users(id)` (auditoria; em atividade de grupo é o líder) |
 | `title` | varchar(100) | NOT NULL, `CHECK (char_length(trim(title)) >= 3)` |
 | `description` | varchar(1000) | NULL |
@@ -129,12 +129,14 @@ CHECK (
 CHECK (recurrence_type <> 'None' OR recurrence_end_date IS NULL)
 ```
 
-**Índices:** `(owner_user_id, status)`, `(group_id, status)`.
+**Índices:** `(owner_user_id, status)`, `(group_id, status)`; o índice de
+`group_id` também é reservado para a futura Fase 7.
 
 Na migração vigente, `owner_user_id` é obrigatório e `group_id` permanece
-nulo/reservado para fases futuras; portanto as rotas entregues na Fase 4
-persistem somente atividades pessoais. O `CHECK` de dono exclusivo permanece
-no modelo para impedir qualquer combinação inválida.
+nulo/reservado para a Fase 7, sem FK para `groups` neste momento; portanto as
+rotas entregues na Fase 4 persistem somente atividades pessoais. A FK será
+adicionada quando atividades de grupo entrarem no escopo. O `CHECK` de dono
+exclusivo permanece no modelo para impedir qualquer combinação inválida.
 
 ### 4.4 `activity_evaluations`
 
