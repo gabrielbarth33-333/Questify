@@ -69,7 +69,7 @@ Rótulos PT-BR de categoria (para documentação/UI futura): Estudos, Saúde, Tr
 | `username` | varchar(30) | NOT NULL, **UNIQUE**, armazenado em minúsculas, `CHECK (username ~ '^[a-z0-9_.]{3,30}$')` |
 | `display_name` | varchar(60) | NOT NULL |
 | `password_hash` | varchar(200) | NOT NULL |
-| `time_zone_id` | varchar(64) | NOT NULL, default `'America/Sao_Paulo'` (ID IANA ou Windows reconhecido pelo runtime/conversão existente e validado na aplicação) |
+| `time_zone_id` | varchar(64) | NOT NULL, default `'America/Sao_Paulo'` (somente ID IANA reconhecido pelo runtime e validado na aplicação) |
 | `created_at` | timestamptz | NOT NULL |
 | `updated_at` | timestamptz | NOT NULL |
 
