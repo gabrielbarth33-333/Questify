@@ -12,6 +12,7 @@ SDD pré-existentes já modificados.
 - `Docs/02_MODELO_DE_DADOS.md`
 - `Docs/03_REGRAS_DE_DOMINIO.md`
 - `Docs/04_API.md`
+- `Docs/FASE_4_IMPLEMENTATION_PLAN.md`
 - `Docs/06_PLANO_DE_IMPLEMENTACAO.md`
 - `Docs/RELATORIO_FASE_4.md`
 - `.superpowers/sdd/progress.md`
@@ -57,7 +58,7 @@ hoje como `Pending`.
 2. `dotnet build --no-restore` — sucesso; 0 avisos, 0 erros.
 3. `dotnet test tests\Questify.UnitTests --no-restore` — 512 aprovados,
    0 falhas, 0 ignorados.
-4. `dotnet test tests\Questify.IntegrationTests --no-restore` — 75 aprovados,
+4. `dotnet test tests\Questify.IntegrationTests --no-restore` — 76 aprovados,
    0 falhas, 0 ignorados.
 5. `dotnet ef migrations script --idempotent --no-build
    --project src\Questify.Infrastructure
@@ -71,9 +72,6 @@ hoje como `Pending`.
   `Jwt:Secret must be configured with at least 32 bytes` ao tentar carregar
   os serviços da aplicação; continuou pelo fallback do contexto e gerou o
   script idempotente completo. Nenhum segredo foi adicionado.
-- O SDK instalado aceitou `dotnet build --no-restore` diretamente; não houve
-  necessidade de fallback por projeto. A execução real terminou sem avisos ou
-  erros de compilação.
 - PostgreSQL não foi alterado pela Task 8; a evidência desta etapa é a
   geração do script e as suítes de teste já executadas no ambiente.
 - A Fase 4 permanece deliberadamente pessoal: grupos, conquistas, ranking e
@@ -84,3 +82,5 @@ hoje como `Pending`.
 - `4825280` — `docs(phase-4): document completion, history and agenda delivery`
 - `207edc5` — `docs(phase-4): record task 8 validation ledger`
 - `bd5a14b` — `fix(phase-4): align occurrence error contract`
+- `10a8004` — `fix: validate occurrence intervals as bad requests`
+- `9d76f63` — `docs(phase-4): close final task 8 findings`

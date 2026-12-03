@@ -45,11 +45,11 @@ ocorrências e agenda retornam arrays 200; históricos retornam o envelope
 | Duplicidade sequencial retorna 409 | `ActivityCompletionTests` |
 | 20 chamadas concorrentes produzem uma conclusão e uma transação | `ActivityCompletionTests` |
 | Teto diário registra conclusão com XP zero e mantém streak | `CompleteOccurrenceUseCaseTests` e `ActivityCompletionTests` |
-| Arquivada retorna 409 `activity_archived`; estrangeira/ausente retorna 404 `not_found` | `ActivityCompletionTests` (contrato HTTP); `CompleteOccurrenceUseCaseTests` cobre os códigos internos |
+| Arquivada retorna 409 `activity_archived`; conclusão de atividade estrangeira ou inexistente retorna 404 `not_found`; activity inexistente em occurrences retorna 404 `not_found` | `Complete_ArchivedActivity_ReturnsConflict`, `Complete_ForeignActivity_ReturnsNotFound`, `Complete_UnknownActivity_ReturnsNotFound` e `Occurrences_WhenActivityIsMissing_ReturnsNotFound`; `CompleteOccurrenceUseCaseTests` cobre os códigos internos |
 | Hoje e `completedOnLocalDate` usam o fuso do usuário | `ActivityCompletionTests` e testes de virada com `FakeTimeProvider` |
 | Progresso e ledger são atualizados atomicamente; a unicidade impede duplicação de XP | `CompleteOccurrenceUseCaseTests` e `ActivityCompletionTests`; não há teste de integração que faça uma soma independente do ledger |
 | Snapshots permanecem estáveis após edição | `HistoryAndAgendaTests` |
-| Ocorrências são calculadas sem persistência; intervalo inválido retorna 400 com código específico, ausência retorna lista vazia e atividade invisível retorna 404 | `OccurrenceResolverTests` e `ActivityCompletionTests` |
+| Ocorrências são calculadas sem persistência; intervalo inválido retorna 400 com código específico, ausência retorna lista vazia e atividade invisível retorna 404 | `Occurrences_ReturnCompletedStatusAndRejectInvalidRanges`, `Occurrences_WhenNoOccurrenceExists_ReturnsEmptyList` e `Occurrences_WhenActivityIsMissing_ReturnsNotFound`; `OccurrenceResolverTests` cobre o domínio |
 | Progresso expõe XP, nível e streak efetivo | `UserProfileTests` e `CurrentUserUseCaseTests` |
 | Históricos têm filtros, paginação, ordenação e limites | `HistoryUseCaseTests` e `HistoryAndAgendaTests` |
 | Agenda expõe `Pending`, `Completed`, `Upcoming` e `Missed`, incluindo única atrasada como `Pending` hoje após a correção da Task 7 | `HistoryAndAgendaTests`; `AgendaTests` cobre a matriz do resolvedor |

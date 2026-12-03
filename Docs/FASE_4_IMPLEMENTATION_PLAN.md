@@ -442,7 +442,7 @@ Expected: FAIL with 404 because the routes are not registered.
 
 - [ ] **Step 3: Add controller actions and error metadata**
 
-The completion action must not bind a body. It calls `CompleteOccurrenceUseCase.ExecuteAsync(new CompleteOccurrenceCommand(id), cancellationToken)` and returns `CreatedAtAction` or `Created`. Add response metadata for 201, 401, 404, 409 and 422. The occurrence action validates query dates and returns 400 for malformed dates and 422 for an interval above 31 days.
+The completion action must not bind a body. It calls `CompleteOccurrenceUseCase.ExecuteAsync(new CompleteOccurrenceCommand(id), cancellationToken)` and returns `CreatedAtAction` or `Created`. Add response metadata for 201, 401, 404, 409 and 422. The occurrence action validates query dates and returns 400 with `invalid_date` for malformed dates and 400 with `invalid_occurrence_interval` for inverted or over-31-day intervals.
 
 - [ ] **Step 4: Register dependencies**
 
