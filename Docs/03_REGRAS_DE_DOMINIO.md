@@ -215,7 +215,10 @@ else:                                                        streakEfetivo = cur
 
 Qualquer conclusão (inclusive com `xp_awarded = 0`) conta para o streak. O dia é sempre a data local do usuário no momento da conclusão.
 
-## 6. Ranking de grupo (D-04, RN-19, RN-30, RN-31)
+## 6. Ranking de grupo (futuro)
+
+Ranking não faz parte da implementação da Fase 6 e permanece reservado para
+uma fase futura.
 
 ### Períodos
 
@@ -247,7 +250,10 @@ Para cada integrante atual do grupo, considerando conclusões com `completed_at`
 
 `position` segue a regra de "ranking de competição": integrantes com `xp`, `completions` e momento da última conclusão **idênticos** (inclusive quem não pontuou) compartilham a mesma posição (1, 2, 2, 4…).
 
-## 7. Conquistas (D-12, RN-23)
+## 7. Conquistas (futuro)
+
+Conquistas não fazem parte da implementação da Fase 6 e permanecem reservadas
+para uma fase futura.
 
 Catálogo fixo (seed em `02_MODELO_DE_DADOS.md`). Cada conquista é uma
 implementação de `IAchievementCriterion` com os eventos que a disparam. A
@@ -312,7 +318,7 @@ Ao desbloquear: insere `user_achievements`, insere `xp_transactions` (`Achieveme
 
 1. Líder envia convite por `usernameOrEmail` (usuário precisa existir) → cria `Pending` com validade de 7 dias.
 2. Rejeitar se: o alvo já é integrante (`already_member`), já existe convite pendente (`invitation_already_pending`), grupo cheio (`group_full`), grupo arquivado.
-3. Convidado aceita: convite deve estar `Pending` e não expirado; verificar `MaxGroupsPerUser` (`group_limit_reached`) e `MaxMembersPerGroup`; criar `group_members` (`Member`) e disparar `GroupMemberJoined`.
+3. Convidado aceita: convite deve estar `Pending` e não expirado; verificar `MaxGroupsPerUser` (`group_limit_reached`) e `MaxMembersPerGroup`; criar `group_members` (`Member`) e publicar `GroupMemberJoined` somente após o commit.
 4. Recusar: status `Declined`. Líder pode cancelar: `Cancelled`.
 5. Convite expirado: aceitar/recusar retorna `invitation_expired` (422).
 
@@ -320,7 +326,10 @@ Ao desbloquear: insere `user_achievements`, insere `xp_transactions` (`Achieveme
 
 - Líder remove outro integrante → apaga a linha de `group_members`; XP e conclusões do removido permanecem.
 - Integrante comum pode sair (`leave`). O **líder não pode sair** (`leader_cannot_leave`, 422) — pode arquivar o grupo.
-- Arquivar grupo: define `archived_at`; atividades de grupo deixam de aparecer na agenda; o grupo some das listagens e responde 404.
+- Arquivar grupo: define `archived_at`; o grupo some das listagens e responde 404.
+
+Na implementação entregue, grupos não possuem atividades próprias. O evento
+`GroupMemberJoined` não possui handler de recompensa nesta fase.
 
 ### 8.6 Implementação entregue na Fase 4
 

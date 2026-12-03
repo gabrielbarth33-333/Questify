@@ -2,9 +2,8 @@
 
 ## Status
 
-Design aprovado para a primeira entrega. A implementação seguirá fatias
-verticais, mantendo as Fases 5 (conquistas) e 8 (ranking) adiadas para uma
-implementação futura.
+Implementação concluída na Task 9. As Fases 5 (conquistas) e 8 (ranking)
+permanecem adiadas para uma implementação futura.
 
 ## Objetivo
 
@@ -23,11 +22,11 @@ Incluído:
 - listagem, aceite e recusa de convites recebidos;
 - limites de membros por grupo e grupos por usuário;
 - expiração calculada de convites;
-- evento `GroupMemberJoined`.
+- evento `GroupMemberJoined`, publicado somente após o commit.
 
 Fora do escopo desta fase:
 
-- conquistas e recompensas (`SOCIAL_3` fica preparada para a Fase 5);
+- handlers de recompensa ou conquista;
 - ranking;
 - grupos públicos, links de convite e múltiplos administradores;
 - transferência de liderança;
@@ -214,9 +213,17 @@ conforme o padrão de isolamento já adotado.
 Os testes devem usar `FakeTimeProvider` quando verificarem expiração, manter
 fixtures determinísticas e executar as suítes das Fases 0–4 como regressão.
 
+## Desvios aprovados durante a implementação
+
+- `group_members` não mantém exclusão lógica: a migração final remove
+  `removed_at` e remoção/saída apagam a associação.
+- Aceite concorrente bloqueia o grupo antes de reler o convite pendente,
+  preservando uma única associação.
+- Respostas de criação de associação e alterações sem representação adicional
+  usam `204 No Content`, conforme os controllers implementados.
+
 ## Evolução futura
 
-O evento `GroupMemberJoined` e os limites de domínio devem ser implementados
-sem acoplar o fluxo à Fase 5. O handler de `SOCIAL_3` será adicionado quando
-conquistas entrarem no escopo. Ranking, atividades de grupo e múltiplos
-administradores não devem ser antecipados nesta fase.
+O evento `GroupMemberJoined` e os limites de domínio foram implementados sem
+acoplar o fluxo a uma fase futura. Ranking, conquistas, atividades de grupo e
+múltiplos administradores não devem ser antecipados.

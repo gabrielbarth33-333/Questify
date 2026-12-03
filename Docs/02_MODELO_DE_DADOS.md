@@ -24,7 +24,6 @@
 erDiagram
   users ||--|| user_progress : has
   users ||--o{ activities : owns
-  groups ||--o{ activities : owns
   activities ||--o{ activity_evaluations : evaluated_by
   activities ||--o{ activity_completions : has
   users ||--o{ activity_completions : performs
@@ -36,7 +35,6 @@ erDiagram
   users ||--o{ group_invitations : receives
   achievements ||--o{ user_achievements : unlocked_as
   users ||--o{ user_achievements : unlocks
-  achievements ||--o{ xp_transactions : rewards
 ```
 
 ## 3. Enums
@@ -223,7 +221,7 @@ posterior. O tipo `AchievementReward` também não é produzido nesta fase.
 | `id` | uuid | PK |
 | `name` | varchar(60) | NOT NULL, `CHECK (char_length(trim(name)) >= 3)` |
 | `description` | varchar(500) | NULL |
-| `time_zone_id` | varchar(64) | NOT NULL — fuso usado nos períodos do ranking |
+| `time_zone_id` | varchar(100) | NOT NULL — fuso IANA associado ao grupo |
 | `created_at` | timestamptz | NOT NULL |
 | `updated_at` | timestamptz | NOT NULL |
 | `archived_at` | timestamptz | NULL — grupo arquivado fica inacessível |
@@ -241,7 +239,7 @@ posterior. O tipo `AchievementReward` também não é produzido nesta fase.
 **Índice único parcial (RN-13, D-18):** `UNIQUE (group_id) WHERE role = 'Leader'` — um líder por grupo.
 **Índice:** `(user_id)`.
 
-A remoção de integrante apaga a linha. XP já ganho permanece (as conclusões e transações não dependem da membresia).
+A remoção de integrante apaga a linha. XP já ganho permanece (as conclusões e transações não dependem da membresia). A migração final removeu o campo transitório `removed_at`; reentrada ocorre por novo convite.
 
 ### 4.9 `group_invitations`
 
@@ -295,9 +293,9 @@ Critérios formais em `03_REGRAS_DE_DOMINIO.md`.
 
 ## 6. Consultas críticas (referência para os índices)
 
-1. **Agenda do usuário:** atividades ativas pessoais (`owner_user_id`) + atividades ativas dos grupos em que é integrante (`group_id IN …`), cruzadas com conclusões do intervalo por `(activity_id, user_id, occurrence_date)`.
+1. **Agenda do usuário:** atividades ativas pessoais (`owner_user_id`), cruzadas com conclusões do intervalo por `(activity_id, user_id, occurrence_date)`.
 2. **Histórico de conclusões:** `activity_completions` por `user_id` ordenado por `completed_at DESC`, paginado.
-3. **Ranking:** soma de `xp_awarded` e contagem de `activity_completions` por `user_id` dos integrantes, com `completed_at` dentro do período **e** `>= group_members.joined_at`.
+3. **Grupos do usuário:** `group_members` por `user_id`, filtrando grupos não arquivados.
 4. **Limites diários:** `SUM(xp_awarded)` por `(user_id, completed_on_local_date)` (usa o índice correspondente).
 
 ## 7. Migrações e integridade
@@ -305,3 +303,13 @@ Critérios formais em `03_REGRAS_DE_DOMINIO.md`.
 - Migração inicial cria todas as tabelas, constraints, índices e o seed.
 - Teste de integração obrigatório: tentar inserir duas conclusões com a mesma chave `(activity_id, user_id, occurrence_date)` deve falhar no banco; tentar inserir atividade com os dois donos (ou nenhum) deve falhar.
 - Teste de invariante: após uma sequência de conclusões e conquistas, `total_xp` = soma das transações.
+
+### Persistência da Fase 6
+
+As migrações `20261203214400_AddGroupsAndInvitations` e
+`20261203220732_RemoveGroupMemberSoftDeleteFinal` criam `groups`,
+`group_members` e `group_invitations`, seus relacionamentos e índices. A
+criação do grupo e do integrante líder ocorre na mesma unidade transacional.
+Não há coluna de exclusão lógica em `group_members`; remoção e saída apagam a
+associação. O vencimento de convite não é persistido como estado separado:
+`Pending` com `expires_at` no passado é tratado como expirado na aplicação.

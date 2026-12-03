@@ -27,7 +27,7 @@ As fases 2 e 6 não dependem de IA nem de atividades e podem ser feitas em paral
 A primeira entrega será reduzida às fases já concluídas e às fases sociais
 necessárias para a entrega inicial:
 
-- **Incluídas:** Fases 0, 1, 2, 3, 4, 6, 7 e 9.
+- **Incluídas:** Fases 0, 1, 2, 3, 4, 6 e 9.
 - **Adiada:** Fase 5 (Conquistas).
 - **Adiada:** Fase 8 (Ranking).
 
@@ -179,8 +179,7 @@ validação final são fechadas pela Task 8.
 **Objetivo:** conquistas fixas verificadas por eventos.
 
 **Status:** adiada para uma implementação futura; não faz parte da primeira
-entrega. A infraestrutura de eventos da Fase 4 permanece preparada para essa
-evolução.
+entrega. A infraestrutura de eventos permanece preparada para essa evolução.
 
 **Entregas**
 
@@ -203,27 +202,30 @@ evolução.
 
 **Objetivo:** estrutura social do grupo.
 
+**Status:** concluída na Task 9, após validação unitária, de integração e da
+solução completa. Fases 5 e 8 permanecem adiadas.
+
 **Entregas**
 
 - Entidades `Group`, `GroupMember`, `GroupInvitation`; migração.
 - Casos de uso: criar, obter, listar, atualizar, arquivar, listar integrantes, remover, sair, convidar, listar/cancelar convites, aceitar, recusar, listar convites recebidos.
-- Evento `GroupMemberJoined` (também disparado para o líder na criação) e handler do `SOCIAL_3`.
+- Evento `GroupMemberJoined` (também disparado para o líder na criação), publicado após o commit e sem handler de recompensa nesta fase.
 - Limites `MaxMembersPerGroup`, `MaxGroupsPerUser`, expiração de 7 dias (calculada na leitura).
 
 **Critérios de aceite**
 
-- [ ] Criar grupo torna o criador **líder e integrante**; índice único garante um líder por grupo.
-- [ ] Matriz de autorização de `03`, seção 10, coberta por testes de integração (líder/integrante/não integrante/outro usuário).
-- [ ] Convidar: alvo inexistente → 404; já integrante → 409; convite pendente duplicado → 409; grupo cheio → 422.
-- [ ] Aceitar: convite expirado → 422 `invitation_expired`; já respondido → 422 `invitation_not_pending`; só o convidado pode aceitar/recusar (outros recebem 404).
-- [ ] Líder não pode sair (422 `leader_cannot_leave`) nem ser removido (422 `cannot_remove_leader`); integrante sai normalmente.
-- [ ] Remover integrante não altera XP/conclusões dele.
-- [ ] Grupo arquivado responde 404 e some das listagens.
-- [ ] `SOCIAL_3` é concedida ao entrar/criar o 3º grupo.
+- [x] Criar grupo torna o criador **líder e integrante**; índice único garante um líder por grupo.
+- [x] Matriz de autorização de `03`, seção 10, coberta por testes de integração (líder/integrante/não integrante/outro usuário).
+- [x] Convidar: alvo inexistente → 404; já integrante → 409; convite pendente duplicado → 409; grupo cheio → 422.
+- [x] Aceitar: convite expirado → 422 `invitation_expired`; já respondido → 422 `invitation_not_pending`; só o convidado pode aceitar/recusar (outros recebem 404).
+- [x] Líder não pode sair (422 `leader_cannot_leave`) nem ser removido (422 `cannot_remove_leader`); integrante sai normalmente.
+- [x] Remover integrante não altera XP/conclusões dele.
+- [x] Grupo arquivado responde 404 e some das listagens.
+- [x] `GroupMemberJoined` é publicado somente após o commit; não há handler de conquistas nesta fase.
 
 ---
 
-## Fase 7 — Atividades de grupo
+## Fase 7 — Atividades de grupo (futura)
 
 **Objetivo:** atividades do líder concluídas individualmente.
 
@@ -254,8 +256,7 @@ evolução.
 **Objetivo:** competição entre integrantes.
 
 **Status:** adiada para uma implementação futura; não faz parte da primeira
-entrega. Os grupos e as atividades de grupo da Fase 6/7 continuam sem ranking
-até a implementação desta fase.
+entrega. Os grupos continuam sem ranking até a implementação desta fase.
 
 **Entregas**
 

@@ -363,11 +363,67 @@ vazia. Erros: 400 (`invalid_date`, `invalid_occurrence_interval`), 401 e
 404 (`not_found`) para atividade ausente ou estrangeira. Este endpoint não
 retorna `occurrence_not_available`.
 
-Atividades de grupo e suas rotas permanecem fora do escopo desta fase.
+Atividades de grupo e suas rotas permanecem fora do escopo da Fase 6.
 
 ---
 
-## 5. Limites de requisição (rate limiting)
+## 5. Grupos, integrantes e convites
+
+Todas as rotas abaixo exigem `Authorization: Bearer <JWT>`.
+
+### Corpo de grupo
+
+```json
+{
+  "name": "Equipe Alpha",
+  "description": "Grupo privado",
+  "timeZoneId": "America/Sao_Paulo"
+}
+```
+
+`name` aceita 3–60 caracteres, `description` até 500 e `timeZoneId` deve ser
+um fuso válido. O mesmo corpo é usado em `POST /groups` e `PUT /groups/{id}`.
+
+### Rotas
+
+| Método | Rota | Sucesso | Erros principais |
+|---|---|---|---|
+| POST | `/groups` | 201 + `Location` + `GroupResponse` | 400, 401, 409 (`group_limit_reached`), 422 |
+| GET | `/groups` | 200 + `GroupResponse[]` | 401 |
+| GET | `/groups/{id}` | 200 + `GroupResponse` | 401, 404 |
+| PUT | `/groups/{id}` | 200 + `GroupResponse` | 400, 401, 403, 404, 409, 422 |
+| POST | `/groups/{id}/archive` | 204 | 401, 403, 404 |
+| GET | `/groups/{id}/members` | 200 + `GroupMemberResponse[]` | 401, 403, 404 |
+| DELETE | `/groups/{id}/members/{userId}` | 204 | 401, 403, 404, 409, 422 |
+| POST | `/groups/{id}/leave` | 204 | 401, 403, 404, 409, 422 |
+| POST | `/groups/{id}/invitations` | 204 | 400, 401, 403, 404, 409, 422 |
+| GET | `/groups/{id}/invitations` | 200 + `GroupInvitationResponse[]` | 401, 403, 404 |
+| POST | `/groups/{id}/invitations/{invitationId}/cancel` | 204 | 401, 403, 404 |
+| GET | `/users/me/invitations` | 200 + `GroupInvitationResponse[]` | 401 |
+| POST | `/users/me/invitations/{invitationId}/accept` | 204 | 401, 404, 409, 422 |
+| POST | `/users/me/invitations/{invitationId}/decline` | 204 | 401, 404, 409, 422 |
+
+O corpo de `POST /groups/{id}/invitations` é:
+
+```json
+{ "usernameOrEmail": "ana.silva" }
+```
+
+`GroupResponse` contém `id`, `name`, `description`, `timeZoneId`,
+`leaderUserId`, `createdAt` e `updatedAt`. `GroupMemberResponse` contém
+`userId`, `username`, `displayName`, `role` e `joinedAt`. Convites contêm
+`id`, `groupId`, `groupName`, `invitedUserId`, `invitedUsername`, `status`,
+`createdAt`, `expiresAt` e `respondedAt`.
+
+O criador torna-se líder e integrante na mesma transação. Convites expiram
+sete dias após `createdAt`; `Pending` expirado é reportado como
+`invitation_expired` ao responder. Grupo arquivado e recursos não visíveis
+respondem `404 not_found`. A criação é limitada por `MaxGroupsPerUser = 10`;
+a participação por `MaxMembersPerGroup = 30`.
+
+---
+
+## 6. Limites de requisição (rate limiting)
 
 | Política | Alvo | Limite padrão |
 |---|---|---|
@@ -380,7 +436,7 @@ Excedido → 429 com `Retry-After` e `code = rate_limit_exceeded`.
 
 ---
 
-## 6. Cabeçalhos e segurança
+## 7. Cabeçalhos e segurança
 
 - `Location` em respostas 201 que criam uma atividade.
 - Não retornar `passwordHash` nem qualquer dado sensível em nenhuma resposta.
