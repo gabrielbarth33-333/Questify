@@ -1,9 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
 using Questify.Application.Abstractions;
 using Questify.Application.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Questify.Infrastructure.Data;
 
+[SuppressMessage("Major Code Smell", "S138:Methods should not be too long",
+    Justification = "The transaction boundary keeps rollback and explicit conflict classification together.")]
 public sealed class UnitOfWork(QuestifyDbContext dbContext) : IUnitOfWork
 {
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
@@ -28,6 +31,14 @@ public sealed class UnitOfWork(QuestifyDbContext dbContext) : IUnitOfWork
             throw new ConflictException(
                 "concurrency_conflict",
                 "A atividade foi alterada por outra operação.");
+        }
+        catch (DbUpdateException exception) when (
+            UnitOfWorkConflictClassifier.IsPendingGroupInvitationUniqueViolation(exception))
+        {
+            await RollbackAndClearAsync(transaction, cancellationToken);
+            throw new ConflictException(
+                "invitation_already_pending",
+                "Já existe um convite pendente para este usuário.");
         }
         catch (DbUpdateException exception) when (
             UnitOfWorkConflictClassifier.IsOccurrenceUniqueViolation(exception))

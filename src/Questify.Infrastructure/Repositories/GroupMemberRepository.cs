@@ -38,6 +38,18 @@ public sealed class GroupMemberRepository(QuestifyDbContext dbContext) : IGroupM
             .AsNoTracking()
             .CountAsync(member => member.GroupId == groupId, cancellationToken);
 
+    public async Task LockGroupAsync(Guid groupId, CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Group locks must be acquired inside a transaction.");
+        }
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({groupId.ToString()}, 0))",
+            cancellationToken);
+    }
+
     public Task AddAsync(GroupMember member, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(member);

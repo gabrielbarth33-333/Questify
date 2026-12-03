@@ -1,8 +1,11 @@
+using System.Diagnostics.CodeAnalysis;
 using Questify.Application.DTOs;
 using Questify.Domain.Entities;
 
 namespace Questify.Application.Abstractions;
 
+[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
+    Justification = "The timestamp is explicit so pending status is evaluated deterministically.")]
 public interface IGroupInvitationRepository
 {
     Task AddAsync(GroupInvitation invitation, CancellationToken cancellationToken);
@@ -26,8 +29,14 @@ public interface IGroupInvitationRepository
         Guid groupId,
         CancellationToken cancellationToken);
 
+    Task<GroupInvitation?> FindPendingForGroupAndUserForUpdateAsync(
+        Guid groupId,
+        Guid invitedUserId,
+        CancellationToken cancellationToken);
+
     Task<bool> ExistsPendingAsync(
         Guid groupId,
         Guid invitedUserId,
+        DateTimeOffset now,
         CancellationToken cancellationToken);
 }

@@ -77,15 +77,31 @@ public sealed class GroupInvitationRepository(QuestifyDbContext dbContext) : IGr
                 $"SELECT invitation.* FROM \"group_invitations\" AS invitation WHERE invitation.\"id\" = {invitationId} AND invitation.\"group_id\" = {groupId} AND invitation.\"status\" = {"Pending"} FOR UPDATE")
             .SingleOrDefaultAsync(cancellationToken);
 
-    public Task<bool> ExistsPendingAsync(
+    public Task<GroupInvitation?> FindPendingForGroupAndUserForUpdateAsync(
         Guid groupId,
         Guid invitedUserId,
         CancellationToken cancellationToken) =>
         dbContext.GroupInvitations
+            .FromSqlInterpolated(
+                $"SELECT invitation.* FROM \"group_invitations\" AS invitation WHERE invitation.\"group_id\" = {groupId} AND invitation.\"invited_user_id\" = {invitedUserId} AND invitation.\"status\" = {"Pending"} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+
+    Task<bool> IGroupInvitationRepository.ExistsPendingAsync(
+        Guid groupId,
+        Guid invitedUserId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        ExistsPendingAsync((groupId, invitedUserId, now), cancellationToken);
+
+    private Task<bool> ExistsPendingAsync(
+        (Guid GroupId, Guid InvitedUserId, DateTimeOffset Now) query,
+        CancellationToken cancellationToken) =>
+        dbContext.GroupInvitations
             .AsNoTracking()
             .AnyAsync(
-                invitation => invitation.GroupId == groupId
-                    && invitation.InvitedUserId == invitedUserId
-                    && invitation.Status == InvitationStatus.Pending,
+                invitation => invitation.GroupId == query.GroupId
+                    && invitation.InvitedUserId == query.InvitedUserId
+                    && invitation.Status == InvitationStatus.Pending
+                    && invitation.ExpiresAt > query.Now.UtcDateTime,
                 cancellationToken);
 }

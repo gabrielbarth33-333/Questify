@@ -393,6 +393,9 @@ public sealed class GroupUseCaseTests
         public Task<int> CountMembersAsync(Guid groupId, CancellationToken cancellationToken) =>
             Task.FromResult(0);
 
+        public Task LockGroupAsync(Guid groupId, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
         public Task AddAsync(GroupMember member, CancellationToken cancellationToken)
         {
             AddCallCount++;
@@ -426,6 +429,9 @@ public sealed class GroupUseCaseTests
 
         public Task<int> CountMembersAsync(Guid groupId, CancellationToken cancellationToken) =>
             Task.FromResult(0);
+
+        public Task LockGroupAsync(Guid groupId, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
 
         public Task AddAsync(GroupMember member, CancellationToken cancellationToken) =>
             Task.CompletedTask;

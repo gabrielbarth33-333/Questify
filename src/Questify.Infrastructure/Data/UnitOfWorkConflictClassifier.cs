@@ -20,4 +20,21 @@ public static class UnitOfWorkConflictClassifier
 
         return false;
     }
+
+    public static bool IsPendingGroupInvitationUniqueViolation(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException postgresException)
+            {
+                return postgresException.SqlState == PostgresErrorCodes.UniqueViolation
+                    && postgresException.ConstraintName
+                        == "ix_group_invitations_group_id_invited_user_id";
+            }
+        }
+
+        return false;
+    }
 }

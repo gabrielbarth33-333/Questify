@@ -16,6 +16,8 @@ public interface IGroupMemberRepository
 
     Task<int> CountMembersAsync(Guid groupId, CancellationToken cancellationToken);
 
+    Task LockGroupAsync(Guid groupId, CancellationToken cancellationToken);
+
     Task AddAsync(GroupMember member, CancellationToken cancellationToken);
 
     Task RemoveAsync(GroupMember member, CancellationToken cancellationToken);

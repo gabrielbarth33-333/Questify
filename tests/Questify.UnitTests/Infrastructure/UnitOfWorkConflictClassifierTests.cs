@@ -62,4 +62,31 @@ public sealed class UnitOfWorkConflictClassifierTests
 
         Assert.False(UnitOfWorkConflictClassifier.IsOccurrenceUniqueViolation(exception));
     }
+
+    [Fact]
+    public void IsPendingGroupInvitationUniqueViolation_RecognizesInvitationIndex()
+    {
+        var postgresException = new PostgresException(
+            "duplicate key",
+            "ERROR",
+            "ERROR",
+            PostgresErrorCodes.UniqueViolation,
+            null,
+            null,
+            0,
+            0,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "ix_group_invitations_group_id_invited_user_id",
+            null,
+            null,
+            null);
+
+        Assert.True(UnitOfWorkConflictClassifier.IsPendingGroupInvitationUniqueViolation(
+            new DbUpdateException("save failed", postgresException)));
+    }
 }
