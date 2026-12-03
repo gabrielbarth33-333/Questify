@@ -40,6 +40,10 @@ futuras; atividades de grupo não foram incluídas.
   a FK será adicionada quando atividades de grupo entrarem no escopo.
 - Marcada a Fase 6 como funcionalmente concluída sem afirmar validação da
   solution `.slnx`; Fases 5 e 8 continuam futuras.
+- Corrigida a tabela de `POST /groups` para documentar
+  `group_limit_reached` como HTTP 422, conforme o
+  `ExceptionHandlingMiddleware`, removendo a referência incorreta a 409
+  também dos trechos duplicados da documentação SDD.
 
 ## Validação executada
 
@@ -125,5 +129,8 @@ código e os testes existentes.
   — PASS: 0 avisos, 0 erros.
 - `git diff --check` — PASS; somente avisos normais de conversão LF/CRLF em
   relatórios SDD preexistentes.
+- Busca textual por `group_limit_reached` e `409` — PASS: nenhuma tabela ou
+  trecho documental associa `group_limit_reached` a HTTP 409; a associação
+  permanece documentada como HTTP 422 e alinhada ao middleware.
 
 Os cinco relatórios SDD modificados anteriormente foram preservados.

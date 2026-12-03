@@ -394,7 +394,7 @@ um fuso válido. O mesmo corpo é usado em `POST /groups` e `PUT /groups/{id}`.
 
 | Método | Rota | Sucesso | Erros principais |
 |---|---|---|---|
-| POST | `/groups` | 201 + `Location` + `GroupResponse` | 400, 401, 409 (`group_limit_reached`), 422 |
+| POST | `/groups` | 201 + `Location` + `GroupResponse` | 400, 401, 422 (`group_limit_reached`) |
 | GET | `/groups` | 200 + `GroupResponse[]` | 401 |
 | GET | `/groups/{id}` | 200 + `GroupResponse` | 401, 404 |
 | PUT | `/groups/{id}` | 200 + `GroupResponse` | 400, 401, 403, 404, 409, 422 |
