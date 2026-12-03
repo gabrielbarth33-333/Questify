@@ -69,7 +69,7 @@ Rótulos PT-BR de categoria (para documentação/UI futura): Estudos, Saúde, Tr
 | `username` | varchar(30) | NOT NULL, **UNIQUE**, armazenado em minúsculas, `CHECK (username ~ '^[a-z0-9_.]{3,30}$')` |
 | `display_name` | varchar(60) | NOT NULL |
 | `password_hash` | varchar(200) | NOT NULL |
-| `time_zone_id` | varchar(64) | NOT NULL, default `'America/Sao_Paulo'` (ID IANA ou Windows aceito pelo runtime/conversão existente e validado na aplicação) |
+| `time_zone_id` | varchar(64) | NOT NULL, default `'America/Sao_Paulo'` (ID IANA suportado pelo runtime e validado na aplicação) |
 | `created_at` | timestamptz | NOT NULL |
 | `updated_at` | timestamptz | NOT NULL |
 
@@ -225,7 +225,7 @@ posterior. O tipo `AchievementReward` também não é produzido nesta fase.
 | `id` | uuid | PK |
 | `name` | varchar(60) | NOT NULL; comprimento e normalização validados no domínio |
 | `description` | varchar(500) | NULL |
-| `time_zone_id` | varchar(100) | NOT NULL — ID IANA ou Windows aceito pelo runtime/conversão existente |
+| `time_zone_id` | varchar(100) | NOT NULL — ID IANA suportado pelo runtime e validado na aplicação |
 | `created_at` | timestamptz | NOT NULL |
 | `updated_at` | timestamptz | NOT NULL |
 | `archived_at` | timestamptz | NULL — grupo arquivado fica inacessível |

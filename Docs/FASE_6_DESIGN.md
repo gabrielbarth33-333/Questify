@@ -39,9 +39,11 @@ Fora do escopo desta fase:
 
 ### Grupo
 
-`Group` possui nome, descrição opcional, fuso horário IANA, timestamps e
-`ArchivedAt`. Grupo arquivado fica inacessível às operações normais e não
-aceita novos convites ou integrantes.
+`Group` possui nome, descrição opcional, `time_zone_id` com um ID IANA
+suportado pelo runtime e validado na aplicação, timestamps e `ArchivedAt`.
+Conversões IANA/Windows existentes são apenas internas à resolução de fuso e
+não ampliam o contrato de entrada pública. Grupo arquivado fica inacessível às
+operações normais e não aceita novos convites ou integrantes.
 
 O criador é persistido como integrante com papel `Leader` na mesma transação
 da criação do grupo. Cada grupo possui exatamente um líder enquanto estiver
