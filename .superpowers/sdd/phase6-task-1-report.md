@@ -87,3 +87,24 @@ explicitamente exigidas pelo contrato da Task 1.
    - PASS.
 
 Os quatro relatórios SDD pré-existentes foram preservados sem modificação.
+
+## Correção do finding restante
+
+### Arquivos
+
+- `src/Questify.Domain/Entities/GroupInvitation.cs`
+- `tests/Questify.UnitTests/Domain/GroupInvitationTests.cs`
+
+### Alterações
+
+- `Accept` e `Decline` agora validam `Status == Pending` antes de verificar
+  expiração, garantindo `invitation_not_pending` para convites já `Accepted` ou
+  `Declined`, mesmo quando `ExpiresAt` também já passou.
+- Adicionados testes unitários para aceite de convite `Accepted` expirado e
+  recusa de convite `Declined` expirado, confirmando a precedência
+  `invitation_not_pending`.
+
+### Comando e resultado
+
+1. `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore`
+   - PASS — 537 testes.

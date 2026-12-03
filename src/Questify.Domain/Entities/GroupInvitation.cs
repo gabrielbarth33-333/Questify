@@ -56,12 +56,14 @@ public sealed class GroupInvitation
 
     public void Accept(DateTimeOffset now)
     {
+        EnsurePending();
         EnsureNotExpired(now);
         TransitionTo(InvitationStatus.Accepted, now);
     }
 
     public void Decline(DateTimeOffset now)
     {
+        EnsurePending();
         EnsureNotExpired(now);
         TransitionTo(InvitationStatus.Declined, now);
     }
@@ -73,15 +75,20 @@ public sealed class GroupInvitation
 
     private void TransitionTo(InvitationStatus status, DateTimeOffset now)
     {
+        EnsurePending();
+
+        Status = status;
+        RespondedAt = now.UtcDateTime;
+    }
+
+    private void EnsurePending()
+    {
         if (Status != InvitationStatus.Pending)
         {
             throw new DomainException(
                 "invitation_not_pending",
                 "O convite não está pendente.");
         }
-
-        Status = status;
-        RespondedAt = now.UtcDateTime;
     }
 
     private void EnsureNotExpired(DateTimeOffset now)
