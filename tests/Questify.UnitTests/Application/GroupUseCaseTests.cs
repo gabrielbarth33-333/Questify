@@ -205,10 +205,82 @@ public sealed class GroupUseCaseTests
         Assert.Same(member, result);
     }
 
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("leave")]
+    public async Task Leader_operations_are_rejected(string operation)
+    {
+        var userId = Guid.NewGuid();
+        var group = CreateGroup();
+        var members = new FakeGroupMemberRepository
+        {
+            Member = GroupMember.CreateLeader(group.Id, userId, DateTimeOffset.UtcNow)
+        };
+        var access = CreateAccessService(
+            currentUser: new FakeCurrentUser(userId),
+            repository: new FakeGroupRepository { VisibleGroup = group },
+            memberRepository: members);
+        var unitOfWork = new FakeUnitOfWork();
+        var action = operation == "remove"
+            ? new RemoveGroupMemberUseCase(access, members, unitOfWork)
+                .ExecuteAsync(group.Id, userId, CancellationToken.None)
+            : new LeaveGroupUseCase(access, members, unitOfWork)
+                .ExecuteAsync(group.Id, CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() => action);
+
+        Assert.Equal(
+            operation == "remove" ? "cannot_remove_leader" : "leader_cannot_leave",
+            exception.Code);
+        Assert.Equal(0, unitOfWork.TransactionCallCount);
+    }
+
+    [Fact]
+    public async Task Non_leader_cannot_remove_a_member()
+    {
+        var group = CreateGroup();
+        var members = new FakeGroupMemberRepository
+        {
+            Member = GroupMember.CreateMember(group.Id, Guid.NewGuid(), DateTimeOffset.UtcNow)
+        };
+        var access = CreateAccessService(
+            repository: new FakeGroupRepository { VisibleGroup = group },
+            memberRepository: members);
+        var unitOfWork = new FakeUnitOfWork();
+
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(() =>
+            new RemoveGroupMemberUseCase(access, members, unitOfWork)
+                .ExecuteAsync(group.Id, Guid.NewGuid(), CancellationToken.None));
+
+        Assert.Equal("forbidden", exception.Code);
+        Assert.Equal(0, unitOfWork.TransactionCallCount);
+    }
+
+    [Fact]
+    public async Task Removing_member_only_updates_the_membership_inside_a_transaction()
+    {
+        var group = CreateGroup();
+        var callerId = Guid.NewGuid();
+        var target = GroupMember.CreateMember(group.Id, Guid.NewGuid(), DateTimeOffset.UtcNow);
+        var members = new FakeGroupMemberRepository { Member = target };
+        var access = CreateAccessService(
+            currentUser: new FakeCurrentUser(callerId),
+            repository: new FakeGroupRepository { VisibleGroup = group },
+            memberRepository: new LeaderThenTargetRepository(callerId, target));
+        var unitOfWork = new FakeUnitOfWork();
+
+        await new RemoveGroupMemberUseCase(access, members, unitOfWork)
+            .ExecuteAsync(group.Id, target.UserId, CancellationToken.None);
+
+        Assert.NotNull(target.RemovedAt);
+        Assert.Equal(1, unitOfWork.TransactionCallCount);
+        Assert.Equal(1, members.RemoveCallCount);
+    }
+
     private static GroupAccessService CreateAccessService(
         ICurrentUser? currentUser = null,
         FakeGroupRepository? repository = null,
-        FakeGroupMemberRepository? memberRepository = null) =>
+        IGroupMemberRepository? memberRepository = null) =>
         new(
             currentUser ?? new FakeCurrentUser(Guid.NewGuid()),
             repository ?? new FakeGroupRepository { VisibleGroup = CreateGroup() },
@@ -308,6 +380,13 @@ public sealed class GroupUseCaseTests
 
         public int AddCallCount { get; private set; }
 
+        public int RemoveCallCount { get; private set; }
+
+        public Task<IReadOnlyList<GroupMemberResponse>> ListMembersAsync(
+            Guid groupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<GroupMemberResponse>>([]);
+
         public Task<GroupMember?> FindMemberAsync(
             Guid groupId,
             Guid userId,
@@ -323,6 +402,36 @@ public sealed class GroupUseCaseTests
             Member = member;
             return Task.CompletedTask;
         }
+
+        public Task RemoveAsync(GroupMember member, CancellationToken cancellationToken)
+        {
+            RemoveCallCount++;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class LeaderThenTargetRepository(Guid leaderId, GroupMember target)
+        : IGroupMemberRepository
+    {
+        private readonly GroupMember leader =
+            GroupMember.CreateLeader(target.GroupId, leaderId, DateTimeOffset.UtcNow);
+
+        public Task<IReadOnlyList<GroupMemberResponse>> ListMembersAsync(
+            Guid groupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<GroupMemberResponse>>([]);
+
+        public Task<GroupMember?> FindMemberAsync(
+            Guid groupId,
+            Guid userId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<GroupMember?>(userId == leaderId ? leader : target);
+
+        public Task<int> CountMembersAsync(Guid groupId, CancellationToken cancellationToken) =>
+            Task.FromResult(0);
+
+        public Task AddAsync(GroupMember member, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
 
         public Task RemoveAsync(GroupMember member, CancellationToken cancellationToken) =>
             Task.CompletedTask;

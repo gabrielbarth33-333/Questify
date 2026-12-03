@@ -59,6 +59,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ListGroupsUseCase>();
         services.AddScoped<UpdateGroupUseCase>();
         services.AddScoped<ArchiveGroupUseCase>();
+        services.AddScoped<ListGroupMembersUseCase>();
+        services.AddScoped<RemoveGroupMemberUseCase>();
+        services.AddScoped<LeaveGroupUseCase>();
         services.AddScoped<GroupCreationSettings>();
         services.AddScoped<GroupCreationServices>();
         services.AddScoped<IActivityEvaluationService, ActivityEvaluationService>();

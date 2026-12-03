@@ -1,9 +1,14 @@
+using Questify.Application.DTOs;
 using Questify.Domain.Entities;
 
 namespace Questify.Application.Abstractions;
 
 public interface IGroupMemberRepository
 {
+    Task<IReadOnlyList<GroupMemberResponse>> ListMembersAsync(
+        Guid groupId,
+        CancellationToken cancellationToken);
+
     Task<GroupMember?> FindMemberAsync(
         Guid groupId,
         Guid userId,
