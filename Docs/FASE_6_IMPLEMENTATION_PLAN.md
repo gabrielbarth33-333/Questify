@@ -59,7 +59,7 @@
 - Create: `src/Questify.Application/UseCases/Groups/AcceptGroupInvitationUseCase.cs`
 - Create: `src/Questify.Application/UseCases/Groups/DeclineGroupInvitationUseCase.cs`
 - Modify: `src/Questify.Application/DependencyInjection.cs` — registrar os casos de uso e abstrações auxiliares.
-- Modify: `src/Questify.Domain/Interfaces/IUserRepository.cs` — adicionar busca de usuário por username/e-mail se a assinatura atual não cobrir o fluxo; a contagem de grupos ficará em `IGroupMemberRepository`.
+- Use: `src/Questify.Domain/Interfaces/IUserRepository.cs` — reutilizar `FindByLoginAsync` para localizar username ou e-mail; a contagem de grupos ficará em `IGroupMemberRepository`.
 
 ### Infrastructure
 
@@ -134,10 +134,11 @@ public void Create_group_creates_a_leader_member_with_group_identity()
 [Fact]
 public void Archived_group_cannot_be_updated_or_invited()
 {
-    var group = Group.Create("Estudos", null, "UTC", DateTimeOffset.UtcNow);
-    group.Archive(DateTimeOffset.UtcNow);
+    var now = new DateTimeOffset(2026, 1, 10, 12, 0, 0, TimeSpan.Zero);
+    var group = Group.Create("Estudos", null, "UTC", now);
+    group.Archive(now);
 
-    var update = () => group.Update("Novo nome", null, "UTC", DateTimeOffset.UtcNow);
+    var update = () => group.Update("Novo nome", null, "UTC", now);
 
     update.Should().Throw<DomainException>().Which.Code.Should().Be("group_archived");
 }
@@ -145,9 +146,12 @@ public void Archived_group_cannot_be_updated_or_invited()
 [Fact]
 public void Leader_cannot_leave_or_be_removed()
 {
-    var member = GroupMember.CreateLeader(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow);
+    var member = GroupMember.CreateLeader(
+        Guid.NewGuid(),
+        Guid.NewGuid(),
+        new DateTimeOffset(2026, 1, 10, 12, 0, 0, TimeSpan.Zero));
 
-    var leave = () => member.Remove(DateTimeOffset.UtcNow);
+    var leave = () => member.Remove(new DateTimeOffset(2026, 1, 10, 12, 0, 0, TimeSpan.Zero));
 
     leave.Should().Throw<DomainException>().Which.Code.Should().Be("leader_cannot_leave");
 }
@@ -315,12 +319,15 @@ git commit -m "feat: map groups and invitations in persistence`n`nCo-authored-by
 - Create: `src/Questify.Application/Abstractions/IGroupMemberRepository.cs`
 - Create: `src/Questify.Application/Abstractions/IGroupInvitationRepository.cs`
 - Create: `src/Questify.Application/UseCases/Groups/GroupAccessService.cs`
-- Modify: `src/Questify.Domain/Interfaces/IUserRepository.cs`
 - Test: `tests/Questify.UnitTests/Application/GroupUseCaseTests.cs`
 
 **Interfaces:**
 - Consumes: `ICurrentUser`, `IUnitOfWork`, `TimeProvider`, entidades da Task 1 e padrão de exceções `UnauthorizedException`, `NotFoundException`, `ForbiddenException`, `ConflictException` e `ValidationException`.
 - Produces: DTOs e contratos usados pelas Tasks 4–7.
+
+Os testes de Application devem usar fakes privados no próprio arquivo,
+seguindo o padrão já usado em `CreateActivityUseCaseTests.cs`; não adicionar
+uma biblioteca de mocking ao projeto.
 
 - [ ] **Step 1: Definir os contratos públicos**
 
@@ -367,9 +374,10 @@ public async Task Group_access_requires_authentication()
 [Fact]
 public async Task Non_member_group_lookup_is_not_found()
 {
-    var repository = Substitute.For<IGroupRepository>();
-    repository.FindVisibleToUserAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-        .Returns((Group?)null);
+    var repository = new FakeGroupRepository
+    {
+        VisibleGroup = null
+    };
     var sut = CreateAccessService(repository);
 
     var action = () => sut.RequireVisibleGroupAsync(Guid.NewGuid(), CancellationToken.None);
@@ -418,6 +426,10 @@ git commit -m "feat: define group application contracts`n`nCo-authored-by: Copil
 - Consumes: `GroupAccessService`, repositórios da Task 3, `IUserRepository`, `IUnitOfWork` e `TimeProvider`.
 - Produces: criação atômica de grupo + líder e respostas de grupos visíveis para as Tasks 5–7.
 
+Os testes de Application devem reutilizar fakes privados com contadores de
+chamadas e estado configurável, seguindo o padrão existente; não adicionar
+uma biblioteca de mocking.
+
 - [ ] **Step 1: Escrever testes de casos de uso que falham**
 
 Cobrir:
@@ -426,26 +438,26 @@ Cobrir:
 [Fact]
 public async Task Create_group_persists_group_and_leader_in_one_transaction()
 {
-    var unitOfWork = Substitute.For<IUnitOfWork>();
-    var groups = Substitute.For<IGroupRepository>();
-    var members = Substitute.For<IGroupMemberRepository>();
+    var unitOfWork = new FakeUnitOfWork();
+    var groups = new FakeGroupRepository();
+    var members = new FakeGroupMemberRepository();
     var sut = CreateCreateGroupUseCase(groups, members, unitOfWork);
 
     var result = await sut.ExecuteAsync(
         new CreateGroupCommand("Estudos", null, "UTC"),
         CancellationToken.None);
 
-    await unitOfWork.Received(1).ExecuteInTransactionAsync(
-        Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
+    Assert.Equal(1, unitOfWork.TransactionCallCount);
     result.Name.Should().Be("Estudos");
 }
 
 [Fact]
 public async Task Create_group_rejects_the_group_limit()
 {
-    var groups = Substitute.For<IGroupRepository>();
-    groups.CountActiveOwnedGroupsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-        .Returns(10);
+    var groups = new FakeGroupRepository
+    {
+        ActiveGroupCount = 10
+    };
     var sut = CreateCreateGroupUseCase(groups);
 
     var action = () => sut.ExecuteAsync(
@@ -676,25 +688,26 @@ git commit -m "feat: add group invitation flows`n`nCo-authored-by: Copilot <2235
 - Consumes: `FindPendingForUpdateAsync`, `IUnitOfWork`, `IEventDispatcher`, `TimeProvider`, limites de membros/grupos e o evento da Task 1.
 - Produces: aceite atômico, `GroupMemberJoined` emitido após commit e comportamento determinístico sob concorrência.
 
+Os testes devem usar fakes privados para `IUnitOfWork` e `IEventDispatcher`,
+registrando o evento publicado e o número de transações, sem nova dependência
+de mocking.
+
 - [ ] **Step 1: Escrever testes de aceite**
 
 ```csharp
 [Fact]
 public async Task Accept_invitation_adds_member_and_marks_invitation_accepted_in_one_transaction()
 {
-    var unitOfWork = Substitute.For<IUnitOfWork>();
-    var dispatcher = Substitute.For<IEventDispatcher>();
+    var unitOfWork = new FakeUnitOfWork();
+    var dispatcher = new FakeEventDispatcher();
     var invitation = PendingInvitation();
     var sut = CreateAcceptUseCase(invitation, unitOfWork, dispatcher);
 
     var result = await sut.ExecuteAsync(invitation.Id, CancellationToken.None);
 
     result.Status.Should().Be(InvitationStatus.Accepted);
-    await unitOfWork.Received(1).ExecuteInTransactionAsync(
-        Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
-    await dispatcher.Received(1).PublishAsync(
-        Arg.Is<GroupMemberJoined>(eventData => eventData.UserId == invitation.InvitedUserId),
-        Arg.Any<CancellationToken>());
+    Assert.Equal(1, unitOfWork.TransactionCallCount);
+    Assert.Equal(invitation.InvitedUserId, dispatcher.PublishedEvent!.UserId);
 }
 
 [Fact]
