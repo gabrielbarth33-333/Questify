@@ -310,7 +310,7 @@ Exemplo de cálculo do `xpReward` acima: `10 × 3 × 1,75 × 0,80 = 42`.
 | GET | `/activities` | Lista atividades pessoais em array. Filtros: `status` (padrão `Active`), `category` | 200 | — |
 | GET | `/activities/{id}` | Detalhe de atividade pessoal do usuário autenticado | 200 | 404 |
 | PUT | `/activities/{id}` | Edita atividade **pessoal** (substituição completa) | 200 | 400, 404, 422, 429, 503 |
-| POST | `/activities/{id}/archive` | Arquiva atividade **pessoal** | 204 | 404, 422 |
+| POST | `/activities/{id}/archive` | Arquiva atividade **pessoal** | 204 | 400, 401, 404 |
 | GET | `/activities/{id}/evaluations` | Histórico de avaliações (mais recente primeiro) | 200 | 400, 404 |
 | POST | `/activities/{id}/completions` | Conclui a ocorrência válida de hoje | 201 | 401, 404, 409, 422 |
 | GET | `/activities/{id}/occurrences` | Calcula ocorrências no intervalo | 200 | 400, 401, 404 |

@@ -149,7 +149,7 @@ validação final são fechadas pela Task 8.
 - [x] Atividade arquivada → 409 `activity_archived`; atividade de outro usuário ou ausente → 404 `not_found`.
 - [x] Teto diário: ao atingir `DailyXpCap`, a conclusão é registrada com 0 XP, sem transação, `xpCappedByDailyLimit = true`; streak ainda conta.
 - [x] "Hoje" usa o fuso do usuário (teste com `FakeTimeProvider` cruzando a virada de dia).
-- [x] Invariante: após sequência variada de conclusões, `total_xp = SUM(xp_transactions.amount)` (cobertura unitária da unidade transacional e integração do fluxo).
+- [x] Invariante: após sequência variada de conclusões, `total_xp = SUM(xp_transactions.amount)` (cobertura unitária da unidade transacional e teste HTTP/integrado `Complete_ProgressTotalXpMatchesXpTransactionLedger`).
 - [x] Editar a atividade depois não altera `xp_awarded` de conclusões anteriores.
 - [x] Agenda e `occurrences` mostram `Pending`/`Completed`/`Upcoming`/`Missed` corretamente; únicas atrasadas aparecem hoje como `Pending` após a correção da Task 7.
 - [x] Histórico paginado e filtrável por data local e atividade.

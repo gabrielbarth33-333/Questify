@@ -47,10 +47,11 @@ Task 5 (Fase 4): complete (commits e277f51..082fa9e, review clean)
 Task 6 (Fase 4): complete (commits 082fa9e..477648c, review clean after pagination and DateOnly boundary fixes)
 Task 7 (Fase 4): complete (commits 477648c..f93bf79, review clean)
 
-Task 8 (Fase 4): complete (documentation aligned; 512 unit tests and 73
-integration tests passed; solution build passed with 0 warnings/errors;
-idempotent migration script generated; diff check clean). The EF design-time
-host emitted the accepted warning that `Jwt:Secret` was not configured with at
-least 32 bytes, then continued with the context fallback. No code changes,
-secrets, or changes to the four pre-existing modified SDD reports were made.
-Closure commits are recorded in the Task 8 report.
+Task 8 (Fase 4): complete (base `f93bf79`; final closure commit recorded in
+the Task 8 report; 512 unit tests and 77 integration tests passed; solution
+build passed with 0 warnings/errors; idempotent migration script generated;
+diff check clean). The EF design-time host emitted the accepted warning that
+`Jwt:Secret` was not configured with at least 32 bytes, then continued with
+the context fallback. The ledger invariant is covered by
+`Complete_ProgressTotalXpMatchesXpTransactionLedger`. No secrets or changes
+to the four pre-existing modified SDD reports were made.

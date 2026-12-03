@@ -58,7 +58,7 @@ hoje como `Pending`.
 2. `dotnet build --no-restore` — sucesso; 0 avisos, 0 erros.
 3. `dotnet test tests\Questify.UnitTests --no-restore` — 512 aprovados,
    0 falhas, 0 ignorados.
-4. `dotnet test tests\Questify.IntegrationTests --no-restore` — 76 aprovados,
+4. `dotnet test tests\Questify.IntegrationTests --no-restore` — 77 aprovados,
    0 falhas, 0 ignorados.
 5. `dotnet ef migrations script --idempotent --no-build
    --project src\Questify.Infrastructure
@@ -81,6 +81,10 @@ hoje como `Pending`.
 
 - `4825280` — `docs(phase-4): document completion, history and agenda delivery`
 - `207edc5` — `docs(phase-4): record task 8 validation ledger`
-- `bd5a14b` — `fix(phase-4): align occurrence error contract`
+- `a856d85` — `fix(phase-4): project overdue unique agenda items`
+- `c33329e` — `docs(phase-4): correct task 8 contracts and evidence`
+- `6cd7f63` — `fix(phase-4): align occurrence error contract`
 - `10a8004` — `fix: validate occurrence intervals as bad requests`
-- `9d76f63` — `docs(phase-4): close final task 8 findings`
+- `a2b7ce3` — `test: cover missing completion activity`
+- `c65fe34` — `docs(phase-4): close final task 8 findings`
+- Final closure commit: added after the complete validation cycle.
