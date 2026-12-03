@@ -154,6 +154,19 @@ public sealed class ActivitiesController(
         ArgumentNullException.ThrowIfNull(range);
         var fromDate = ParseDate(range.From, nameof(range.From));
         var toDate = ParseDate(range.To, nameof(range.To));
+        if (fromDate > toDate)
+        {
+            throw new Questify.Domain.Exceptions.DomainException(
+                "invalid_occurrence_interval",
+                "A data inicial não pode ser posterior à data final.");
+        }
+
+        if (toDate.DayNumber - fromDate.DayNumber > 31)
+        {
+            throw new Questify.Domain.Exceptions.DomainException(
+                "invalid_occurrence_interval",
+                "O intervalo de ocorrências não pode exceder 31 dias.");
+        }
 
         var result = await getOccurrences.ExecuteAsync(
             new ApplicationDtos.GetOccurrencesQuery(id, fromDate, toDate),

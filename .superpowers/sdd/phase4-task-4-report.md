@@ -78,7 +78,8 @@ executados contra o container PostgreSQL real.
 ## Self-review e concerns
 
 - O endpoint de conclusão não possui parâmetro de body.
-- Datas malformadas retornam 400; intervalos acima de 31 dias retornam 422.
+- Datas malformadas, intervalos invertidos e intervalos acima de 31 dias
+  retornam 400 com o código `invalid_occurrence_interval` quando aplicável.
 - A consulta de ocorrências usa a estratégia de recorrência do domínio e marca
   cada data com `IsCompleted`.
 - A implementação de repositórios inclui os métodos contratuais de leitura
@@ -104,6 +105,32 @@ executados contra o container PostgreSQL real.
   - **65 aprovados, 0 falhas**
 - `dotnet test tests\Questify.UnitTests --no-restore`
   - **502 aprovados, 0 falhas**
+- `dotnet build src\Questify.API\Questify.API.csproj --no-restore`
+  - **0 avisos, 0 erros**
+- `git diff --check`
+  - **sem falhas de whitespace**
+
+## Correção da divergência de contrato do endpoint de ocorrências
+
+- Removido o `ProducesResponseType` de 422 da rota
+  `GET /api/v1/activities/{id}/occurrences`.
+- O controller agora valida intervalo invertido e limite superior com
+  `DomainException("invalid_occurrence_interval", ...)`.
+- O middleware mapeia esse código de domínio para HTTP 400, preservando o
+  código no `ProblemDetails`.
+- O teste HTTP cobre intervalo invertido e intervalo acima de 31 dias,
+  verificando status 400 e código `invalid_occurrence_interval`.
+- Os testes de ocorrência que criam usuários diretamente usam o fixture de
+  autenticação direta para não consumir o rate limit de registro.
+
+### Validação desta correção
+
+- `dotnet test tests\Questify.IntegrationTests --filter FullyQualifiedName~ActivityCompletionTests --no-restore`
+  - **12 aprovados, 0 falhas**
+- `dotnet test tests\Questify.IntegrationTests --no-restore`
+  - **75 aprovados, 0 falhas**
+- `dotnet test tests\Questify.UnitTests --no-restore`
+  - **512 aprovados, 0 falhas**
 - `dotnet build src\Questify.API\Questify.API.csproj --no-restore`
   - **0 avisos, 0 erros**
 - `git diff --check`

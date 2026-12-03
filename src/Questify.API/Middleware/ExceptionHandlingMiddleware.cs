@@ -101,6 +101,8 @@ public sealed class ExceptionHandlingMiddleware
             ConflictException conflict when conflict.Code == "activity_limit_reached" =>
                 new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, conflict.Code, "Regra de negócio violada", conflict.Message),
             ConflictException conflict => new ProblemMetadata(StatusCodes.Status409Conflict, conflict.Code, "Conflito", conflict.Message),
+            DomainException domain when domain.Code == "invalid_occurrence_interval" =>
+                new ProblemMetadata(StatusCodes.Status400BadRequest, domain.Code, "Requisição inválida", domain.Message),
             DomainException domain => new ProblemMetadata(StatusCodes.Status422UnprocessableEntity, domain.Code, "Regra de domínio violada", domain.Message),
             ExternalServiceUnavailableException externalServiceUnavailable when externalServiceUnavailable.Code == AiEvaluationUnavailableCode =>
                 new ProblemMetadata(
