@@ -92,6 +92,11 @@ ocorrências e agenda retornam arrays 200; históricos retornam o envelope
    `.slnx` nesta execução.
 8. A validade do script EF depende de um PostgreSQL acessível no ambiente de
    execução; a geração idempotente é validada pelo comando registrado abaixo.
+9. A conclusão relê a atividade pertencente ao usuário sob bloqueio pessimista
+   `FOR UPDATE` dentro da transação antes de revalidar status e recorrência e
+   capturar XP, categoria e duração. Essa escolha evita usar o snapshot
+   preparado fora da transação; `xmin` continua disponível para concorrência
+   de alterações de atividades fora dessa janela.
 
 ## Validações executadas
 

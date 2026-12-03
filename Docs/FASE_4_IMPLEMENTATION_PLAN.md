@@ -4,7 +4,7 @@
 
 **Goal:** Implementar o ciclo individual completo de gamificação: conclusão de ocorrências, XP transacional com teto diário, nível, streak, livro-razão, histórico e agenda.
 
-**Architecture:** A conclusão será um caso de uso de aplicação fino, apoiado por colaboradores de domínio e repositórios explícitos. A operação de escrita ocorrerá em uma única transação EF Core, protegida por índice único da ocorrência e concorrência otimista de `UserProgress`; o evento `ActivityCompleted` será publicado somente após o commit por um dispatcher síncrono em processo. Leituras de ocorrências, histórico e agenda serão calculadas sob demanda, sem persistir ocorrências.
+**Architecture:** A conclusão será um caso de uso de aplicação fino, apoiado por colaboradores de domínio e repositórios explícitos. A operação de escrita ocorrerá em uma única transação EF Core, que relê e bloqueia a atividade do usuário com `FOR UPDATE` antes de revalidar status, recorrência e snapshots; o progresso também é carregado com bloqueio de linha. O índice único da ocorrência permanece a autoridade contra duplicidade, conflitos transacionais têm retentativa limitada e o evento `ActivityCompleted` será publicado somente após o commit por um dispatcher síncrono em processo. Leituras de ocorrências, histórico e agenda serão calculadas sob demanda, sem persistir ocorrências.
 
 **Tech Stack:** .NET 8, C# 12, ASP.NET Core, EF Core 8, PostgreSQL/Npgsql, xUnit, Moq, Testcontainers, `TimeProvider`, Clean Architecture.
 
@@ -15,7 +15,7 @@
 - Não usar `DateTime.Now` ou `DateTime.UtcNow`; usar `TimeProvider`.
 - A conclusão é uma única transação contendo conclusão, transação de XP e progresso.
 - O índice único `(activity_id, user_id, occurrence_date)` é a autoridade contra duplicidade.
-- Conflitos otimistas têm no máximo três tentativas; falha final usa `concurrency_conflict`.
+- Conflitos transacionais têm no máximo três tentativas; falha final usa `concurrency_conflict`. A conclusão usa bloqueio pessimista `FOR UPDATE` para revalidar a atividade dentro da transação, em vez de depender de `xmin` para essa janela.
 - Conclusões com `xpAwarded = 0` são persistidas, atualizam streak e não criam `XpTransaction`.
 - `totalXp` deve permanecer igual à soma das transações de XP.
 - Datas de calendário usam `DateOnly`; timestamps persistidos são UTC.
@@ -75,6 +75,7 @@
 
 - `src/Questify.Domain/Entities/UserProgress.cs` — garantir atualização de streak e XP no fluxo transacional existente.
 - `src/Questify.Application/Abstractions/IActivityRepository.cs` — expor atividade própria para conclusão e consultas de atividade.
+- `src/Questify.Application/UseCases/Activities/CompletionPreparation.cs` e `CompletionPersistence.cs` — preparar fora da transação e reler/revalidar a atividade sob bloqueio dentro da transação.
 - `src/Questify.Infrastructure/Data/QuestifyDbContext.cs` — registrar os novos `DbSet`s.
 - `src/Questify.Infrastructure/Data/UnitOfWork.cs` — preservar a transação e o mapeamento de conflito.
 - `src/Questify.API/Controllers/ActivitiesController.cs` — endpoint de conclusão e ocorrências.
@@ -114,7 +115,7 @@
 - `IXpTransactionRepository.ListAsync(XpTransactionHistoryFilter, CancellationToken)`.
 - `IProgressRepository.FindForUpdateAsync(Guid userId, CancellationToken)`.
 
-- [ ] **Step 1: Write failing entity tests**
+- [x] **Step 1: Write failing entity tests**
 
 ```csharp
 [Fact]
@@ -139,13 +140,13 @@ public void CreateActivityCompletion_RejectsNonPositiveAmount()
 }
 ```
 
-- [ ] **Step 2: Run focused tests and verify failure**
+- [x] **Step 2: Run focused tests and verify failure**
 
 Run: `dotnet test tests/Questify.UnitTests --filter "FullyQualifiedName~ActivityCompletionTests|FullyQualifiedName~XpTransactionTests" --no-restore`
 
 Expected: FAIL because the new entities do not exist.
 
-- [ ] **Step 3: Implement entities with private constructors and invariant checks**
+- [x] **Step 3: Implement entities with private constructors and invariant checks**
 
 ```csharp
 public sealed class ActivityCompletion
@@ -193,11 +194,11 @@ public sealed class ActivityCompletion
 }
 ```
 
-- [ ] **Step 4: Add EF mappings, DbSets, repositories and database constraints**
+- [x] **Step 4: Add EF mappings, DbSets, repositories and database constraints**
 
 The mappings must use `date` for `DateOnly`, `timestamptz` for UTC timestamps, text enum conversion, a unique index on `(ActivityId, UserId, OccurrenceDate)`, indexes for local-date and completion-time queries, positive XP check constraints, and the partial unique source-completion index for `XpTransaction`.
 
-- [ ] **Step 5: Generate and inspect the migration**
+- [x] **Step 5: Generate and inspect the migration**
 
 Run:
 
@@ -210,7 +211,7 @@ dotnet ef migrations add AddCompletionsAndXpTransactions `
 
 Expected: migration creates `activity_completions`, `xp_transactions`, foreign keys, checks and indexes without altering existing phase 3 tables.
 
-- [ ] **Step 6: Run tests and commit**
+- [x] **Step 6: Run tests and commit**
 
 Run: `dotnet test tests/Questify.UnitTests --no-restore`
 
@@ -240,7 +241,7 @@ feat(phase-4): add completion and xp ledger persistence
 - `IEventDispatcher.PublishAsync<TEvent>(TEvent domainEvent, CancellationToken cancellationToken)`.
 - `ActivityCompleted(Guid ActivityId, Guid UserId, Guid CompletionId, DateOnly OccurrenceDate, int XpAwarded, DateOnly CompletedOnLocalDate)`.
 
-- [ ] **Step 1: Write failing tests for all occurrence types**
+- [x] **Step 1: Write failing tests for all occurrence types**
 
 ```csharp
 [Theory]
@@ -268,13 +269,13 @@ public void ResolveForCompletion_AllowsUniqueActivityAfterStartDate()
 }
 ```
 
-- [ ] **Step 2: Run focused tests and verify failure**
+- [x] **Step 2: Run focused tests and verify failure**
 
 Run: `dotnet test tests/Questify.UnitTests --filter FullyQualifiedName~OccurrenceResolverTests --no-restore`
 
 Expected: FAIL because the resolver is not implemented.
 
-- [ ] **Step 3: Implement the resolver by delegating to recurrence strategies**
+- [x] **Step 3: Implement the resolver by delegating to recurrence strategies**
 
 The resolver must:
 
@@ -285,11 +286,11 @@ The resolver must:
 5. reject intervals where `from > to` or `to - from > 31 days`;
 6. never write to the database.
 
-- [ ] **Step 4: Add the event record and dispatcher**
+- [x] **Step 4: Add the event record and dispatcher**
 
 `InProcessEventDispatcher` must maintain a read-only list of registered handlers internally, publish synchronously in registration order, and surface handler exceptions. Phase 4 registers no external handlers; publishing a completion with no handlers is a successful no-op.
 
-- [ ] **Step 5: Run tests and commit**
+- [x] **Step 5: Run tests and commit**
 
 Run: `dotnet test tests/Questify.UnitTests --no-restore`
 
@@ -322,7 +323,7 @@ feat(phase-4): resolve occurrences and publish completion events
 - `ICompletionRepository.GetByOccurrenceAsync(Guid activityId, Guid userId, DateOnly occurrenceDate, CancellationToken)`.
 - `ICompletionRepository.SumXpAwardedOnLocalDateAsync(Guid userId, DateOnly localDate, CancellationToken)`.
 
-- [ ] **Step 1: Write failing tests for the application flow**
+- [x] **Step 1: Write failing tests for the application flow**
 
 ```csharp
 [Fact]
@@ -355,13 +356,13 @@ public async Task ExecuteAsync_WhenDailyCapIsReached_PersistsZeroXpWithoutLedger
 }
 ```
 
-- [ ] **Step 2: Run focused tests and verify failure**
+- [x] **Step 2: Run focused tests and verify failure**
 
 Run: `dotnet test tests/Questify.UnitTests --filter FullyQualifiedName~CompleteOccurrenceUseCaseTests --no-restore`
 
 Expected: FAIL because the use case and DTOs are not implemented.
 
-- [ ] **Step 3: Implement the use case as a thin orchestrator**
+- [x] **Step 3: Implement the use case as a thin orchestrator**
 
 The implementation must:
 
@@ -380,15 +381,15 @@ The implementation must:
 
 The response must use the persisted completion snapshot and post-update progress, never request values.
 
-- [ ] **Step 4: Implement bounded optimistic-concurrency retry**
+- [x] **Step 4: Implement bounded transactional-concurrency retry**
 
-Wrap the transaction in a loop with exactly three maximum attempts. Retry only `concurrency_conflict`; do not retry validation, authorization, duplicate occurrence, cancellation or persistence errors with another code. If all attempts fail, rethrow the final `ConflictException("concurrency_conflict", "Não foi possível concluir a ocorrência devido a um conflito de concorrência.")`.
+Wrap the transaction in a loop with exactly three maximum attempts. Revalidate the owned activity under a PostgreSQL `FOR UPDATE` lock inside each transaction before resolving the occurrence and taking XP/category/duration snapshots. Retry only `concurrency_conflict`; do not retry validation, authorization, duplicate occurrence, cancellation or persistence errors with another code. If all attempts fail, rethrow the final `ConflictException("concurrency_conflict", "Não foi possível concluir a ocorrência devido a um conflito de concorrência.")`.
 
-- [ ] **Step 5: Add failure-side-effect tests**
+- [x] **Step 5: Add failure-side-effect tests**
 
 Cover archived activity, missing/foreign activity, unavailable recurrence, duplicate completion, evaluator-independent behavior, transaction failure, and dispatcher failure. A dispatcher failure must surface as an operational exception after commit and must not remove the persisted completion or XP transaction.
 
-- [ ] **Step 6: Run tests and commit**
+- [x] **Step 6: Run tests and commit**
 
 Run: `dotnet test tests/Questify.UnitTests --no-restore`
 
@@ -415,7 +416,7 @@ feat(phase-4): complete activity occurrences transactionally
 - `GET /api/v1/activities/{id}/occurrences?from=yyyy-MM-dd&to=yyyy-MM-dd`, returning calculated occurrence items.
 - `record OccurrenceResponse(DateOnly Date, bool IsCompleted)`.
 
-- [ ] **Step 1: Write failing HTTP tests**
+- [x] **Step 1: Write failing HTTP tests**
 
 ```csharp
 [Fact]
@@ -434,25 +435,25 @@ public async Task Complete_ReturnsCreatedAndUpdatesProgress()
 }
 ```
 
-- [ ] **Step 2: Run the integration test and verify failure**
+- [x] **Step 2: Run the integration test and verify failure**
 
 Run: `dotnet test tests/Questify.IntegrationTests --filter FullyQualifiedName~ActivityCompletionTests --no-restore`
 
 Expected: FAIL with 404 because the routes are not registered.
 
-- [ ] **Step 3: Add controller actions and error metadata**
+- [x] **Step 3: Add controller actions and error metadata**
 
 The completion action must not bind a body. It calls `CompleteOccurrenceUseCase.ExecuteAsync(new CompleteOccurrenceCommand(id), cancellationToken)` and returns `CreatedAtAction` or `Created`. Add response metadata for 201, 401, 404, 409 and 422. The occurrence action validates query dates and returns 400 with `invalid_date` for malformed dates and 400 with `invalid_occurrence_interval` for inverted or over-31-day intervals.
 
-- [ ] **Step 4: Register dependencies**
+- [x] **Step 4: Register dependencies**
 
 Register repositories, `TimeProvider`, use cases and `InProcessEventDispatcher` with the same lifetimes used by existing phase 3 services. Do not introduce service locator access from application code.
 
-- [ ] **Step 5: Add concurrency and authorization integration tests**
+- [x] **Step 5: Add concurrency and authorization integration tests**
 
 Test duplicate sequential requests, 20 simultaneous requests, archived activity, foreign activity, recurrence unavailable, time-zone midnight, daily cap with zero XP, and cancellation token propagation. Assert exactly one completion and one XP transaction after concurrent requests.
 
-- [ ] **Step 6: Run tests and commit**
+- [x] **Step 6: Run tests and commit**
 
 Run:
 
@@ -485,7 +486,7 @@ feat(phase-4): expose completion and occurrence endpoints
 - `Task<IReadOnlyList<OccurrenceResponse>> ExecuteAsync(GetOccurrencesQuery query, CancellationToken cancellationToken)`.
 - `UserProgressResponse` continues to expose `TotalXp`, `Level`, `XpIntoLevel`, `XpForNextLevel`, `ProgressPercent`, `CurrentStreak`, `LongestStreak`; values come from persisted progress and effective local streak.
 
-- [ ] **Step 1: Write failing tests for local dates and completion flags**
+- [x] **Step 1: Write failing tests for local dates and completion flags**
 
 ```csharp
 [Fact]
@@ -503,19 +504,19 @@ public async Task GetOccurrences_UsesUserLocalDateAndMarksCompletedDates()
 }
 ```
 
-- [ ] **Step 2: Implement occurrence projection**
+- [x] **Step 2: Implement occurrence projection**
 
 Load only an owned activity, calculate dates through `OccurrenceResolver.GetOccurrences`, load completion keys for the interval, and map each date to `IsCompleted`. Do not insert or update occurrence rows.
 
-- [ ] **Step 3: Update progress projection**
+- [x] **Step 3: Update progress projection**
 
 Keep `LevelCalculator` and `EffectiveStreakCalculator` as the only calculation sources. Read `UserProgress`, derive current local date from the user time zone and `TimeProvider`, and return the actual persisted total XP and streak values.
 
-- [ ] **Step 4: Add integration tests**
+- [x] **Step 4: Add integration tests**
 
 Verify progress after completion, stale streak after a local-day gap, level boundaries, occurrence interval validation, and no database rows created by `GET /occurrences`.
 
-- [ ] **Step 5: Run tests and commit**
+- [x] **Step 5: Run tests and commit**
 
 Run:
 
@@ -556,7 +557,7 @@ feat(phase-4): expose calculated occurrences and live progress
 - `Task<PagedResult<CompletionHistoryItem>> ExecuteAsync(CompletionHistoryFilter filter, CancellationToken cancellationToken)`.
 - `Task<PagedResult<XpTransactionHistoryItem>> ExecuteAsync(XpTransactionHistoryFilter filter, CancellationToken cancellationToken)`.
 
-- [ ] **Step 1: Write failing pagination tests**
+- [x] **Step 1: Write failing pagination tests**
 
 ```csharp
 [Fact]
@@ -573,15 +574,15 @@ public async Task CompletionHistory_UsesNewestFirstAndClampsPageSize()
 }
 ```
 
-- [ ] **Step 2: Implement filter validation**
+- [x] **Step 2: Implement filter validation**
 
 Require `page >= 1`, default page 1, default page size 20, maximum page size 100. Reject `from > to` with 400. Date filters use `completed_on_local_date`; transaction filters use the local date derived from `occurred_at` only if the contract explicitly requires it, otherwise compare the stored UTC occurrence interval consistently and document the choice in `Docs/04_API.md`.
 
-- [ ] **Step 3: Implement projections**
+- [x] **Step 3: Implement projections**
 
 Project directly from EF Core into read DTOs. Completion history must include activity ID, occurrence date, completed timestamp, local date, XP awarded, duration snapshot and category snapshot. XP history must include transaction ID, type, amount, source completion ID and occurred timestamp. Both queries order newest first and return `items`, `page`, `pageSize`, `totalCount`.
 
-- [ ] **Step 4: Add HTTP contracts and routes**
+- [x] **Step 4: Add HTTP contracts and routes**
 
 Add:
 
@@ -592,11 +593,11 @@ GET /api/v1/users/me/xp-transactions?page=1&pageSize=20&from=2026-12-01&to=2026-
 
 Return 200, 400 and 401 metadata. Never expose another user's rows even when IDs are supplied.
 
-- [ ] **Step 5: Add integration tests for snapshots and invariants**
+- [x] **Step 5: Add integration tests for snapshots and invariants**
 
 Complete an activity, edit its category/duration, then assert the historical completion retains the original snapshots. Assert the XP history amount equals the completion's awarded XP and `totalCount`/page boundaries are correct.
 
-- [ ] **Step 6: Run tests and commit**
+- [x] **Step 6: Run tests and commit**
 
 Run:
 
@@ -633,7 +634,7 @@ feat(phase-4): add paginated completion and xp histories
 - `record AgendaQuery(DateOnly? From, DateOnly? To)`.
 - `Task<IReadOnlyList<AgendaItem>> ExecuteAsync(AgendaQuery query, CancellationToken cancellationToken)`.
 
-- [ ] **Step 1: Write status matrix tests**
+- [x] **Step 1: Write status matrix tests**
 
 ```csharp
 [Theory]
@@ -651,15 +652,15 @@ public void ResolveStatus_ReturnsExpectedStatus(
 }
 ```
 
-- [ ] **Step 2: Implement date-range defaults and validation**
+- [x] **Step 2: Implement date-range defaults and validation**
 
 Default `from` to the user's local today and `to` to today plus six days. Reject ranges over 31 days and `from > to` with 400. Resolve the user's local today from `TimeProvider` and the stored time-zone ID.
 
-- [ ] **Step 3: Implement agenda projection**
+- [x] **Step 3: Implement agenda projection**
 
 Load active personal activities, calculate each activity's occurrences in the range, load completion keys in one query, and map statuses. For `None`, an available uncompleted activity is represented on today as `Pending`; it is not repeated on every later date. Sort by occurrence date, status, then title and activity ID for deterministic output.
 
-- [ ] **Step 4: Add the HTTP route**
+- [x] **Step 4: Add the HTTP route**
 
 Add:
 
@@ -669,11 +670,11 @@ GET /api/v1/users/me/agenda?from=2026-12-02&to=2026-12-08
 
 Return 200 with an array, 400 for invalid ranges, and 401 for unauthenticated callers.
 
-- [ ] **Step 5: Add integration coverage**
+- [x] **Step 5: Add integration coverage**
 
 Verify all four statuses, default range, maximum range, unique pending activity on today, archived activities omitted, foreign activities omitted, and completed status based on the `(activity, user, occurrenceDate)` key.
 
-- [ ] **Step 6: Run tests and commit**
+- [x] **Step 6: Run tests and commit**
 
 Run:
 
@@ -702,27 +703,27 @@ feat(phase-4): add personal agenda projections
 - Create: `Docs/RELATORIO_FASE_4.md`
 - Modify: `.superpowers/sdd/progress.md`
 
-- [ ] **Step 1: Document the implemented schema**
+- [x] **Step 1: Document the implemented schema**
 
 Document both tables, checks, foreign keys, unique indexes, concurrency behavior, snapshots and the invariant `total_xp = SUM(xp_transactions.amount)`.
 
-- [ ] **Step 2: Document the implemented domain flow**
+- [x] **Step 2: Document the implemented domain flow**
 
 Document local-date resolution, occurrence windows, daily cap, zero-XP completions, streak updates, three-attempt retry and post-commit event publication.
 
-- [ ] **Step 3: Document every HTTP contract**
+- [x] **Step 3: Document every HTTP contract**
 
 Add request/query parameters, successful payloads, pagination envelope, status values, error codes, status codes and examples for completion, occurrences, progress, histories and agenda.
 
-- [ ] **Step 4: Write the phase report**
+- [x] **Step 4: Write the phase report**
 
 `Docs/RELATORIO_FASE_4.md` must list delivered routes/classes, map each acceptance criterion to a test, list covered rules (`RN-02`, `RN-03`, `RN-05`, `RN-10`, `RN-22`, `RN-26`, `RN-27`, `RN-29`, `RN-36`, `RN-37`), record decisions/deviations and include exact validation commands.
 
-- [ ] **Step 5: Perform the plan self-review**
+- [x] **Step 5: Perform the plan self-review**
 
 Search the plan and implementation for `TODO`, `TBD`, placeholder paths, inconsistent DTO names, unsatisfied endpoint metadata, missing cancellation tokens and any use of `DateTime.Now`/`DateTime.UtcNow`. Correct all findings before validation.
 
-- [ ] **Step 6: Run the complete validation set**
+- [x] **Step 6: Run the complete validation set**
 
 Run:
 
@@ -738,7 +739,7 @@ dotnet ef migrations script --idempotent --no-build `
 
 Expected: build without warnings, all unit and integration tests pass, and the migration script contains both new tables and their constraints.
 
-- [ ] **Step 7: Commit the documentation and phase closure**
+- [x] **Step 7: Commit the documentation and phase closure**
 
 Commit:
 
@@ -752,16 +753,16 @@ Then update `.superpowers/sdd/progress.md` with the final commit, test counts an
 
 ## Acceptance checklist
 
-- [ ] `POST /api/v1/activities/{id}/completions` returns 201 for a valid occurrence.
-- [ ] Duplicate sequential and concurrent completion attempts produce one completion and one XP transaction.
-- [ ] Daily cap persists zero-XP completions without ledger rows and still updates streak.
-- [ ] Archived, foreign and unavailable activities return the specified codes.
-- [ ] User local time zone determines today and the completion local date.
-- [ ] `total_xp` equals the sum of XP ledger amounts after every successful flow.
-- [ ] Historical snapshots remain unchanged after activity edits.
-- [ ] Occurrences are calculated without persisted occurrence rows.
-- [ ] Progress exposes real XP, level and effective streak.
-- [ ] Completion and XP histories support filters, deterministic newest-first ordering and page/pageSize limits.
-- [ ] Agenda exposes `Pending`, `Completed`, `Upcoming` and `Missed`, including unique pending activities on today.
-- [ ] Event publication occurs after commit and no outbox or asynchronous handler is introduced.
-- [ ] Documentation and phase report match the implemented contracts.
+- [x] `POST /api/v1/activities/{id}/completions` returns 201 for a valid occurrence.
+- [x] Duplicate sequential and concurrent completion attempts produce one completion and one XP transaction.
+- [x] Daily cap persists zero-XP completions without ledger rows and still updates streak.
+- [x] Archived, foreign and unavailable activities return the specified codes.
+- [x] User local time zone determines today and the completion local date.
+- [x] `total_xp` equals the sum of XP ledger amounts after every successful flow.
+- [x] Historical snapshots remain unchanged after activity edits.
+- [x] Occurrences are calculated without persisted occurrence rows.
+- [x] Progress exposes real XP, level and effective streak.
+- [x] Completion and XP histories support filters, deterministic newest-first ordering and page/pageSize limits.
+- [x] Agenda exposes `Pending`, `Completed`, `Upcoming` and `Missed`, including unique pending activities on today.
+- [x] Event publication occurs after commit and no outbox or asynchronous handler is introduced.
+- [x] Documentation and phase report match the implemented contracts.
