@@ -48,3 +48,19 @@ Result: 584 passed, 0 failed.
 
 1. The initial test restore requires bypassing the unavailable private NuGet vulnerability feed in this environment.
 2. `IGroupActivityQueries` is intentionally contract-only; its concrete query implementation belongs to later group activity/completion tasks.
+
+## Review-fix follow-up
+
+- Added focused coverage proving group activity mapping emits `Scope = "Group"` and preserves `GroupId`.
+- Added repository-level coverage for archived-group exclusion across list, member lookup, and leader lookup, including an `AsNoTracking` assertion.
+- Updated all three group activity repository predicates to require `ArchivedAt == null` on the group while preserving existing active-status, membership, and personal-activity behavior.
+
+Commands and results:
+
+```powershell
+dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter "FullyQualifiedName~CreateActivityUseCaseTests.Map_GroupActivity"
+# 1 passed, 0 failed
+
+dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore
+# 585 passed, 0 failed
+```

@@ -67,6 +67,8 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
             .Where(activity =>
                 activity.GroupId == groupId
                 && activity.Status == ActivityStatus.Active
+                && dbContext.Groups.Any(group =>
+                    group.Id == groupId && group.ArchivedAt == null)
                 && dbContext.GroupMembers.Any(member =>
                     member.GroupId == groupId && member.UserId == userId))
             .OrderByDescending(activity => activity.CreatedAt)
@@ -82,6 +84,8 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
             .SingleOrDefaultAsync(
                 activity => activity.GroupId == groupId
                     && activity.Id == activityId
+                    && dbContext.Groups.Any(group =>
+                        group.Id == groupId && group.ArchivedAt == null)
                     && dbContext.GroupMembers.Any(member =>
                         member.GroupId == groupId && member.UserId == userId),
                 cancellationToken);
@@ -96,6 +100,8 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
             .SingleOrDefaultAsync(
                 activity => activity.GroupId == groupId
                     && activity.Id == activityId
+                    && dbContext.Groups.Any(group =>
+                        group.Id == groupId && group.ArchivedAt == null)
                     && dbContext.GroupMembers.Any(member =>
                         member.GroupId == groupId
                         && member.UserId == leaderUserId

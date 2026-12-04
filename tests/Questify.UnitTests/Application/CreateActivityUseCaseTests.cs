@@ -35,6 +35,45 @@ public sealed class CreateActivityUseCaseTests
     }
 
     [Fact]
+    public async Task Map_GroupActivity_EmitsGroupScopeAndGroupId()
+    {
+        var groupId = Guid.NewGuid();
+        var activity = Activity.Create(
+            ActivityDraft.ForGroup(
+                groupId,
+                Guid.NewGuid(),
+                new ActivityDetails(
+                    "Group activity",
+                    null,
+                    ActivityCategory.Health,
+                    Weight.Create(1),
+                    Difficulty.Create(1)),
+                new ActivitySchedule(
+                    30,
+                    10,
+                    RecurrenceRule.Create(
+                        RecurrenceType.None,
+                        new DateOnly(2027, 1, 1),
+                        null,
+                        null,
+                        null,
+                        new DateOnly(2027, 1, 1)))),
+            FixedNow);
+
+        var useCase = new ListActivitiesUseCase(
+            new FakeCurrentUser(Guid.NewGuid()),
+            new FakeActivityRepository { OwnedActivities = [activity] });
+
+        var response = (await useCase.ExecuteAsync(
+            ActivityStatus.Active,
+            null,
+            CancellationToken.None)).Single();
+
+        Assert.Equal("Group", response.Scope);
+        Assert.Equal(groupId, response.GroupId);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_UsesAcceptedEvaluationValuesAndPersistsOneEvaluation()
     {
         var evaluator = new FakeEvaluator(new EvaluationResult(2, 4, "Ajustado.", 0.9m, "Fake", "fake-1", "v1"));
@@ -272,6 +311,8 @@ public sealed class CreateActivityUseCaseTests
 
         public ActivityEvaluation? Evaluation { get; private set; }
 
+        public IReadOnlyList<Activity> OwnedActivities { get; init; } = [];
+
         public Task<int> CountActiveByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken) =>
             Task.FromResult(ActiveCount);
 
@@ -313,7 +354,7 @@ public sealed class CreateActivityUseCaseTests
             ActivityStatus? status,
             ActivityCategory? category,
             CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<Activity>>([]);
+            Task.FromResult(OwnedActivities);
 
         public Task<IReadOnlyList<ActivityEvaluation>> ListEvaluationsAsync(
             Guid ownerUserId,
