@@ -69,7 +69,7 @@ public sealed class CompletionPersistence
         CompletionContext context,
         CancellationToken cancellationToken)
     {
-        var activity = await _activityRepository.FindOwnedByIdForUpdateAsync(
+        var activity = await _activityRepository.FindCompletableByIdForUpdateAsync(
                 context.UserId,
                 context.Activity.Id,
                 cancellationToken)

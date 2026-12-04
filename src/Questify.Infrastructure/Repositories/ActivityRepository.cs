@@ -42,6 +42,23 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
                 activity => activity.OwnerUserId == ownerUserId && activity.Id == activityId,
                 cancellationToken);
 
+    public Task<Activity?> FindCompletableByIdAsync(
+        Guid userId,
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        dbContext.Activities
+            .SingleOrDefaultAsync(
+                activity => activity.Id == activityId
+                    && (activity.OwnerUserId == userId
+                        || (activity.GroupId.HasValue
+                            && dbContext.Groups.Any(group =>
+                                group.Id == activity.GroupId.Value
+                                && group.ArchivedAt == null)
+                            && dbContext.GroupMembers.Any(member =>
+                                member.GroupId == activity.GroupId.Value
+                                && member.UserId == userId))),
+                cancellationToken);
+
     public Task<Activity?> FindOwnedByIdForUpdateAsync(
         Guid ownerUserId,
         Guid activityId,
@@ -49,6 +66,16 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
         dbContext.Activities
             .FromSqlInterpolated(
                 $"SELECT activity.*, activity.xmin AS \"xmin\" FROM \"activities\" AS activity WHERE activity.\"owner_user_id\" = {ownerUserId} AND activity.\"id\" = {activityId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<Activity?> FindCompletableByIdForUpdateAsync(
+        Guid userId,
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        dbContext.Activities
+            .FromSqlInterpolated(
+                $"SELECT activity.*, activity.xmin AS \"xmin\" FROM \"activities\" AS activity WHERE activity.\"id\" = {activityId} AND (activity.\"owner_user_id\" = {userId} OR (activity.\"group_id\" IS NOT NULL AND EXISTS (SELECT 1 FROM \"groups\" AS group_entity WHERE group_entity.\"id\" = activity.\"group_id\" AND group_entity.\"archived_at\" IS NULL) AND EXISTS (SELECT 1 FROM \"group_members\" AS member WHERE member.\"group_id\" = activity.\"group_id\" AND member.\"user_id\" = {userId}))) FOR UPDATE")
             .AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
 

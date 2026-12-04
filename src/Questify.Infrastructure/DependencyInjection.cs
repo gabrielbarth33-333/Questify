@@ -55,6 +55,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ICompletionQueries, CompletionQueries>();
         services.AddScoped<IXpTransactionQueries, XpTransactionQueries>();
         services.AddScoped<IAgendaQueries, AgendaQueries>();
+        services.AddScoped<IGroupActivityCompletionQueries, GroupActivityCompletionQueries>();
     }
 
     private static void ConfigureAuthentication(

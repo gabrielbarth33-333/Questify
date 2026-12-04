@@ -40,7 +40,7 @@ public sealed class CompletionPreparation
         var user = await _userRepository.FindByIdAsync(_currentUser.UserId, cancellationToken)
             ?? throw new NotFoundException("user_not_found", "Usuário não encontrado.");
         var timing = _clock.GetTiming(user.TimeZoneId);
-        var activity = await _activityRepository.FindOwnedByIdAsync(
+        var activity = await _activityRepository.FindCompletableByIdAsync(
                 _currentUser.UserId,
                 command.ActivityId,
                 cancellationToken)

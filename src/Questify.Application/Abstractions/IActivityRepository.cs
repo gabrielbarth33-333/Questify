@@ -17,11 +17,23 @@ public interface IActivityRepository
         Guid activityId,
         CancellationToken cancellationToken);
 
+    async Task<Activity?> FindCompletableByIdAsync(
+        Guid userId,
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        await FindOwnedByIdAsync(userId, activityId, cancellationToken);
+
     async Task<Activity?> FindOwnedByIdForUpdateAsync(
         Guid ownerUserId,
         Guid activityId,
         CancellationToken cancellationToken) =>
         await FindOwnedByIdAsync(ownerUserId, activityId, cancellationToken);
+
+    async Task<Activity?> FindCompletableByIdForUpdateAsync(
+        Guid userId,
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        await FindCompletableByIdAsync(userId, activityId, cancellationToken);
 
     async Task<Activity?> FindOwnedActiveByIdAsync(
         Guid ownerUserId,
