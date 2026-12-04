@@ -27,7 +27,7 @@ As fases 2 e 6 não dependem de IA nem de atividades e podem ser feitas em paral
 A primeira entrega será reduzida às fases já concluídas e às fases sociais
 necessárias para a entrega inicial:
 
-- **Incluídas:** Fases 0, 1, 2, 3, 4, 6 e 9.
+- **Incluídas:** Fases 0, 1, 2, 3, 4, 6, 7 e 9.
 - **Adiada:** Fase 5 (Conquistas).
 - **Adiada:** Fase 8 (Ranking).
 
@@ -228,7 +228,11 @@ Fases 5 e 8 permanecem adiadas.
 
 ---
 
-## Fase 7 — Atividades de grupo (futura)
+## Fase 7 — Atividades de grupo
+
+**Status:** incluída na primeira entrega; design aprovado em
+`Docs/FASE_7_DESIGN.md`. A implementação será executada após a aprovação do
+plano detalhado da fase.
 
 **Objetivo:** atividades do líder concluídas individualmente.
 
