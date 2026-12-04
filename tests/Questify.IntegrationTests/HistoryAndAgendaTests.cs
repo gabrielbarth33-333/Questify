@@ -311,6 +311,108 @@ public sealed class HistoryAndAgendaTests : IClassFixture<QuestifyApiFactory>, I
         Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
     }
 
+    [Fact]
+    public async Task Agenda_CombinesPersonalAndGroupActivitiesWithMemberLocalDateAndCompletionStatus()
+    {
+        using var leader = await CreateAuthenticatedClientAsync();
+        using var groupResponse = await leader.PostAsJsonAsync(
+            "/api/v1/groups",
+            new { name = "Agenda integrada", description = (string?)null, timeZoneId = "UTC" });
+        groupResponse.EnsureSuccessStatusCode();
+        using var groupBody = await groupResponse.Content.ReadFromJsonAsync<JsonDocument>();
+        var groupId = groupBody!.RootElement.GetProperty("id").GetGuid();
+
+        var member = await RegisterGroupMemberAsync("Asia/Tokyo");
+        using var invitation = await leader.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/invitations",
+            new { usernameOrEmail = member.Username });
+        Assert.Equal(HttpStatusCode.NoContent, invitation.StatusCode);
+        using var invitations = await member.Client.GetAsync(
+            new Uri("/api/v1/users/me/invitations", UriKind.Relative));
+        using var invitationsBody =
+            await invitations.Content.ReadFromJsonAsync<JsonDocument>();
+        var invitationId = invitationsBody!.RootElement.EnumerateArray()
+            .Single()
+            .GetProperty("id")
+            .GetGuid();
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await member.Client.PostAsync(
+                new Uri($"/api/v1/users/me/invitations/{invitationId}/accept",
+                    UriKind.Relative),
+                null)).StatusCode);
+
+        var personalActivityId = await CreateActivityAsync(
+            member.Client,
+            "Agenda pessoal",
+            recurrenceType: "Daily");
+        using var groupActivityResponse = await leader.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/activities",
+            new
+            {
+                title = "Agenda do grupo",
+                description = "Descrição",
+                category = "Studies",
+                weight = 3,
+                difficulty = 3,
+                estimatedDurationMinutes = 30,
+                recurrence = new
+                {
+                    type = "Daily",
+                    startDate = "2030-12-01"
+                }
+            });
+        groupActivityResponse.EnsureSuccessStatusCode();
+        using var groupActivityBody =
+            await groupActivityResponse.Content.ReadFromJsonAsync<JsonDocument>();
+        var groupActivityId = groupActivityBody!.RootElement.GetProperty("id").GetGuid();
+
+        async Task<JsonDocument> ReadAgendaAsync()
+        {
+            using var response = await member.Client.GetAsync(
+                new Uri(
+                    "/api/v1/users/me/agenda?from=2030-12-02&to=2030-12-02",
+                    UriKind.Relative));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonDocument>())!;
+        }
+
+        using var initialAgenda = await ReadAgendaAsync();
+        var personalItem = initialAgenda.RootElement.EnumerateArray()
+            .Single(item => item.GetProperty("activityId").GetGuid() == personalActivityId);
+        var groupItem = initialAgenda.RootElement.EnumerateArray()
+            .Single(item => item.GetProperty("activityId").GetGuid() == groupActivityId);
+        Assert.Equal("Personal", personalItem.GetProperty("scope").GetString());
+        Assert.Equal("2030-12-02", personalItem.GetProperty("occurrenceDate").GetString());
+        Assert.Equal("Group", groupItem.GetProperty("scope").GetString());
+        Assert.Equal(groupId, groupItem.GetProperty("groupId").GetGuid());
+        Assert.Equal("2030-12-02", groupItem.GetProperty("occurrenceDate").GetString());
+        Assert.Equal("Pending", groupItem.GetProperty("status").GetString());
+
+        using var completion = await member.Client.PostAsync(
+            new Uri($"/api/v1/activities/{groupActivityId}/completions", UriKind.Relative),
+            null);
+        Assert.Equal(HttpStatusCode.Created, completion.StatusCode);
+
+        using var completedAgenda = await ReadAgendaAsync();
+        var completedGroupItem = completedAgenda.RootElement.EnumerateArray()
+            .Single(item => item.GetProperty("activityId").GetGuid() == groupActivityId);
+        Assert.Equal("Completed", completedGroupItem.GetProperty("status").GetString());
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await leader.PostAsync(
+                new Uri($"/api/v1/groups/{groupId}/archive", UriKind.Relative),
+                null)).StatusCode);
+        using var archivedAgenda = await ReadAgendaAsync();
+        Assert.DoesNotContain(
+            archivedAgenda.RootElement.EnumerateArray(),
+            item => item.GetProperty("activityId").GetGuid() == groupActivityId);
+        Assert.Contains(
+            archivedAgenda.RootElement.EnumerateArray(),
+            item => item.GetProperty("activityId").GetGuid() == personalActivityId);
+    }
+
     private async Task<HttpClient> CreateAuthenticatedClientAsync()
     {
         var client = _factory.CreateClient();
@@ -330,6 +432,30 @@ public sealed class HistoryAndAgendaTests : IClassFixture<QuestifyApiFactory>, I
             "Bearer",
             payload.RootElement.GetProperty("accessToken").GetString());
         return client;
+    }
+
+    private async Task<(HttpClient Client, Guid UserId, string Username)> RegisterGroupMemberAsync(
+        string timeZoneId)
+    {
+        var client = _factory.CreateClient();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        using var registration = await client.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            email = $"agenda.member.{suffix}@example.com",
+            username = $"agenda_member_{suffix}",
+            displayName = "Membro da agenda",
+            password = "Senha-forte-123!",
+            timeZoneId
+        });
+        registration.EnsureSuccessStatusCode();
+        using var payload = await registration.Content.ReadFromJsonAsync<JsonDocument>();
+        var user = payload!.RootElement.GetProperty("user");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", payload.RootElement.GetProperty("accessToken").GetString());
+        return (
+            client,
+            user.GetProperty("id").GetGuid(),
+            user.GetProperty("username").GetString()!);
     }
 
     private async Task SeedAdditionalCompletionsAsync(Guid activityId, int count)

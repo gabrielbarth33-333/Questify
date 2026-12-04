@@ -59,6 +59,18 @@ public sealed class AgendaTests
     }
 
     [Fact]
+    public void ResolveStatus_ReturnsCompletedForACompletedGroupOccurrence()
+    {
+        var status = AgendaStatusResolver.Resolve(
+            dayOffset: 0,
+            completed: true,
+            RecurrenceType.Daily,
+            isUniqueAvailableToday: false);
+
+        Assert.Equal(AgendaStatus.Completed, status);
+    }
+
+    [Fact]
     public void EffectiveStreak_IsZeroAfterALocalDayGap()
     {
         var effective = EffectiveStreakCalculator.Calculate(

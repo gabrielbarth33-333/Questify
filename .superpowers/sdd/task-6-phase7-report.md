@@ -56,3 +56,23 @@ Added the route, contract mapping, active-activity authorization check, and agen
 - The requested full matrix of date-boundary agenda tests remains represented by the existing history/agenda regression suite; this task added focused group visibility/scope coverage rather than duplicating those parameter-validation cases.
 - No documentation/traceability or final verification work was added, per task scope.
 
+## Review fixes
+
+Added the missing completion endpoint integration coverage in `GroupActivityTests.cs`:
+
+- non-member completion reads return `404`;
+- archived groups return `404`;
+- archived group activities return `404`;
+- group/activity ID mismatches return `404`.
+
+Added agenda coverage in both planned agenda test locations:
+
+- `AgendaTests.cs` explicitly verifies completed occurrence status;
+- `HistoryAndAgendaTests.cs` verifies personal and group items coexist, group items use the authenticated Tokyo member's local date, completed group occurrences report `Completed`, and archived groups are excluded while personal items remain.
+
+Validation:
+
+- `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~AgendaTests" --no-restore`: 8 passed.
+- `dotnet test .\tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --filter "FullyQualifiedName~GroupActivityTests|FullyQualifiedName~HistoryAndAgendaTests" --no-restore`: 33 passed.
+- `git diff --check`: passed.
+

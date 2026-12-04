@@ -118,6 +118,91 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>, IAsy
     }
 
     [Fact]
+    public async Task Group_activity_completions_return_not_found_for_non_member()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Conclusões não membro");
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        using var outsiderClient = factory.CreateClient();
+        var outsider = await RegisterAsync(outsiderClient, "America/Sao_Paulo");
+        SetBearer(outsiderClient, outsider.Token);
+
+        using var response = await outsiderClient.GetAsync(
+            new Uri($"/api/v1/groups/{groupId}/activities/{activityId}/completions",
+                UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Group_activity_completions_return_not_found_for_archived_group()
+    {
+        using var client = factory.CreateClient();
+        var leader = await RegisterAsync(client, "America/Sao_Paulo");
+        SetBearer(client, leader.Token);
+        var groupId = await CreateGroupAsync(client, "Conclusões grupo arquivado");
+        var activityId = await CreateGroupActivityAsync(client, groupId);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await client.PostAsync(
+                new Uri($"/api/v1/groups/{groupId}/archive", UriKind.Relative),
+                null)).StatusCode);
+
+        using var response = await client.GetAsync(
+            new Uri($"/api/v1/groups/{groupId}/activities/{activityId}/completions",
+                UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Group_activity_completions_return_not_found_for_archived_activity()
+    {
+        using var client = factory.CreateClient();
+        var leader = await RegisterAsync(client, "America/Sao_Paulo");
+        SetBearer(client, leader.Token);
+        var groupId = await CreateGroupAsync(client, "Conclusões atividade arquivada");
+        var activityId = await CreateGroupActivityAsync(client, groupId);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await client.DeleteAsync(new Uri(
+                $"/api/v1/groups/{groupId}/activities/{activityId}",
+                UriKind.Relative))).StatusCode);
+
+        using var response = await client.GetAsync(
+            new Uri($"/api/v1/groups/{groupId}/activities/{activityId}/completions",
+                UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Group_activity_completions_return_not_found_for_mismatched_group_and_activity()
+    {
+        using var client = factory.CreateClient();
+        var leader = await RegisterAsync(client, "America/Sao_Paulo");
+        SetBearer(client, leader.Token);
+        var firstGroupId = await CreateGroupAsync(client, "Primeiro grupo");
+        var secondGroupId = await CreateGroupAsync(client, "Segundo grupo");
+        var activityId = await CreateGroupActivityAsync(client, firstGroupId);
+
+        using var response = await client.GetAsync(
+            new Uri($"/api/v1/groups/{secondGroupId}/activities/{activityId}/completions",
+                UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
     public async Task Active_group_activity_appears_in_member_agenda_with_group_scope()
     {
         using var leaderClient = factory.CreateClient();
