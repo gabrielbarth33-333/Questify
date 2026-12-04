@@ -46,6 +46,28 @@ public sealed class UpdateActivityUseCaseTests
     }
 
     [Fact]
+    public async Task UpdateGroupActivity_PreservesGroupScope()
+    {
+        var userId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var repository = CreateRepository(userId, groupId);
+        var useCase = CreateUseCase(userId, repository, new FakeEvaluator(), new FakeUnitOfWork());
+
+        await useCase.ExecuteAsync(
+            repository.Activity.Id,
+            Command(recurrence: new ActivityRecurrenceInput(
+                RecurrenceType.Weekly,
+                DateOnly.FromDateTime(FixedNow.UtcDateTime).AddDays(-5),
+                null,
+                [DayOfWeek.Monday],
+                null)),
+            CancellationToken.None);
+
+        Assert.Equal(groupId, repository.Activity.GroupId);
+        Assert.Null(repository.Activity.OwnerUserId);
+    }
+
+    [Fact]
     public async Task UpdateWithRelevantInputChange_EvaluatesAndPersistsOneEvaluation()
     {
         var userId = Guid.NewGuid();
@@ -112,7 +134,7 @@ public sealed class UpdateActivityUseCaseTests
             unitOfWork,
             new FixedTimeProvider(FixedNow));
 
-    private static FakeActivityRepository CreateRepository(Guid userId)
+    private static FakeActivityRepository CreateRepository(Guid userId, Guid? groupId = null)
     {
         var recurrence = new ActivityRecurrenceInput(
             RecurrenceType.Daily,
@@ -122,9 +144,12 @@ public sealed class UpdateActivityUseCaseTests
             null);
         var command = Command(recurrence: recurrence);
         var rule = recurrence.ToRule(DateOnly.FromDateTime(FixedNow.UtcDateTime));
+        var identity = groupId is null
+            ? new ActivityIdentity(userId, userId)
+            : new ActivityIdentity(null, userId, groupId);
         var activity = Activity.Create(
             new ActivityDraft(
-                new ActivityIdentity(userId, userId),
+                identity,
                 new ActivityDetails(
                     command.Title,
                     command.Description,
@@ -213,7 +238,12 @@ public sealed class UpdateActivityUseCaseTests
             Task.CompletedTask;
 
         public Task<Activity?> FindOwnedByIdAsync(Guid ownerUserId, Guid activityId, CancellationToken cancellationToken) =>
-            Task.FromResult<Activity?>(ownerUserId == Activity.OwnerUserId && activityId == Activity.Id ? Activity : null);
+            Task.FromResult<Activity?>(
+                activityId == Activity.Id
+                && (ownerUserId == Activity.OwnerUserId
+                    || (Activity.GroupId is not null && ownerUserId == Activity.CreatedByUserId))
+                    ? Activity
+                    : null);
 
         public Task<IReadOnlyList<Activity>> ListOwnedAsync(
             Guid ownerUserId,

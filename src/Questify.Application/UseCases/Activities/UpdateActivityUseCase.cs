@@ -144,7 +144,7 @@ public sealed class UpdateActivityUseCase(
         int xp,
         RecurrenceRule recurrence) =>
         new(
-            new ActivityIdentity(activity.OwnerUserId, activity.CreatedByUserId),
+            new ActivityIdentity(activity.OwnerUserId, activity.CreatedByUserId, activity.GroupId),
             new ActivityDetails(
                 command.Title,
                 command.Description,

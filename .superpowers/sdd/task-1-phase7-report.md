@@ -47,3 +47,23 @@ The first focused test command was blocked during restore by unavailable private
 - The migration has been generated and validated but was not applied to a live PostgreSQL database.
 - EF design-time startup reports the pre-existing missing 32-byte `Jwt:Secret`, then correctly falls back to the design-time model.
 - Test restore requires either access to the private NuGet feed or the offline/ignore-failed-sources workaround used here.
+
+## Review finding fix
+
+### Files changed
+
+- `src/Questify.Application/UseCases/Activities/UpdateActivityUseCase.cs`
+- `tests/Questify.UnitTests/Application/UpdateActivityUseCaseTests.cs`
+- `.superpowers/sdd/task-1-phase7-report.md`
+
+### Tests and commands
+
+- `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter "FullyQualifiedName~UpdateGroupActivity_PreservesGroupScope"` — initially failed with `O proprietário ou grupo é obrigatório`, reproducing the dropped group scope.
+- `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter "FullyQualifiedName~UpdateActivityUseCaseTests|FullyQualifiedName~ActivityTests"` — 25 passed.
+- `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore` — 580 passed.
+
+### Self-review
+
+- `BuildDraft` now copies `activity.GroupId` into the update identity, preserving group scope for both update branches.
+- The regression test exercises a group activity through the shared recurrence-only update path and verifies that the group remains attached while personal ownership stays null.
+- Only the targeted use case, its focused test suite, and this report were changed; unrelated pre-existing modifications remain unstaged.
