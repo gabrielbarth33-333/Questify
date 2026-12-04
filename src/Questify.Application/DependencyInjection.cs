@@ -90,6 +90,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GroupActivityCreationContext>();
         services.AddScoped<CreateGroupActivityUseCase>();
         services.AddScoped<ListGroupActivitiesUseCase>();
+        services.AddScoped<UpdateGroupActivityUseCase>();
+        services.AddScoped<ArchiveGroupActivityUseCase>();
         services.AddScoped<GroupActivityManagementUseCases>();
     }
 }

@@ -138,6 +138,58 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>
         Assert.Equal("activity_limit_reached", await ReadProblemCodeAsync(response));
     }
 
+    [Fact]
+    public async Task Leader_can_update_and_archive_group_activity()
+    {
+        using var client = factory.CreateClient();
+        var leader = await RegisterAsync(client);
+        SetBearer(client, leader.Token);
+        var groupId = await CreateGroupAsync(client, "Editar");
+        var create = await client.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/activities", ValidRequest("Original"));
+        using var created = await JsonDocument.ParseAsync(await create.Content.ReadAsStreamAsync());
+        var activityId = created.RootElement.GetProperty("id").GetGuid();
+
+        var update = await client.PutAsJsonAsync(
+            $"/api/v1/groups/{groupId}/activities/{activityId}", ValidRequest("Atualizada"));
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        var archive = await client.DeleteAsync(
+            new Uri($"/api/v1/groups/{groupId}/activities/{activityId}", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.NoContent, archive.StatusCode);
+
+        var list = await client.GetAsync(
+            new Uri($"/api/v1/groups/{groupId}/activities", UriKind.Relative));
+        using var listed = await JsonDocument.ParseAsync(await list.Content.ReadAsStreamAsync());
+        Assert.DoesNotContain(listed.RootElement.EnumerateArray(),
+            item => item.GetProperty("id").GetGuid() == activityId);
+    }
+
+    [Fact]
+    public async Task Member_cannot_update_or_archive_group_activity()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient);
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Membro editar");
+        var create = await leaderClient.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/activities", ValidRequest("Original"));
+        using var created = await JsonDocument.ParseAsync(await create.Content.ReadAsStreamAsync());
+        var activityId = created.RootElement.GetProperty("id").GetGuid();
+
+        using var memberClient = factory.CreateClient();
+        var member = await RegisterAsync(memberClient);
+        SetBearer(memberClient, member.Token);
+        await InviteAndAcceptAsync(leaderClient, memberClient, member.Username, groupId);
+
+        var update = await memberClient.PutAsJsonAsync(
+            $"/api/v1/groups/{groupId}/activities/{activityId}", ValidRequest("Alterada"));
+        Assert.Equal(HttpStatusCode.Forbidden, update.StatusCode);
+        var archive = await memberClient.DeleteAsync(
+            new Uri($"/api/v1/groups/{groupId}/activities/{activityId}", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.Forbidden, archive.StatusCode);
+    }
+
     private static async Task<RegisteredUser> RegisterAsync(HttpClient client)
     {
         var suffix = Guid.NewGuid().ToString("N")[..10];

@@ -36,7 +36,41 @@ public sealed class GroupActivitiesController(GroupActivityManagementUseCases ma
         CancellationToken cancellationToken) =>
         Ok((await management.ListAsync(groupId, cancellationToken)).Select(Map).ToArray());
 
+    [HttpPut("{activityId:guid}")]
+    [EnableRateLimiting(ServiceCollectionExtensions.AiEvaluationRateLimitPolicy)]
+    [ProducesResponseType(typeof(ContractActivityResponse), StatusCodes.Status200OK)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
+    public async Task<ActionResult<ContractActivityResponse>> Update(
+        Guid groupId,
+        Guid activityId,
+        [FromBody] GroupActivityRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var result = await management.UpdateAsync(
+            groupId, activityId, ToUpdateCommand(request), cancellationToken);
+        return Ok(Map(result));
+    }
+
+    [HttpDelete("{activityId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Archive(
+        Guid groupId,
+        Guid activityId,
+        CancellationToken cancellationToken)
+    {
+        await management.ArchiveAsync(groupId, activityId, cancellationToken);
+        return NoContent();
+    }
+
     private static AppDtos.CreateActivityCommand ToCommand(GroupActivityRequest request) =>
+        new(request.Title, request.Description, request.Category, request.EstimatedDurationMinutes,
+            request.Weight, request.Difficulty,
+            request.Recurrence is null ? null! : new AppDtos.ActivityRecurrenceInput(
+                request.Recurrence.Type, request.Recurrence.StartDate, request.Recurrence.EndDate,
+                request.Recurrence.DaysOfWeek, request.Recurrence.DayOfMonth));
+
+    private static AppDtos.UpdateActivityCommand ToUpdateCommand(GroupActivityRequest request) =>
         new(request.Title, request.Description, request.Category, request.EstimatedDurationMinutes,
             request.Weight, request.Difficulty,
             request.Recurrence is null ? null! : new AppDtos.ActivityRecurrenceInput(

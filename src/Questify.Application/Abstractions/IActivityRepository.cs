@@ -58,6 +58,14 @@ public interface IActivityRepository
         Guid leaderUserId,
         CancellationToken cancellationToken) => Task.FromResult<Activity?>(null);
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
+    async Task<Activity?> FindGroupActivityForLeaderForUpdateAsync(
+        Guid groupId,
+        Guid activityId,
+        Guid leaderUserId,
+        CancellationToken cancellationToken) =>
+        await FindGroupActivityForLeaderAsync(groupId, activityId, leaderUserId, cancellationToken);
+
     Task LockGroupAsync(Guid groupId, CancellationToken cancellationToken) => Task.CompletedTask;
 
     [SuppressMessage(
@@ -79,6 +87,11 @@ public interface IActivityRepository
         Guid ownerUserId,
         Guid activityId,
         CancellationToken cancellationToken);
+
+    Task<ActivityEvaluation?> FindLatestEvaluationForActivityAsync(
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<ActivityEvaluation?>(null);
 
     Task AddEvaluationAsync(
         Guid activityId,

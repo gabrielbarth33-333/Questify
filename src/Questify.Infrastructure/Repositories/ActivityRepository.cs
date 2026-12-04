@@ -113,6 +113,21 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
                         && member.Role == GroupRole.Leader),
                 cancellationToken);
 
+    Task<Activity?> IActivityRepository.FindGroupActivityForLeaderForUpdateAsync(
+        Guid groupId,
+        Guid activityId,
+        Guid leaderUserId,
+        CancellationToken cancellationToken) =>
+        dbContext.Activities.SingleOrDefaultAsync(
+            activity => activity.GroupId == groupId
+                && activity.Id == activityId
+                && dbContext.Groups.Any(group => group.Id == groupId && group.ArchivedAt == null)
+                && dbContext.GroupMembers.Any(member =>
+                    member.GroupId == groupId
+                    && member.UserId == leaderUserId
+                    && member.Role == GroupRole.Leader),
+            cancellationToken);
+
     public async Task LockGroupAsync(Guid groupId, CancellationToken cancellationToken)
     {
         if (dbContext.Database.CurrentTransaction is null)
@@ -181,6 +196,15 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
         await dbContext.ActivityEvaluations.AddAsync(evaluation, cancellationToken);
         dbContext.Entry(evaluation).Property<Guid>("ActivityId").CurrentValue = activityId;
     }
+
+    public Task<ActivityEvaluation?> FindLatestEvaluationForActivityAsync(
+        Guid activityId,
+        CancellationToken cancellationToken) =>
+        dbContext.ActivityEvaluations
+            .AsNoTracking()
+            .Where(evaluation => EF.Property<Guid>(evaluation, "ActivityId") == activityId)
+            .OrderByDescending(evaluation => evaluation.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
 
     private IQueryable<ActivityEvaluation> EvaluationQuery(Guid ownerUserId, Guid activityId) =>
         from evaluation in dbContext.ActivityEvaluations.AsNoTracking()
