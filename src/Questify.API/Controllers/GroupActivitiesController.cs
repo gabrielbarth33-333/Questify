@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using Questify.API.Contracts.Activities;
 using Questify.API.Contracts.Groups;
 using Questify.API.Extensions;
+using Questify.Application.Abstractions;
+using Questify.Application.Exceptions;
 using Questify.Application.UseCases.Groups;
 using AppDtos = Questify.Application.DTOs;
 using ContractActivityResponse = Questify.API.Contracts.Activities.ActivityResponse;
@@ -13,7 +15,10 @@ namespace Questify.API.Controllers;
 [ApiController]
 [Route("api/v1/groups/{groupId:guid}/activities")]
 [Authorize]
-public sealed class GroupActivitiesController(GroupActivityManagementUseCases management) : ControllerBase
+public sealed class GroupActivitiesController(
+    GroupActivityManagementUseCases management,
+    IGroupActivityCompletionQueries completionQueries,
+    ICurrentUser currentUser) : ControllerBase
 {
     [HttpPost]
     [EnableRateLimiting(ServiceCollectionExtensions.AiEvaluationRateLimitPolicy)]
@@ -61,6 +66,31 @@ public sealed class GroupActivitiesController(GroupActivityManagementUseCases ma
     {
         await management.ArchiveAsync(groupId, activityId, cancellationToken);
         return NoContent();
+    }
+
+    [HttpGet("{activityId:guid}/completions")]
+    [ProducesResponseType(typeof(IReadOnlyList<GroupCompletionResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<GroupCompletionResponse>>> ListCompletions(
+        Guid groupId,
+        Guid activityId,
+        CancellationToken cancellationToken)
+    {
+        if (!currentUser.IsAuthenticated || currentUser.UserId == Guid.Empty)
+        {
+            throw new UnauthorizedException("unauthorized", "Autenticação obrigatória.");
+        }
+
+        var completions = await completionQueries.ListAsync(
+            new AppDtos.GroupActivityCompletionsQuery(groupId, activityId, currentUser.UserId),
+            cancellationToken);
+        return Ok(completions.Select(completion => new GroupCompletionResponse(
+            completion.CompletionId,
+            completion.UserId,
+            completion.DisplayName,
+            completion.OccurrenceDate,
+            completion.CompletedAt,
+            completion.XpAwarded)).ToArray());
     }
 
     private static AppDtos.CreateActivityCommand ToCommand(GroupActivityRequest request) =>

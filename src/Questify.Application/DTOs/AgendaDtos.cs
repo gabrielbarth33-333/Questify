@@ -17,7 +17,9 @@ public sealed record AgendaItem(
     DateOnly OccurrenceDate,
     AgendaStatus Status,
     int XpReward,
-    ActivityCategory Category);
+    ActivityCategory Category,
+    string Scope = "Personal",
+    Guid? GroupId = null);
 
 public sealed record AgendaQuery(DateOnly? From, DateOnly? To);
 

@@ -35,7 +35,8 @@ public sealed class GroupActivityCompletionQueries(
                 .AsNoTracking()
                 .AnyAsync(
                     activity => activity.Id == query.ActivityId
-                        && activity.GroupId == query.GroupId,
+                        && activity.GroupId == query.GroupId
+                        && activity.Status == Questify.Domain.ValueObjects.ActivityStatus.Active,
                     cancellationToken))
         {
             throw new NotFoundException("not_found", "Recurso não encontrado");

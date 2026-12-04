@@ -82,6 +82,78 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>, IAsy
     }
 
     [Fact]
+    public async Task Group_activity_completions_lists_each_member_separately()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Leitura conclusões");
+
+        using var firstMemberClient = factory.CreateClient();
+        var firstMember = await RegisterAsync(firstMemberClient, "America/Sao_Paulo");
+        SetBearer(firstMemberClient, firstMember.Token);
+        await InviteAndAcceptAsync(leaderClient, firstMemberClient, firstMember.Username, groupId);
+
+        using var secondMemberClient = factory.CreateClient();
+        var secondMember = await RegisterAsync(secondMemberClient, "America/Sao_Paulo");
+        SetBearer(secondMemberClient, secondMember.Token);
+        await InviteAndAcceptAsync(leaderClient, secondMemberClient, secondMember.Username, groupId);
+
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+        Assert.Equal(HttpStatusCode.Created, (await CompleteAsync(firstMemberClient, activityId)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await CompleteAsync(secondMemberClient, activityId)).StatusCode);
+
+        using var response = await leaderClient.GetAsync(
+            new Uri(
+                $"/api/v1/groups/{groupId}/activities/{activityId}/completions",
+                UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var items = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.Equal(
+            new[] { firstMember.UserId, secondMember.UserId }.OrderBy(id => id),
+            items!.RootElement.EnumerateArray()
+                .Select(item => item.GetProperty("userId").GetGuid())
+                .OrderBy(id => id));
+    }
+
+    [Fact]
+    public async Task Active_group_activity_appears_in_member_agenda_with_group_scope()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Agenda grupo");
+
+        using var memberClient = factory.CreateClient();
+        var member = await RegisterAsync(memberClient, "Asia/Tokyo");
+        SetBearer(memberClient, member.Token);
+        await InviteAndAcceptAsync(leaderClient, memberClient, member.Username, groupId);
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        using var agenda = await memberClient.GetAsync(
+            new Uri("/api/v1/users/me/agenda", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, agenda.StatusCode);
+        using var body = await JsonDocument.ParseAsync(await agenda.Content.ReadAsStreamAsync());
+        var items = body.RootElement.EnumerateArray()
+            .Where(item => item.GetProperty("activityId").GetGuid() == activityId)
+            .ToArray();
+        Assert.NotEmpty(items);
+        var item = items[0];
+        Assert.Equal("Group", item.GetProperty("scope").GetString());
+        Assert.Equal(groupId, item.GetProperty("groupId").GetGuid());
+
+        await RemoveMembershipAsync(groupId, member.UserId);
+        using var removedAgenda = await memberClient.GetAsync(
+            new Uri("/api/v1/users/me/agenda", UriKind.Relative));
+        using var removedBody =
+            await JsonDocument.ParseAsync(await removedAgenda.Content.ReadAsStreamAsync());
+        Assert.DoesNotContain(
+            removedBody.RootElement.EnumerateArray(),
+            entry => entry.GetProperty("activityId").GetGuid() == activityId);
+    }
+
+    [Fact]
     public async Task Ex_member_cannot_complete_group_activity()
     {
         using var leaderClient = factory.CreateClient();

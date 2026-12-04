@@ -11,3 +11,11 @@ public sealed record GroupActivityRequest(
     int Difficulty,
     int? EstimatedDurationMinutes,
     ActivityRecurrenceRequest? Recurrence);
+
+public sealed record GroupCompletionResponse(
+    Guid CompletionId,
+    Guid UserId,
+    string DisplayName,
+    DateOnly OccurrenceDate,
+    DateTime CompletedAt,
+    int XpAwarded);

@@ -66,8 +66,14 @@ public sealed class AgendaQueries(
         CancellationToken cancellationToken) =>
         dbContext.Activities
             .AsNoTracking()
-            .Where(activity => activity.OwnerUserId == userId
-                && activity.Status == ActivityStatus.Active)
+            .Where(activity => activity.Status == ActivityStatus.Active
+                && (activity.OwnerUserId == userId
+                    || dbContext.GroupMembers.Any(member =>
+                        member.GroupId == activity.GroupId
+                        && member.UserId == userId
+                        && activity.GroupId != null
+                        && dbContext.Groups.Any(group =>
+                            group.Id == member.GroupId && group.ArchivedAt == null))))
             .ToListAsync(cancellationToken);
 
     private static IReadOnlyList<ActivityOccurrence> BuildOccurrences(
@@ -151,7 +157,9 @@ public sealed class AgendaQueries(
                 occurrence.Activity.RecurrenceRule.Type,
                 isUniqueAvailableToday),
             occurrence.Activity.XpReward,
-            occurrence.Activity.Category);
+            occurrence.Activity.Category,
+            occurrence.Activity.GroupId.HasValue ? "Group" : "Personal",
+            occurrence.Activity.GroupId);
     }
 
     private sealed record AgendaRange(DateOnly From, DateOnly To, DateOnly Today);
