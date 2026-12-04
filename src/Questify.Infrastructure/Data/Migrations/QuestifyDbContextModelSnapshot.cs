@@ -59,7 +59,11 @@ namespace Questify.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("estimated_duration_minutes");
 
-                    b.Property<Guid>("OwnerUserId")
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid?>("OwnerUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_user_id");
 
@@ -89,10 +93,6 @@ namespace Questify.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("xp_reward");
 
-                    b.Property<Guid?>("group_id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("group_id");
-
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -105,11 +105,11 @@ namespace Questify.Infrastructure.Data.Migrations
                     b.HasIndex("CreatedByUserId")
                         .HasDatabaseName("ix_activities_created_by_user_id");
 
+                    b.HasIndex("GroupId", "Status")
+                        .HasDatabaseName("ix_activities_group_id_status");
+
                     b.HasIndex("OwnerUserId", "Status")
                         .HasDatabaseName("ix_activities_owner_user_id_status");
-
-                    b.HasIndex("group_id", "Status")
-                        .HasDatabaseName("ix_activities_group_id_status");
 
                     b.ToTable("activities", null, t =>
                         {
@@ -627,11 +627,16 @@ namespace Questify.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_activities_users_created_by_user_id");
 
+                    b.HasOne("Questify.Domain.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_activities_groups_group_id");
+
                     b.HasOne("Questify.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_activities_users_owner_user_id");
 
                     b.OwnsOne("Questify.Domain.ValueObjects.RecurrenceRule", "RecurrenceRule", b1 =>

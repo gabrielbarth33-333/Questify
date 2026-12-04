@@ -15,9 +15,11 @@ public sealed class Activity
 
     public Guid Id { get; private set; }
 
-    public Guid OwnerUserId { get; private set; }
+    public Guid? OwnerUserId { get; private set; }
 
     public Guid CreatedByUserId { get; private set; }
+
+    public Guid? GroupId { get; private set; }
 
     public string Title { get; private set; }
 
@@ -53,6 +55,7 @@ public sealed class Activity
             Id = Guid.NewGuid(),
             OwnerUserId = draft.OwnerUserId,
             CreatedByUserId = draft.CreatedByUserId,
+            GroupId = draft.GroupId,
             Title = NormalizeTitle(draft.Title),
             Description = NormalizeDescription(draft.Description),
             Category = draft.Category,
@@ -111,21 +114,43 @@ public sealed class Activity
 
     private static void ValidateIdentity(ActivityDraft draft)
     {
-        if (draft.OwnerUserId == Guid.Empty)
-        {
-            throw new ArgumentException("O proprietário é obrigatório.", nameof(draft));
-        }
+        ValidateScope(draft);
 
         if (draft.CreatedByUserId == Guid.Empty)
         {
             throw new ArgumentException("O criador é obrigatório.", nameof(draft));
         }
 
-        if (draft.OwnerUserId != draft.CreatedByUserId)
+        if (draft.OwnerUserId is not null && draft.OwnerUserId != draft.CreatedByUserId)
         {
             throw new DomainException(
                 "activity_identity_mismatch",
                 "O proprietário e o criador devem ser o mesmo usuário.");
+        }
+    }
+
+    private static void ValidateScope(ActivityDraft draft)
+    {
+        if (draft.OwnerUserId is null && draft.GroupId is null)
+        {
+            throw new ArgumentException("O proprietário ou grupo é obrigatório.", nameof(draft));
+        }
+
+        if (draft.OwnerUserId is not null && draft.GroupId is not null)
+        {
+            throw new DomainException(
+                "activity_identity_mismatch",
+                "A atividade não pode ter proprietário pessoal e grupo.");
+        }
+
+        if (draft.OwnerUserId == Guid.Empty)
+        {
+            throw new ArgumentException("O proprietário é inválido.", nameof(draft));
+        }
+
+        if (draft.GroupId == Guid.Empty)
+        {
+            throw new ArgumentException("O grupo é inválido.", nameof(draft));
         }
     }
 

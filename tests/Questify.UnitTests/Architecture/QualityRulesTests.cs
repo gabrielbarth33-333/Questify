@@ -146,6 +146,18 @@ public sealed class QualityRulesTests
                 typeof(DateTimeOffset)
             ],
             modifiers: null);
+        var expectedGroupActivityDraft = typeof(Questify.Domain.ValueObjects.ActivityDraft).GetMethod(
+            nameof(Questify.Domain.ValueObjects.ActivityDraft.ForGroup),
+            BindingFlags.Public | BindingFlags.Static,
+            binder: null,
+            types:
+            [
+                typeof(Guid),
+                typeof(Guid),
+                typeof(Questify.Domain.ValueObjects.ActivityDetails),
+                typeof(Questify.Domain.ValueObjects.ActivitySchedule)
+            ],
+            modifiers: null);
 
         return (expectedMethod is not null
             && method == expectedMethod
@@ -156,7 +168,8 @@ public sealed class QualityRulesTests
                 && method.Name == nameof(Questify.Domain.Entities.XpTransaction.CreateActivityCompletion)
             || method == expectedGroupCreate
             || method == expectedGroupUpdate
-            || method == expectedInvitationCreate;
+            || method == expectedInvitationCreate
+            || method == expectedGroupActivityDraft;
     }
 
     private static bool IsApprovedActivityRepositoryQuery(MethodInfo method) =>

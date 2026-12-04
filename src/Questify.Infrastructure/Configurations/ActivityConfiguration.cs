@@ -94,8 +94,8 @@ public sealed class ActivityConfiguration : IEntityTypeConfiguration<Activity>
     {
         builder.HasKey(activity => activity.Id);
         builder.Property(activity => activity.Id).ValueGeneratedNever();
-        builder.Property(activity => activity.OwnerUserId).IsRequired();
-        builder.Property<Guid?>("group_id").HasColumnName("group_id");
+        builder.Property(activity => activity.OwnerUserId).IsRequired(false);
+        builder.Property(activity => activity.GroupId).HasColumnName("group_id").IsRequired(false);
         builder.Property(activity => activity.CreatedByUserId).IsRequired();
         builder.Property(activity => activity.Title).HasMaxLength(100).IsRequired();
         builder.Property(activity => activity.Description).HasMaxLength(1000);
@@ -127,7 +127,7 @@ public sealed class ActivityConfiguration : IEntityTypeConfiguration<Activity>
     private static void ConfigureIndexes(EntityTypeBuilder<Activity> builder)
     {
         builder.HasIndex(activity => new { activity.OwnerUserId, activity.Status });
-        builder.HasIndex("group_id", nameof(Activity.Status));
+        builder.HasIndex(activity => new { activity.GroupId, activity.Status });
     }
 
     private static void ConfigureRelationships(EntityTypeBuilder<Activity> builder)
@@ -139,6 +139,10 @@ public sealed class ActivityConfiguration : IEntityTypeConfiguration<Activity>
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(activity => activity.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Group>()
+            .WithMany()
+            .HasForeignKey(activity => activity.GroupId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 

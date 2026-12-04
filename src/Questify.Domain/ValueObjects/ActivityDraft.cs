@@ -1,6 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Questify.Domain.ValueObjects;
 
-public sealed record ActivityIdentity(Guid OwnerUserId, Guid CreatedByUserId);
+public sealed record ActivityIdentity(Guid? OwnerUserId, Guid CreatedByUserId, Guid? GroupId = null);
 
 public sealed record ActivityDetails(
     string Title,
@@ -32,9 +34,26 @@ public sealed class ActivityDraft
 
     public ActivitySchedule Schedule { get; }
 
-    public Guid OwnerUserId => Identity.OwnerUserId;
+    public static ActivityDraft ForPersonal(
+        Guid ownerUserId,
+        ActivityDetails details,
+        ActivitySchedule schedule) =>
+        new(new ActivityIdentity(ownerUserId, ownerUserId), details, schedule);
+
+    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
+        Justification = "The group activity factory exposes the complete identity and content contract.")]
+    public static ActivityDraft ForGroup(
+        Guid groupId,
+        Guid createdByUserId,
+        ActivityDetails details,
+        ActivitySchedule schedule) =>
+        new(new ActivityIdentity(null, createdByUserId, groupId), details, schedule);
+
+    public Guid? OwnerUserId => Identity.OwnerUserId;
 
     public Guid CreatedByUserId => Identity.CreatedByUserId;
+
+    public Guid? GroupId => Identity.GroupId;
 
     public string Title => Details.Title;
 

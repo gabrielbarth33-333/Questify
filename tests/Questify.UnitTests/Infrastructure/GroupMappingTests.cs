@@ -72,6 +72,23 @@ public sealed class GroupMappingTests
             foreignKey => Assert.Equal(DeleteBehavior.Restrict, foreignKey.DeleteBehavior));
     }
 
+    [Fact]
+    public void Activity_model_supports_personal_or_group_scope()
+    {
+        using var context = CreateContext();
+        var activity = context.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(Activity));
+
+        Assert.NotNull(activity);
+        Assert.True(activity!.FindProperty(nameof(Activity.OwnerUserId))!.IsNullable);
+        Assert.True(activity.FindProperty(nameof(Activity.GroupId))!.IsNullable);
+        Assert.Contains(
+            activity.GetForeignKeys(),
+            foreignKey => foreignKey.PrincipalEntityType.ClrType == typeof(Group)
+                && foreignKey.DeleteBehavior == DeleteBehavior.Restrict
+                && foreignKey.Properties.Select(property => property.Name)
+                    .SequenceEqual([nameof(Activity.GroupId)]));
+    }
+
     private static QuestifyDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<QuestifyDbContext>()

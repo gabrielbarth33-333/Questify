@@ -46,6 +46,42 @@ public sealed class ActivityTests
         Assert.Equal("activity_identity_mismatch", exception.Code);
     }
 
+    [Fact]
+    public void Create_GroupActivity_AllowsGroupScopeWithoutPersonalOwner()
+    {
+        var groupId = Guid.NewGuid();
+        var createdByUserId = Guid.NewGuid();
+        var draft = ActivityDraftFactory.CreateGroup(groupId, createdByUserId);
+
+        var activity = Activity.Create(draft, FixedNow);
+
+        Assert.Null(activity.OwnerUserId);
+        Assert.Equal(groupId, activity.GroupId);
+        Assert.Equal(createdByUserId, activity.CreatedByUserId);
+    }
+
+    [Fact]
+    public void Create_RejectsDraftWithNeitherOwnerNorGroup()
+    {
+        var draft = new ActivityDraft(
+            new ActivityIdentity(null, Guid.NewGuid()),
+            new ActivityDetails("Estudar", "Descrição", ActivityCategory.Studies, Weight.Create(3), Difficulty.Create(3)),
+            new ActivitySchedule(60, 50, CreateDailyRule()));
+
+        Assert.Throws<ArgumentException>(() => Activity.Create(draft, FixedNow));
+    }
+
+    [Fact]
+    public void Create_RejectsDraftWithOwnerAndGroup()
+    {
+        var draft = new ActivityDraft(
+            new ActivityIdentity(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()),
+            new ActivityDetails("Estudar", "Descrição", ActivityCategory.Studies, Weight.Create(3), Difficulty.Create(3)),
+            new ActivitySchedule(60, 50, CreateDailyRule()));
+
+        Assert.Throws<DomainException>(() => Activity.Create(draft, FixedNow));
+    }
+
     [Theory]
     [InlineData("ab")]
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
@@ -183,6 +219,17 @@ public sealed class ActivityTests
 
     private static class ActivityDraftFactory
     {
+        public static ActivityDraft CreateGroup(Guid groupId, Guid createdByUserId) =>
+            new(
+                new ActivityIdentity(null, createdByUserId, groupId),
+                new ActivityDetails(
+                    "Estudar",
+                    "Descrição",
+                    ActivityCategory.Studies,
+                    Weight.Create(3),
+                    Difficulty.Create(3)),
+                new ActivitySchedule(60, 50, CreateDailyRule()));
+
         public static ActivityDraft Create(
             Guid? ownerUserId = null,
             Guid? createdByUserId = null,
