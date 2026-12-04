@@ -58,6 +58,62 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
                     && activity.Status == ActivityStatus.Active,
                 cancellationToken);
 
+    public async Task<IReadOnlyList<Activity>> ListVisibleGroupActivitiesAsync(
+        Guid groupId,
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        await dbContext.Activities
+            .AsNoTracking()
+            .Where(activity =>
+                activity.GroupId == groupId
+                && activity.Status == ActivityStatus.Active
+                && dbContext.GroupMembers.Any(member =>
+                    member.GroupId == groupId && member.UserId == userId))
+            .OrderByDescending(activity => activity.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+    Task<Activity?> IActivityRepository.FindGroupActivityForMemberAsync(
+        Guid groupId,
+        Guid activityId,
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        dbContext.Activities
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                activity => activity.GroupId == groupId
+                    && activity.Id == activityId
+                    && dbContext.GroupMembers.Any(member =>
+                        member.GroupId == groupId && member.UserId == userId),
+                cancellationToken);
+
+    Task<Activity?> IActivityRepository.FindGroupActivityForLeaderAsync(
+        Guid groupId,
+        Guid activityId,
+        Guid leaderUserId,
+        CancellationToken cancellationToken) =>
+        dbContext.Activities
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                activity => activity.GroupId == groupId
+                    && activity.Id == activityId
+                    && dbContext.GroupMembers.Any(member =>
+                        member.GroupId == groupId
+                        && member.UserId == leaderUserId
+                        && member.Role == GroupRole.Leader),
+                cancellationToken);
+
+    public async Task LockGroupAsync(Guid groupId, CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Group locks must be acquired inside a transaction.");
+        }
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({groupId.ToString()}, 0))",
+            cancellationToken);
+    }
+
     [SuppressMessage(
         "Major Code Smell",
         "S107:Methods should not have too many parameters",

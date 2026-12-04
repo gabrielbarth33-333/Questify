@@ -27,10 +27,11 @@ public sealed class CreateActivityUseCaseTests
             new FakeUnitOfWork(),
             timeProvider: new FixedTimeProvider(FixedNow));
 
-        await useCase.ExecuteAsync(CreateCommand(), CancellationToken.None);
+        var response = await useCase.ExecuteAsync(CreateCommand(), CancellationToken.None);
 
         Assert.Equal(FixedNow.UtcDateTime, repository.Activity!.CreatedAt);
         Assert.Equal(FixedNow.UtcDateTime, repository.Activity.UpdatedAt);
+        Assert.Equal("Personal", response.Scope);
     }
 
     [Fact]
@@ -284,6 +285,28 @@ public sealed class CreateActivityUseCaseTests
 
         public Task<Activity?> FindOwnedByIdAsync(Guid ownerUserId, Guid activityId, CancellationToken cancellationToken) =>
             Task.FromResult<Activity?>(null);
+
+        public Task<IReadOnlyList<Activity>> ListVisibleGroupActivitiesAsync(
+            Guid groupId,
+            Guid userId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Activity>>([]);
+
+        public Task<Activity?> FindGroupActivityForMemberAsync(
+            Guid groupId,
+            Guid activityId,
+            Guid userId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<Activity?>(null);
+
+        public Task<Activity?> FindGroupActivityForLeaderAsync(
+            Guid groupId,
+            Guid activityId,
+            Guid leaderUserId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<Activity?>(null);
+
+        public Task LockGroupAsync(Guid groupId, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<IReadOnlyList<Activity>> ListOwnedAsync(
             Guid ownerUserId,

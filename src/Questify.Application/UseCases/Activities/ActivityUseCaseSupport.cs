@@ -26,7 +26,7 @@ internal static class ActivityUseCaseSupport
     }
 
     public static ActivityResponse Map(Activity activity, ActivityEvaluationResponse? evaluation = null) =>
-        new(
+        new ActivityResponse(
             activity.Id,
             activity.Title,
             activity.Description,
@@ -44,7 +44,11 @@ internal static class ActivityUseCaseSupport
             activity.Status,
             activity.CreatedAt,
             activity.UpdatedAt,
-            evaluation);
+            evaluation)
+        {
+            Scope = activity.GroupId.HasValue ? "Group" : "Personal",
+            GroupId = activity.GroupId
+        };
 
     public static ActivityEvaluationResponse Map(ActivityEvaluation evaluation) =>
         new(
