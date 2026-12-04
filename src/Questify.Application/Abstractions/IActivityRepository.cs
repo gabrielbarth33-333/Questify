@@ -8,8 +8,7 @@ public interface IActivityRepository
 {
     Task<int> CountActiveByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken);
 
-    Task<int> CountActiveByGroupAsync(Guid groupId, CancellationToken cancellationToken) =>
-        Task.FromResult(0);
+    Task<int> CountActiveByGroupAsync(Guid groupId, CancellationToken cancellationToken);
 
     Task AddAsync(Activity activity, ActivityEvaluation evaluation, CancellationToken cancellationToken);
 

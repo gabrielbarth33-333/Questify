@@ -316,6 +316,9 @@ public sealed class CreateActivityUseCaseTests
         public Task<int> CountActiveByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken) =>
             Task.FromResult(ActiveCount);
 
+        public Task<int> CountActiveByGroupAsync(Guid groupId, CancellationToken cancellationToken) =>
+            Task.FromResult(0);
+
         public Task AddAsync(Activity activity, ActivityEvaluation evaluation, CancellationToken cancellationToken)
         {
             AddCallCount++;

@@ -428,6 +428,7 @@ internal sealed class FakeActivityRepository : IActivityRepository
 {
     public Activity? Activity { get; set; }
     public Task<int> CountActiveByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken) => Task.FromResult(0);
+    public Task<int> CountActiveByGroupAsync(Guid groupId, CancellationToken cancellationToken) => Task.FromResult(0);
     public Task AddAsync(Activity activity, ActivityEvaluation evaluation, CancellationToken cancellationToken) => Task.CompletedTask;
     public Task<Activity?> FindOwnedByIdAsync(Guid ownerUserId, Guid activityId, CancellationToken cancellationToken) =>
         Task.FromResult(Activity?.OwnerUserId == ownerUserId && Activity.Id == activityId ? Activity : null);

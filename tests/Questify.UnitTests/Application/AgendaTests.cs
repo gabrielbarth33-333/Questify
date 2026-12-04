@@ -113,6 +113,9 @@ public sealed class AgendaTests
         public Task<int> CountActiveByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken) =>
             Task.FromResult(0);
 
+        public Task<int> CountActiveByGroupAsync(Guid groupId, CancellationToken cancellationToken) =>
+            Task.FromResult(0);
+
         public Task AddAsync(
             Activity activity,
             ActivityEvaluation evaluation,

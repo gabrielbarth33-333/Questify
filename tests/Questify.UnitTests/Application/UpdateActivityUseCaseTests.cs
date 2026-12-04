@@ -234,6 +234,9 @@ public sealed class UpdateActivityUseCaseTests
         public Task<int> CountActiveByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken) =>
             Task.FromResult(1);
 
+        public Task<int> CountActiveByGroupAsync(Guid groupId, CancellationToken cancellationToken) =>
+            Task.FromResult(0);
+
         public Task AddAsync(Activity activity, ActivityEvaluation evaluation, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 

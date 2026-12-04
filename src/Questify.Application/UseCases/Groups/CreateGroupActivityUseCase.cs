@@ -14,26 +14,24 @@ namespace Questify.Application.UseCases.Groups;
 [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
     Justification = "Use case dependencies are explicit by design.")]
 public sealed class CreateGroupActivityUseCase(
-    ICurrentUser currentUser,
     IActivityRepository repository,
     IActivityEvaluationService evaluationService,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider,
-    GroupLimitsOptions limits,
-    GroupActivityAccessService accessService)
+    GroupActivityAccessService accessService,
+    GroupActivityCreationContext context)
 {
     public async Task<ActivityResponse> ExecuteAsync(
         Guid groupId,
         CreateActivityCommand command,
         CancellationToken cancellationToken)
     {
-        if (!currentUser.IsAuthenticated || currentUser.UserId == Guid.Empty)
+        if (!context.CurrentUser.IsAuthenticated || context.CurrentUser.UserId == Guid.Empty)
         {
             throw new UnauthorizedException("unauthorized", "Autenticação obrigatória.");
         }
 
-        var access = await accessService.ResolveAsync(groupId, currentUser.UserId, requireLeader: true);
-        var now = timeProvider.GetUtcNow();
+        var access = await accessService.ResolveAsync(groupId, context.CurrentUser.UserId, requireLeader: true);
+        var now = context.TimeProvider.GetUtcNow();
         var today = GetLocalDate(access.Group.TimeZoneId, now);
         var normalized = new ActivityRequestValidator(today).ValidateAndNormalize(command);
 
@@ -41,20 +39,45 @@ public sealed class CreateGroupActivityUseCase(
             normalized.Title, normalized.Description, normalized.Category,
             normalized.EstimatedDurationMinutes, normalized.Weight, normalized.Difficulty);
         var result = await evaluationService.EvaluateAsync(evaluationRequest, cancellationToken);
-        var (activity, evaluation) = BuildEntities(groupId, normalized, result, now, today);
+        var (activity, evaluation) = await PersistAsync(
+            groupId,
+            command,
+            result,
+            now,
+            cancellationToken);
 
+        return Activities.ActivityUseCaseSupport.Map(activity, Activities.ActivityUseCaseSupport.Map(evaluation));
+    }
+
+    private async Task<(Activity Activity, ActivityEvaluation Evaluation)> PersistAsync(
+        Guid groupId,
+        CreateActivityCommand command,
+        EvaluationResult result,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        Activity activity = null!;
+        ActivityEvaluation evaluation = null!;
         await unitOfWork.ExecuteInTransactionAsync(async token =>
         {
             await repository.LockGroupAsync(groupId, token);
-            if (await repository.CountActiveByGroupAsync(groupId, token) >= limits.MaxActiveActivitiesPerGroup)
+            var lockedAccess = await accessService.ResolveAsync(
+                groupId,
+                context.CurrentUser.UserId,
+                requireLeader: true);
+            var lockedToday = GetLocalDate(lockedAccess.Group.TimeZoneId, now);
+            var lockedNormalized = new ActivityRequestValidator(lockedToday)
+                .ValidateAndNormalize(command);
+
+            if (await repository.CountActiveByGroupAsync(groupId, token) >= context.Limits.MaxActiveActivitiesPerGroup)
             {
                 throw new ConflictException("activity_limit_reached", "Limite de atividades ativas do grupo atingido.");
             }
 
+            (activity, evaluation) = BuildEntities(groupId, lockedNormalized, result, now, lockedToday);
             await repository.AddAsync(activity, evaluation, token);
         }, cancellationToken);
-
-        return Activities.ActivityUseCaseSupport.Map(activity, Activities.ActivityUseCaseSupport.Map(evaluation));
+        return (activity, evaluation);
     }
 
     private static DateOnly GetLocalDate(string timeZoneId, DateTimeOffset now)
@@ -77,7 +100,7 @@ public sealed class CreateGroupActivityUseCase(
         var activity = Activity.Create(
             ActivityDraft.ForGroup(
                 groupId,
-                currentUser.UserId,
+                context.CurrentUser.UserId,
                 new ActivityDetails(command.Title, command.Description, command.Category,
                     acceptedWeight, acceptedDifficulty),
                 new ActivitySchedule(command.EstimatedDurationMinutes, xp, recurrence)),

@@ -35,5 +35,47 @@
 - Create is protected by the existing AI evaluation rate-limit policy.
 
 ## Concerns
-- The requested six-case integration matrix was not expanded beyond the focused leader create/list slice; authorization, evaluator-failure, invalid-request, and limit behavior are implemented through shared pipeline conventions and should receive follow-up endpoint coverage if required.
 - Existing unrelated SDD report edits and `launchSettings.json` remain uncommitted.
+
+## Review Fixes
+
+### High: lock, reload, and revalidate leader access
+
+`CreateGroupActivityUseCase` now acquires the group lock before reloading the
+group and membership through `GroupActivityAccessService.ResolveAsync` with
+`requireLeader: true`. It revalidates the request against the reloaded
+group's local date before counting and persisting. This prevents an archived
+group or a membership/leadership change after the initial authorization check
+from accepting a create. A unit regression test verifies that a leadership
+change after the lock throws `ForbiddenException` and performs no persistence.
+
+### Medium: complete group activity endpoint coverage
+
+`GroupActivityTests` now covers:
+
+- leader create/list success;
+- member create rejection (`403`);
+- non-member create rejection (`404`);
+- invalid request (`400`);
+- evaluator failure (`503`) with unchanged activity/evaluation row counts; and
+- the 50-active-activities group limit (`422 activity_limit_reached`).
+
+### Low: require real group active-count implementations
+
+`IActivityRepository.CountActiveByGroupAsync` is now an abstract required
+member instead of a default implementation returning zero. All test doubles
+implement it explicitly, while `ActivityRepository` retains the database
+`Active` count query.
+
+## Review-Fix Verification
+
+- `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter FullyQualifiedName~CreateGroupActivityUseCaseTests` — **3 passed, 0 failed** (red regression first failed with “No exception was thrown”; passed after the lock/reload fix).
+- `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter "FullyQualifiedName~CreateGroupActivityUseCaseTests|FullyQualifiedName~GroupActivityAccess"` — **7 passed, 0 failed**.
+- `dotnet test .\tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --no-restore --filter FullyQualifiedName~GroupActivityTests` — **6 passed, 0 failed**.
+- `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore` — **588 passed, 0 failed**.
+- `dotnet build .\src\Questify.API\Questify.API.csproj --no-restore` — **0 warnings, 0 errors**.
+- Full integration suite — **119 passed, 1 pre-existing unrelated failure**:
+  `ActivityRepositoryTests.GroupActivityQueries_ExcludeActivitiesFromArchivedGroups`
+  fails during setup because the PostgreSQL `users` relation is absent
+  (`42P01`), including when that test is run in isolation. The review-fix
+  focused integration suite remains fully green.

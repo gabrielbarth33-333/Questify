@@ -43,27 +43,56 @@ public sealed class CreateGroupActivityUseCaseTests
             sut.ExecuteAsync(group.Id, ValidCommand(), CancellationToken.None));
     }
 
+    [Fact]
+    public async Task Create_WhenLeadershipChangesAfterLock_ThrowsForbiddenWithoutPersisting()
+    {
+        var group = Group.Create("Grupo", null, "UTC", Now);
+        var userId = Guid.NewGuid();
+        var repository = new FakeActivityRepository();
+        var memberRepository = new SequencedGroupMemberRepository(
+            GroupMember.CreateLeader(group.Id, userId, Now),
+            GroupMember.CreateMember(group.Id, userId, Now));
+        var sut = CreateSut(group, userId, repository, memberRepository);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            sut.ExecuteAsync(group.Id, ValidCommand(), CancellationToken.None));
+
+        Assert.Equal(0, repository.AddCalls);
+    }
+
     private static CreateGroupActivityUseCase CreateSut(
         Group group,
         Guid userId,
         GroupRole role,
         FakeActivityRepository repository) =>
+        CreateSut(
+            group,
+            userId,
+            repository,
+            new SequencedGroupMemberRepository(
+                role == GroupRole.Leader
+                    ? GroupMember.CreateLeader(group.Id, userId, Now)
+                    : GroupMember.CreateMember(group.Id, userId, Now)));
+
+    private static CreateGroupActivityUseCase CreateSut(
+        Group group,
+        Guid userId,
+        FakeActivityRepository repository,
+        IGroupMemberRepository memberRepository) =>
         new(
-            new FakeCurrentUser(userId),
             repository,
             new ActivityEvaluationService(
                 new FakeEvaluator(new EvaluationResult(
                     3, 3, "Valid.", 1m, "Fake", "fake", "v1")),
                 new ActivityEvaluationResultValidator()),
             new FakeUnitOfWork(),
-            new FixedTimeProvider(Now),
-            new GroupLimitsOptions(),
             new GroupActivityAccessService(
                 new FakeGroupRepository(group),
-                new FakeGroupMemberRepository(
-                    role == GroupRole.Leader
-                        ? GroupMember.CreateLeader(group.Id, userId, Now)
-                        : GroupMember.CreateMember(group.Id, userId, Now))));
+                memberRepository),
+            new GroupActivityCreationContext(
+                new FakeCurrentUser(userId),
+                new FixedTimeProvider(Now),
+                new GroupLimitsOptions()));
 
     private static CreateActivityCommand ValidCommand() =>
         new("Estudar C#", "Descrição", ActivityCategory.Studies, 30, 3, 3,
@@ -123,10 +152,17 @@ public sealed class CreateGroupActivityUseCaseTests
             Task.FromResult<IReadOnlyList<GroupResponse>>([]);
     }
 
-    private sealed class FakeGroupMemberRepository(GroupMember member) : IGroupMemberRepository
+    private sealed class SequencedGroupMemberRepository(params GroupMember?[] members) : IGroupMemberRepository
     {
+        private int callCount;
+
         public Task<GroupMember?> FindMemberAsync(Guid groupId, Guid userId, CancellationToken cancellationToken) =>
-            Task.FromResult<GroupMember?>(member.GroupId == groupId && member.UserId == userId ? member : null);
+            Task.FromResult(
+                members[Math.Min(callCount++, members.Length - 1)] is { } member
+                && member.GroupId == groupId
+                && member.UserId == userId
+                    ? member
+                    : null);
         public Task<IReadOnlyList<GroupMemberResponse>> ListMembersAsync(Guid groupId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<GroupMemberResponse>>([]);
         public Task<int> CountMembersAsync(Guid groupId, CancellationToken cancellationToken) => Task.FromResult(0);

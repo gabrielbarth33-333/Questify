@@ -87,6 +87,7 @@ public static class ApplicationServiceCollectionExtensions
 
     private static void RegisterGroupActivityServices(IServiceCollection services)
     {
+        services.AddScoped<GroupActivityCreationContext>();
         services.AddScoped<CreateGroupActivityUseCase>();
         services.AddScoped<ListGroupActivitiesUseCase>();
         services.AddScoped<GroupActivityManagementUseCases>();
