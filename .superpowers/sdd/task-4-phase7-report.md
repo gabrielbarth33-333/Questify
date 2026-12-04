@@ -54,3 +54,31 @@
   reduce duplication, but was avoided to keep this slice scoped.
 - Existing unrelated SDD report and `launchSettings.json` working-tree changes
   were not staged or modified.
+
+## Review finding fixes
+
+- Reworked `UpdateGroupActivityUseCase` so all group/activity access checks,
+  activity reload, recurrence normalization, latest-evaluation lookup, input
+  hash comparison, and mutation decisions occur after `LockGroupAsync` inside
+  the transaction. This prevents stale pre-lock activity/evaluation data from
+  driving an update while preserving the personal update path unchanged.
+- Added a focused unit test that supplies stale pre-lock activity/evaluation
+  state and verifies the current locked state causes the evaluator to run and
+  the current activity to be updated.
+- Added an explicit null-recurrence guard returning
+  `ValidationException("validation_error", ...)` before recurrence
+  dereferencing, plus unit and integration coverage.
+- Confirmed `UpdateGroupActivityUseCase.cs` has no blank line at EOF.
+
+## Review-fix validation
+
+- Focused unit tests:
+  `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj
+  --filter "FullyQualifiedName~UpdateGroupActivityUseCaseTests|FullyQualifiedName~UpdateActivityUseCaseTests"`
+  — 7 passed.
+- Focused integration tests:
+  `dotnet test .\tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj
+  --filter "FullyQualifiedName~GroupActivityTests|FullyQualifiedName~ActivityManagementTests"`
+  — 18 passed.
+- `git diff --check` passed, including the EOF check.
+- API build was covered by the test builds with zero warnings and zero errors.

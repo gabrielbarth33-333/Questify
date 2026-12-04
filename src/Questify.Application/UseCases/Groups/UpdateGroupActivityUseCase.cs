@@ -33,109 +33,71 @@ public sealed class UpdateGroupActivityUseCase(
     {
         EnsureAuthenticated();
         ArgumentNullException.ThrowIfNull(command);
-
-        var access = await accessService.ResolveAsync(groupId, currentUser.UserId, requireLeader: true);
-        var activity = await repository.FindGroupActivityForLeaderAsync(
-            groupId, activityId, currentUser.UserId, cancellationToken)
-            ?? throw new NotFoundException("activity_not_found", "Atividade não encontrada.");
-        if (activity.Status == ActivityStatus.Archived)
+        if (command.Recurrence is null)
         {
-            throw new Domain.Exceptions.DomainException(
-                "activity_archived", "Atividades arquivadas não podem ser atualizadas.");
+            throw new ValidationException("validation_error", "A recorrência é obrigatória.");
         }
 
         var now = timeProvider.GetUtcNow();
-        var today = LocalDateCalculator.GetDate(timeProvider, access.Group.TimeZoneId);
-        var normalized = Normalize(command, today);
-        var latest = await repository.FindLatestEvaluationForActivityAsync(activityId, cancellationToken);
-        var criteriaVersion = latest?.CriteriaVersion ?? "v1";
-        var inputHash = ActivityInputHashCalculator.Calculate(new ActivityInputHashData(
-            normalized.Title, normalized.Description, normalized.Category,
-            normalized.EstimatedDurationMinutes, normalized.Weight, normalized.Difficulty,
-            criteriaVersion));
-        var recurrence = normalized.Recurrence.ToRule(today);
-        var relevantChanged = activity.Title != normalized.Title
-            || activity.Description != normalized.Description
-            || activity.Category != normalized.Category
-            || activity.EstimatedDurationMinutes != normalized.EstimatedDurationMinutes
-            || activity.Weight.Value != normalized.Weight
-            || activity.Difficulty.Value != normalized.Difficulty;
-        var recurrenceChanged = !activity.RecurrenceRule.Equals(recurrence);
-
-        if (!relevantChanged && !recurrenceChanged)
-        {
-            return ActivityUseCaseSupport.Map(activity);
-        }
-
-        if (relevantChanged && (latest is null || latest.InputHash != inputHash))
-        {
-            var result = await evaluationService.EvaluateAsync(
-                new ActivityEvaluationRequest(
-                    normalized.Title, normalized.Description, normalized.Category,
-                    normalized.EstimatedDurationMinutes, normalized.Weight, normalized.Difficulty),
-                cancellationToken);
-            var evaluation = BuildEvaluation(normalized, result, recurrence, now);
-            Activity? updatedActivity = null;
-            await unitOfWork.ExecuteInTransactionAsync(async token =>
-            {
-                await repository.LockGroupAsync(groupId, token);
-                var lockedAccess = await accessService.ResolveAsync(groupId, currentUser.UserId, requireLeader: true);
-                var lockedActivity = await repository.FindGroupActivityForLeaderForUpdateAsync(
-                    groupId, activityId, currentUser.UserId, token)
-                    ?? throw new NotFoundException("activity_not_found", "Atividade não encontrada.");
-                if (lockedActivity.Status == ActivityStatus.Archived)
-                {
-                    throw new Domain.Exceptions.DomainException(
-                        "activity_archived", "Atividades arquivadas não podem ser atualizadas.");
-                }
-
-                var lockedToday = LocalDateCalculator.GetDate(timeProvider, lockedAccess.Group.TimeZoneId);
-                var lockedNormalized = Normalize(command, lockedToday);
-                var lockedRecurrence = lockedNormalized.Recurrence.ToRule(lockedToday);
-                lockedActivity.Update(
-                    BuildDraft(lockedActivity, lockedNormalized, result.RecommendedWeight,
-                        result.RecommendedDifficulty,
-                        XpCalculator.Calculate(Weight.Create(result.RecommendedWeight),
-                            Difficulty.Create(result.RecommendedDifficulty), lockedRecurrence),
-                        lockedRecurrence),
-                    now);
-                await repository.AddEvaluationAsync(lockedActivity.Id,
-                    BuildEvaluation(lockedNormalized, result, lockedRecurrence, now), token);
-                updatedActivity = lockedActivity;
-            }, cancellationToken);
-            return ActivityUseCaseSupport.Map(updatedActivity!, ActivityUseCaseSupport.Map(evaluation));
-        }
-
-        var xp = XpCalculator.Calculate(activity.Weight, activity.Difficulty, recurrence);
+        Activity? activity = null;
+        ActivityEvaluation? evaluation = null;
         await unitOfWork.ExecuteInTransactionAsync(async token =>
         {
             await repository.LockGroupAsync(groupId, token);
             var lockedAccess = await accessService.ResolveAsync(groupId, currentUser.UserId, requireLeader: true);
-            var lockedActivity = await repository.FindGroupActivityForLeaderForUpdateAsync(
+            activity = await repository.FindGroupActivityForLeaderForUpdateAsync(
                 groupId, activityId, currentUser.UserId, token)
                 ?? throw new NotFoundException("activity_not_found", "Atividade não encontrada.");
-            if (lockedActivity.Status == ActivityStatus.Archived)
+            if (activity.Status == ActivityStatus.Archived)
             {
                 throw new Domain.Exceptions.DomainException(
                     "activity_archived", "Atividades arquivadas não podem ser atualizadas.");
             }
 
             var lockedToday = LocalDateCalculator.GetDate(timeProvider, lockedAccess.Group.TimeZoneId);
-            var lockedNormalized = Normalize(command, lockedToday) with
-            {
-                Weight = lockedActivity.Weight.Value,
-                Difficulty = lockedActivity.Difficulty.Value
-            };
+            var lockedNormalized = Normalize(command, lockedToday);
+            var latest = await repository.FindLatestEvaluationForActivityAsync(activityId, token);
+            var criteriaVersion = latest?.CriteriaVersion ?? "v1";
+            var inputHash = ActivityInputHashCalculator.Calculate(new ActivityInputHashData(
+                lockedNormalized.Title, lockedNormalized.Description, lockedNormalized.Category,
+                lockedNormalized.EstimatedDurationMinutes, lockedNormalized.Weight, lockedNormalized.Difficulty,
+                criteriaVersion));
             var lockedRecurrence = lockedNormalized.Recurrence.ToRule(lockedToday);
-            lockedActivity.Update(
-                BuildDraft(lockedActivity, lockedNormalized, lockedActivity.Weight.Value,
-                    lockedActivity.Difficulty.Value,
-                    XpCalculator.Calculate(lockedActivity.Weight, lockedActivity.Difficulty, lockedRecurrence),
-                    lockedRecurrence),
+            var relevantChanged = activity.Title != lockedNormalized.Title
+                || activity.Description != lockedNormalized.Description
+                || activity.Category != lockedNormalized.Category
+                || activity.EstimatedDurationMinutes != lockedNormalized.EstimatedDurationMinutes
+                || activity.Weight.Value != lockedNormalized.Weight
+                || activity.Difficulty.Value != lockedNormalized.Difficulty;
+            var recurrenceChanged = !activity.RecurrenceRule.Equals(lockedRecurrence);
+
+            if (!relevantChanged && !recurrenceChanged)
+            {
+                return;
+            }
+
+            if (relevantChanged && (latest is null || latest.InputHash != inputHash))
+            {
+                var result = await evaluationService.EvaluateAsync(
+                    new ActivityEvaluationRequest(
+                        lockedNormalized.Title, lockedNormalized.Description, lockedNormalized.Category,
+                        lockedNormalized.EstimatedDurationMinutes, lockedNormalized.Weight, lockedNormalized.Difficulty),
+                    token);
+                evaluation = BuildEvaluation(lockedNormalized, result, lockedRecurrence, now);
+                activity.Update(
+                    BuildDraft(activity, lockedNormalized, result.RecommendedWeight,
+                        result.RecommendedDifficulty, evaluation.XpRewardCalculated, lockedRecurrence),
+                    now);
+                await repository.AddEvaluationAsync(activity.Id, evaluation, token);
+                return;
+            }
+
+            activity.Update(
+                BuildDraft(activity, lockedNormalized, activity.Weight.Value, activity.Difficulty.Value,
+                    XpCalculator.Calculate(activity.Weight, activity.Difficulty, lockedRecurrence), lockedRecurrence),
                 now);
-            activity = lockedActivity;
         }, cancellationToken);
-        return ActivityUseCaseSupport.Map(activity);
+        return ActivityUseCaseSupport.Map(activity!, evaluation is null ? null : ActivityUseCaseSupport.Map(evaluation));
     }
 
     private void EnsureAuthenticated()

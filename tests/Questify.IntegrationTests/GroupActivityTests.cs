@@ -166,6 +166,35 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>
     }
 
     [Fact]
+    public async Task Update_with_null_recurrence_returns_validation_error()
+    {
+        using var client = factory.CreateClient();
+        var leader = await RegisterAsync(client);
+        SetBearer(client, leader.Token);
+        var groupId = await CreateGroupAsync(client, "Recorrência inválida");
+        var create = await client.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/activities", ValidRequest("Original"));
+        using var created = await JsonDocument.ParseAsync(await create.Content.ReadAsStreamAsync());
+        var activityId = created.RootElement.GetProperty("id").GetGuid();
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/v1/groups/{groupId}/activities/{activityId}",
+            new
+            {
+                title = "Alterada",
+                description = "Descrição",
+                category = "Studies",
+                weight = 3,
+                difficulty = 3,
+                estimatedDurationMinutes = 30,
+                recurrence = (object?)null
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("validation_error", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
     public async Task Member_cannot_update_or_archive_group_activity()
     {
         using var leaderClient = factory.CreateClient();
