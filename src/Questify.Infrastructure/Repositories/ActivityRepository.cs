@@ -15,6 +15,11 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
                 activity => activity.OwnerUserId == ownerUserId && activity.Status == ActivityStatus.Active,
                 cancellationToken);
 
+    public Task<int> CountActiveByGroupAsync(Guid groupId, CancellationToken cancellationToken) =>
+        dbContext.Activities.CountAsync(
+                activity => activity.GroupId == groupId && activity.Status == ActivityStatus.Active,
+                cancellationToken);
+
     public async Task AddAsync(
         Activity activity,
         ActivityEvaluation evaluation,

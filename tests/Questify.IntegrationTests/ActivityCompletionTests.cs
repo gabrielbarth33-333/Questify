@@ -106,7 +106,7 @@ public sealed class ActivityCompletionTests : IClassFixture<QuestifyApiFactory>,
         await using var transaction = await firstDbContext.Database.BeginTransactionAsync();
         var repository = new ActivityRepository(firstDbContext);
         var lockedActivity = await repository.FindOwnedByIdForUpdateAsync(
-            trackedActivity.OwnerUserId,
+            trackedActivity.OwnerUserId!.Value,
             trackedActivity.Id,
             CancellationToken.None);
 

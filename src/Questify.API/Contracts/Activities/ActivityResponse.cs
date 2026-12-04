@@ -17,4 +17,7 @@ public sealed record ActivityResponse(
     DateTime CreatedAt,
     DateTime UpdatedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    ActivityEvaluationResponse? Evaluation);
+    ActivityEvaluationResponse? Evaluation,
+    string Scope = "Personal",
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    Guid? GroupId = null);

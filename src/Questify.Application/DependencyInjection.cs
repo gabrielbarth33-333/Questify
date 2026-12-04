@@ -78,9 +78,17 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GroupCreationSettings>();
         services.AddScoped<GroupCreationServices>();
         services.AddScoped<IActivityEvaluationService, ActivityEvaluationService>();
+        RegisterGroupActivityServices(services);
         services.AddSingleton<ActivityEvaluationResultValidator>();
         services.AddSingleton<IActivityEvaluationResultValidator>(
             serviceProvider => serviceProvider.GetRequiredService<ActivityEvaluationResultValidator>());
 
+    }
+
+    private static void RegisterGroupActivityServices(IServiceCollection services)
+    {
+        services.AddScoped<CreateGroupActivityUseCase>();
+        services.AddScoped<ListGroupActivitiesUseCase>();
+        services.AddScoped<GroupActivityManagementUseCases>();
     }
 }
