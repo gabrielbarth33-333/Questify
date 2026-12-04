@@ -82,3 +82,9 @@
   — 18 passed.
 - `git diff --check` passed, including the EOF check.
 - API build was covered by the test builds with zero warnings and zero errors.
+
+
+## EOF correction verification
+
+- Command: `git diff --check 8376278 HEAD` — exit code 0; output: `git diff --check 8376278 HEAD: passed`.
+- Command: `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~UpdateGroupActivityUseCaseTests" --no-restore` — exit code 0; result: `Com falha:     0, Aprovado:     3, Ignorado:     0, Total:     3`.
