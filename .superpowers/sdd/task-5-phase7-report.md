@@ -59,5 +59,38 @@ NuGet vulnerability auditing was disabled for the test commands because the conf
 
 ## Concerns
 
-- New Task 5-specific integration coverage is not present in this checkout, so the member isolation, independent XP, timezone-boundary, and concurrency scenarios are covered by implementation logic and existing shared completion tests rather than newly added local tests.
 - The configured private NuGet feed remains unavailable for vulnerability auditing.
+
+## Review Finding Fix
+
+Added focused integration coverage to `tests/Questify.IntegrationTests/GroupActivityTests.cs` using the existing
+`QuestifyApiFactory`, registration, invitation, group creation, and database fixtures/helpers. The tests exercise
+the shared `POST /api/v1/activities/{id}/completions` endpoint for group-scoped activities and do not add a nested
+endpoint or agenda behavior:
+
+- active members can complete while a non-member receives `404 not_found`;
+- two members completing the same occurrence receive independent progress and XP ledger rows;
+- a removed/ex-member receives `404 not_found`;
+- sequential duplicate completion returns `409 occurrence_already_completed`;
+- concurrent duplicate requests produce one completion and one XP transaction, with all other responses `409`;
+- members in `America/Sao_Paulo` and `Asia/Tokyo` resolve the same boundary instant to their own local occurrence
+  dates.
+
+The test class now resets the shared database per test, and the helpers count completions and user XP transactions
+for the specific activity/user so assertions remain isolated from unrelated data.
+
+Validation commands and results:
+
+```powershell
+dotnet test .\tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --filter "FullyQualifiedName~GroupActivityTests" --no-restore
+# Passed: 15, Failed: 0
+
+dotnet test .\tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --filter "FullyQualifiedName~ActivityCompletionTests|FullyQualifiedName~GroupActivityTests" --no-restore
+# Passed: 30, Failed: 0
+
+dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~CompleteOccurrenceUseCaseTests|FullyQualifiedName~ActivityCompletion" --no-restore
+# Passed: 18, Failed: 0
+
+git diff --check
+# Passed
+```

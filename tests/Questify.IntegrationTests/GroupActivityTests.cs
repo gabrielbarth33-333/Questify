@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Questify.Infrastructure.Data;
@@ -9,11 +10,187 @@ using Xunit;
 
 namespace Questify.IntegrationTests;
 
-public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>
+public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>, IAsyncLifetime
 {
     private readonly QuestifyApiFactory factory;
 
     public GroupActivityTests(QuestifyApiFactory factory) => this.factory = factory;
+
+    [Fact]
+    public async Task Active_member_can_complete_group_activity_but_non_member_cannot()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Conclusão membro");
+
+        using var memberClient = factory.CreateClient();
+        var member = await RegisterAsync(memberClient, "America/Sao_Paulo");
+        SetBearer(memberClient, member.Token);
+        await InviteAndAcceptAsync(leaderClient, memberClient, member.Username, groupId);
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        using var outsiderClient = factory.CreateClient();
+        var outsider = await RegisterAsync(outsiderClient, "America/Sao_Paulo");
+        SetBearer(outsiderClient, outsider.Token);
+
+        var memberCompletion = await CompleteAsync(memberClient, activityId);
+        var outsiderCompletion = await CompleteAsync(outsiderClient, activityId);
+
+        Assert.Equal(HttpStatusCode.Created, memberCompletion.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, outsiderCompletion.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(outsiderCompletion));
+    }
+
+    [Fact]
+    public async Task Members_completing_same_group_occurrence_get_independent_progress()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "XP independente");
+
+        using var firstMemberClient = factory.CreateClient();
+        var firstMember = await RegisterAsync(firstMemberClient, "America/Sao_Paulo");
+        SetBearer(firstMemberClient, firstMember.Token);
+        await InviteAndAcceptAsync(leaderClient, firstMemberClient, firstMember.Username, groupId);
+
+        using var secondMemberClient = factory.CreateClient();
+        var secondMember = await RegisterAsync(secondMemberClient, "America/Sao_Paulo");
+        SetBearer(secondMemberClient, secondMember.Token);
+        await InviteAndAcceptAsync(leaderClient, secondMemberClient, secondMember.Username, groupId);
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        var first = await CompleteAsync(firstMemberClient, activityId);
+        var firstProgress = await ReadProgressTotalAsync(firstMemberClient);
+        var secondBefore = await ReadProgressTotalAsync(secondMemberClient);
+        var second = await CompleteAsync(secondMemberClient, activityId);
+        var secondProgress = await ReadProgressTotalAsync(secondMemberClient);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        Assert.True(firstProgress > 0);
+        Assert.Equal(0, secondBefore);
+        Assert.True(secondProgress > 0);
+        Assert.Equal(2, await CountActivityCompletionsAsync(activityId));
+        Assert.Equal(
+            1,
+            await CountUserCompletionsAsync(activityId, firstMember.UserId));
+        Assert.Equal(
+            1,
+            await CountUserCompletionsAsync(activityId, secondMember.UserId));
+    }
+
+    [Fact]
+    public async Task Ex_member_cannot_complete_group_activity()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Ex membro");
+
+        using var memberClient = factory.CreateClient();
+        var member = await RegisterAsync(memberClient, "America/Sao_Paulo");
+        SetBearer(memberClient, member.Token);
+        await InviteAndAcceptAsync(leaderClient, memberClient, member.Username, groupId);
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await leaderClient.DeleteAsync(new Uri(
+                $"/api/v1/groups/{groupId}/members/{member.UserId}",
+                UriKind.Relative))).StatusCode);
+
+        var response = await CompleteAsync(memberClient, activityId);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Group_member_duplicate_completion_returns_conflict()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Duplicada");
+
+        using var memberClient = factory.CreateClient();
+        var member = await RegisterAsync(memberClient, "America/Sao_Paulo");
+        SetBearer(memberClient, member.Token);
+        await InviteAndAcceptAsync(leaderClient, memberClient, member.Username, groupId);
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        var first = await CompleteAsync(memberClient, activityId);
+        var second = await CompleteAsync(memberClient, activityId);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal("occurrence_already_completed", await ReadProblemCodeAsync(second));
+        Assert.Equal(1, await CountActivityCompletionsAsync(activityId));
+    }
+
+    [Fact]
+    public async Task Group_member_concurrent_duplicate_completion_persists_one_completion()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Concorrente");
+
+        using var memberClient = factory.CreateClient();
+        var member = await RegisterAsync(memberClient, "America/Sao_Paulo");
+        SetBearer(memberClient, member.Token);
+        await InviteAndAcceptAsync(leaderClient, memberClient, member.Username, groupId);
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        var responses = await Task.WhenAll(
+            Enumerable.Range(0, 20).Select(_ => CompleteAsync(memberClient, activityId)));
+
+        Assert.Equal(1, responses.Count(response => response.StatusCode == HttpStatusCode.Created));
+        Assert.All(
+            responses.Where(response => response.StatusCode != HttpStatusCode.Created),
+            response => Assert.Equal(HttpStatusCode.Conflict, response.StatusCode));
+        Assert.Equal(1, await CountActivityCompletionsAsync(activityId));
+        Assert.Equal(1, await CountUserXpTransactionsAsync(member.UserId));
+    }
+
+    [Fact]
+    public async Task Members_use_their_own_timezone_at_occurrence_boundary()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Fuso horário");
+
+        using var memberClient = factory.CreateClient();
+        var member = await RegisterAsync(memberClient, "Asia/Tokyo");
+        SetBearer(memberClient, member.Token);
+        await InviteAndAcceptAsync(leaderClient, memberClient, member.Username, groupId);
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        var leaderResponse = await CompleteAsync(leaderClient, activityId);
+        var memberResponse = await CompleteAsync(memberClient, activityId);
+        var leaderCompletion = await leaderResponse.Content.ReadFromJsonAsync<JsonDocument>();
+        var memberCompletion = await memberResponse.Content.ReadFromJsonAsync<JsonDocument>();
+        var utcNow = factory.Clock.GetUtcNow().UtcDateTime;
+
+        Assert.Equal(HttpStatusCode.Created, leaderResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, memberResponse.StatusCode);
+        Assert.Equal(
+            DateOnly.FromDateTime(utcNow.AddHours(-3)),
+            DateOnly.Parse(
+                leaderCompletion!.RootElement.GetProperty("occurrenceDate").GetString()!,
+                CultureInfo.InvariantCulture));
+        Assert.Equal(
+            DateOnly.FromDateTime(utcNow.AddHours(9)),
+            DateOnly.Parse(
+                memberCompletion!.RootElement.GetProperty("occurrenceDate").GetString()!,
+                CultureInfo.InvariantCulture));
+        Assert.NotEqual(
+            leaderCompletion.RootElement.GetProperty("occurrenceDate").GetString(),
+            memberCompletion.RootElement.GetProperty("occurrenceDate").GetString());
+    }
 
     [Fact]
     public async Task Leader_can_create_and_list_group_activities()
@@ -219,7 +396,9 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>
         Assert.Equal(HttpStatusCode.Forbidden, archive.StatusCode);
     }
 
-    private static async Task<RegisteredUser> RegisterAsync(HttpClient client)
+    private static async Task<RegisteredUser> RegisterAsync(
+        HttpClient client,
+        string timeZoneId = "UTC")
     {
         var suffix = Guid.NewGuid().ToString("N")[..10];
         var response = await client.PostAsJsonAsync("/api/v1/auth/register", new
@@ -228,7 +407,7 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>
             username = $"group_activity_{suffix}",
             displayName = "Group activity",
             password = "Senha-forte-123!",
-            timeZoneId = "UTC"
+            timeZoneId
         });
         response.EnsureSuccessStatusCode();
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
@@ -283,6 +462,66 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>
         }
     };
 
+    private async Task<Guid> CreateGroupActivityAsync(HttpClient client, Guid groupId)
+    {
+        var startDate = DateOnly.FromDateTime(factory.Clock.GetUtcNow().UtcDateTime);
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/groups/{groupId}/activities",
+            new
+            {
+                title = $"Concluir grupo {Guid.NewGuid():N}",
+                description = "Descrição",
+                category = "Studies",
+                weight = 3,
+                difficulty = 3,
+                estimatedDurationMinutes = 30,
+                recurrence = new
+                {
+                    type = "Daily",
+                    startDate
+                }
+            });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private static Task<HttpResponseMessage> CompleteAsync(HttpClient client, Guid activityId) =>
+        client.PostAsync(
+            new Uri($"/api/v1/activities/{activityId}/completions", UriKind.Relative),
+            null);
+
+    private static async Task<long> ReadProgressTotalAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync(
+            new Uri("/api/v1/users/me/progress", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        return json.RootElement.GetProperty("totalXp").GetInt64();
+    }
+
+    private async Task<int> CountActivityCompletionsAsync(Guid activityId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        return await db.ActivityCompletions.CountAsync(item => item.ActivityId == activityId);
+    }
+
+    private async Task<int> CountUserCompletionsAsync(Guid activityId, Guid userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        return await db.ActivityCompletions.CountAsync(
+            item => item.ActivityId == activityId && item.UserId == userId);
+    }
+
+    private async Task<int> CountUserXpTransactionsAsync(Guid userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        return await db.XpTransactions.CountAsync(item => item.UserId == userId);
+    }
+
     private async Task<(int Activities, int Evaluations)> CountRowsAsync()
     {
         using var scope = factory.Services.CreateScope();
@@ -323,6 +562,10 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>
         using var json = await response.Content.ReadFromJsonAsync<JsonDocument>();
         return json!.RootElement.GetProperty("code").GetString();
     }
+
+    public Task InitializeAsync() => factory.ResetDatabaseAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     private sealed record RegisteredUser(string Token, Guid UserId, string Username);
 }
