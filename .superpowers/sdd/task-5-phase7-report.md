@@ -94,3 +94,38 @@ dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "Fully
 git diff --check
 # Passed
 ```
+
+### Review-finding fix results
+
+The completion repository lookup had an owner shortcut that was not explicitly
+scope-aware:
+
+```csharp
+activity.OwnerUserId == userId || group-membership-check
+```
+
+The row-locking `FOR UPDATE` query had the same shape. Although the activity
+schema currently enforces owner/group exclusivity, the authorization contract
+must not allow an owner field to bypass group authorization. Both lookups now
+require `GroupId == null` for the personal-owner branch; group activities must
+pass the active-group and active-membership branch. This also keeps archived
+groups inaccessible.
+
+Added integration regressions:
+
+- `Group_creator_removed_from_membership_cannot_complete_group_activity`
+- `Group_creator_cannot_complete_activity_after_group_is_archived`
+
+Both use the shared completion endpoint and assert HTTP `404` with
+`not_found`. The tests were added before the repository change and pass with
+the corrected implementation.
+
+Focused verification:
+
+```powershell
+dotnet test .\tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --filter "FullyQualifiedName~ActivityCompletionTests|FullyQualifiedName~GroupActivityTests" --no-restore
+# Passed: 32, Failed: 0
+
+dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~CompleteOccurrenceUseCaseTests|FullyQualifiedName~ActivityCompletion" --no-restore
+# Passed: 18, Failed: 0
+```

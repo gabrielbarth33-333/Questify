@@ -108,6 +108,44 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>, IAsy
     }
 
     [Fact]
+    public async Task Group_creator_removed_from_membership_cannot_complete_group_activity()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Criador removido");
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        await RemoveMembershipAsync(groupId, leader.UserId);
+
+        var response = await CompleteAsync(leaderClient, activityId);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Group_creator_cannot_complete_activity_after_group_is_archived()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Grupo arquivado");
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await leaderClient.PostAsync(
+                new Uri($"/api/v1/groups/{groupId}/archive", UriKind.Relative),
+                null)).StatusCode);
+
+        var response = await CompleteAsync(leaderClient, activityId);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
     public async Task Group_member_duplicate_completion_returns_conflict()
     {
         using var leaderClient = factory.CreateClient();
@@ -520,6 +558,14 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>, IAsy
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
         return await db.XpTransactions.CountAsync(item => item.UserId == userId);
+    }
+
+    private async Task RemoveMembershipAsync(Guid groupId, Guid userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM \"group_members\" WHERE \"group_id\" = {groupId} AND \"user_id\" = {userId}");
     }
 
     private async Task<(int Activities, int Evaluations)> CountRowsAsync()

@@ -49,7 +49,7 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
         dbContext.Activities
             .SingleOrDefaultAsync(
                 activity => activity.Id == activityId
-                    && (activity.OwnerUserId == userId
+                    && ((activity.GroupId == null && activity.OwnerUserId == userId)
                         || (activity.GroupId.HasValue
                             && dbContext.Groups.Any(group =>
                                 group.Id == activity.GroupId.Value
@@ -75,7 +75,7 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
         CancellationToken cancellationToken) =>
         dbContext.Activities
             .FromSqlInterpolated(
-                $"SELECT activity.*, activity.xmin AS \"xmin\" FROM \"activities\" AS activity WHERE activity.\"id\" = {activityId} AND (activity.\"owner_user_id\" = {userId} OR (activity.\"group_id\" IS NOT NULL AND EXISTS (SELECT 1 FROM \"groups\" AS group_entity WHERE group_entity.\"id\" = activity.\"group_id\" AND group_entity.\"archived_at\" IS NULL) AND EXISTS (SELECT 1 FROM \"group_members\" AS member WHERE member.\"group_id\" = activity.\"group_id\" AND member.\"user_id\" = {userId}))) FOR UPDATE")
+                $"SELECT activity.*, activity.xmin AS \"xmin\" FROM \"activities\" AS activity WHERE activity.\"id\" = {activityId} AND ((activity.\"group_id\" IS NULL AND activity.\"owner_user_id\" = {userId}) OR (activity.\"group_id\" IS NOT NULL AND EXISTS (SELECT 1 FROM \"groups\" AS group_entity WHERE group_entity.\"id\" = activity.\"group_id\" AND group_entity.\"archived_at\" IS NULL) AND EXISTS (SELECT 1 FROM \"group_members\" AS member WHERE member.\"group_id\" = activity.\"group_id\" AND member.\"user_id\" = {userId}))) FOR UPDATE")
             .AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
 
