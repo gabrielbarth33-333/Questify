@@ -92,10 +92,44 @@ Final review: approved at HEAD `2c3a1b0`; fresh validation passed with 575
 unit tests, 113 integration tests, API build with 0 warnings/errors, and
 `git diff --check`.
 
-Task 8 (Fase 7): complete (project builds passed with 0 warnings/errors; 592
-unit tests passed; focused Phase 7 integration validation passed 34 tests;
-full integration execution recorded 138 passes and one PostgreSQL schema
-setup failure; `.slnx`, NuGet audit/feed, and infrastructure limitations are
-documented in `.superpowers/sdd/task-8-phase7-report.md`).
-Phase 7: complete (final validation report recorded; unrelated pre-existing
-SDD reports and `src\Questify.API\Properties\launchSettings.json` preserved).
+Plan: `Docs/FASE_7_IMPLEMENTATION_PLAN.md`
+
+Phase 7 execution started at commit `19cac4e` on the current branch. The
+worktree skill is unavailable in this session, so execution remains on the
+current branch; four pre-existing modified SDD reports and the untracked
+`src/Questify.API/Properties/launchSettings.json` are preserved.
+
+Task 1 (Fase 7): complete (commits `19cac4e..50e671f`; review fix applied).
+The reviewer noted that owner-only repository access remains until Task 2,
+which is the planned scope-aware repository/access task.
+
+Task 2 (Fase 7): complete (commits `50e671f..df34166`, review clean after
+mapping and archived-group query fixes; 585 unit tests passed).
+
+Task 3 (Fase 7): complete (commits `df34166..8376278`, review clean after
+lock/revalidation, endpoint coverage, and required-count fixes; 588 unit
+tests and 6 focused integration tests passed).
+
+Task 4 (Fase 7): complete (commits `8376278..49588d0`, review clean after
+stale-state, null-validation, and whitespace fixes; focused unit/integration
+tests passed).
+
+Task 5 (Fase 7): complete (commits `49588d0..9e9b82b`, review clean after
+completion coverage and owner-bypass authorization fixes; 32 focused
+integration and 18 focused unit tests passed).
+
+Task 6 (Fase 7): complete (commits `9e9b82b..3caa550`, review clean after
+completion 404 matrix, agenda coverage, and report whitespace fixes; focused
+unit/integration tests passed).
+Task 7 (Fase 7): complete (commits `3caa550..647ddc9`, review clean after
+documentation, schema, late-member evidence, and archived-status corrections;
+focused validation passed).
+Task 8 (Fase 7): complete (commits `647ddc9..1c80f9e`; project builds passed
+with 0 warnings/errors; 592 unit tests passed; focused Phase 7 integration
+validation and the completion-revocation race test passed; full integration
+execution recorded 138 passes and one PostgreSQL schema setup failure;
+`.slnx`, NuGet audit/feed, and infrastructure limitations are documented in
+`.superpowers/sdd/task-8-phase7-report.md`).
+Phase 7: complete (broad final review approved at `1c80f9e`; unrelated
+pre-existing SDD reports and `src\Questify.API\Properties\launchSettings.json`
+preserved).
