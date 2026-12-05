@@ -92,7 +92,8 @@ public sealed class ActivityRepositoryTests : IClassFixture<QuestifyApiFactory>
 
     private async Task<Guid> SeedUserAsync()
     {
-        await using var dbContext = CreateDbContext();
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<QuestifyDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var user = User.Create(
             $"activity-repository-{suffix}@example.com",
