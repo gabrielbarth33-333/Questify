@@ -32,3 +32,13 @@ Post-edit checks:
 ## Concerns
 
 The literal broad brief searches still find historical Sonar text in `Docs/superpowers/plans/**` and `Docs/superpowers/specs/**`, and historical `S138` pragmas in migrations. These were intentionally not edited because the brief explicitly limits documentation edits to the four named documents, requires preserving historical reports, and explicitly says not to edit migrations for historical analyzer text. The broad pre-edit `.csproj` glob is not valid as a Windows PowerShell path argument; the scoped checks above were used for validation.
+
+## Fix — Task 2 review correction
+
+- **File:** `Docs\01_ARQUITETURA.md`
+- **Correction:** The parameter-limit statement now explicitly says the documented limit is enforced subject to the architecture test's approved exceptions, including approved factory methods and `ListOwnedAsync`.
+- **Command:** `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter "FullyQualifiedName~Questify.UnitTests.Architecture.QualityRulesTests"`
+- **Output:** `Aprovado! – Com falha: 0, Aprovado: 4, Ignorado: 0, Total: 4, Duração: 15 ms - Questify.UnitTests.dll (net8.0)`
+- **Command:** `git diff --check`
+- **Output:** Exit code 0; no output.
+- **Commit:** `ae3024c`
