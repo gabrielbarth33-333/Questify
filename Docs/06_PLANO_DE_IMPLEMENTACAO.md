@@ -230,9 +230,10 @@ Fases 5 e 8 permanecem adiadas.
 
 ## Fase 7 — Atividades de grupo
 
-**Status:** incluída na primeira entrega; design aprovado em
-`Docs/FASE_7_DESIGN.md`. A implementação será executada após a aprovação do
-plano detalhado da fase.
+**Status:** funcionalmente concluída na primeira entrega, conforme
+`Docs/FASE_7_DESIGN.md` e a implementação entregue nas Tasks 1–6. A
+validação final e o fechamento do ledger permanecem fora desta atualização
+documental. Fases 5 e 8 continuam futuras.
 
 **Objetivo:** atividades do líder concluídas individualmente.
 
@@ -247,14 +248,28 @@ plano detalhado da fase.
 
 **Critérios de aceite**
 
-- [ ] Integrante comum criando atividade de grupo → 403; não integrante → 404.
-- [ ] Dois integrantes concluem a mesma ocorrência: cada um recebe XP próprio; um não altera o progresso do outro (RN-16).
-- [ ] Mesmo integrante concluindo duas vezes a mesma ocorrência → 409 (RN-18).
-- [ ] Quem não concluiu não é penalizado (nenhum registro/efeito).
-- [ ] Listagem de conclusões identifica cada integrante separadamente (RN-17).
-- [ ] Ex-integrante não consegue ver nem concluir a atividade (404).
-- [ ] "Hoje" na conclusão usa o fuso do **integrante**; "amanhã" na edição de recorrência usa o fuso do **grupo**.
-- [ ] Atividade de grupo editada passa por reavaliação conforme RN-35.
+- [x] Integrante comum criando atividade de grupo → 403; não integrante → 404 (`GroupActivityTests`, `GroupActivityAccessTests`).
+- [x] Dois integrantes concluem a mesma ocorrência: cada um recebe XP próprio; um não altera o progresso do outro (RN-16; `GroupActivityTests`).
+- [x] Mesmo integrante concluindo duas vezes a mesma ocorrência → 409 (RN-18; `GroupActivityTests`).
+- [x] Quem não concluiu não é penalizado (nenhum registro/efeito; `GroupActivityTests`).
+- [x] Listagem de conclusões identifica cada integrante separadamente (RN-17; `GroupActivityTests`).
+- [x] Ex-integrante não consegue ver nem concluir a atividade (404; `GroupActivityTests`).
+- [x] "Hoje" na conclusão usa o fuso do **integrante**; "amanhã" na edição de recorrência usa o fuso do **grupo** (`GroupActivityTests`, `UpdateGroupActivityUseCaseTests`).
+- [x] Atividade de grupo editada passa por reavaliação conforme RN-35 (`UpdateGroupActivityUseCaseTests`, `GroupActivityTests`).
+
+### Checklist de rastreabilidade da Fase 7
+
+| Requisito | Evidência implementada |
+|---|---|
+| Gestão somente pelo líder | `GroupActivityTests` e `GroupActivityAccessTests` |
+| Visibilidade somente para integrante ativo | `GroupActivityAccessTests` e cenários de integração em `GroupActivityTests` |
+| Conclusão/XP independentes | `GroupActivityTests`, `CompleteOccurrenceUseCaseTests` |
+| Entrada tardia sem XP retroativo | cenários de integração de associação/visibilidade em `GroupActivityTests` |
+| Fuso do grupo versus fuso do integrante | `GroupActivityTests`, `UpdateGroupActivityUseCaseTests`, `LocalDateCalculatorTests` |
+| Agenda combinada | `HistoryAndAgendaTests`, `GroupActivityTests` |
+| Limite de atividades ativas | `GroupActivityTests` (`activity_limit_reached`) |
+| Reavaliação RN-35 | `UpdateGroupActivityUseCaseTests`, `GroupActivityTests` |
+| Sem conquistas/ranking | ausência de handlers/endpoints; Fases 5 e 8 permanecem futuras |
 
 ---
 

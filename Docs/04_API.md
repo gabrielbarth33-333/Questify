@@ -232,15 +232,20 @@ Resposta `200` é um array calculado sob demanda:
     "occurrenceDate": "2026-12-02",
     "status": "Pending",
     "xpReward": 42,
-    "category": "Studies"
+    "category": "Studies",
+    "scope": "Personal",
+    "groupId": null
   }
 ]
 ```
 
 `status` é `Pending`, `Completed`, `Upcoming` ou `Missed`. A agenda inclui
-somente atividades pessoais `Active` do usuário autenticado e não persiste
-ocorrências. Uma atividade única cuja `StartDate` já passou e ainda não foi
-concluída é projetada em hoje como `Pending`. Erros: 400
+atividades pessoais `Active` do usuário autenticado e atividades de grupos
+`Active` pertencentes a grupos ativos dos quais ele é integrante. `scope` é
+`Personal` ou `Group`; atividades de grupo também retornam `groupId`. A agenda
+usa o fuso do usuário autenticado para determinar o dia e o status e não
+persiste ocorrências. Uma atividade única cuja `StartDate` já passou e ainda
+não foi concluída é projetada em hoje como `Pending`. Erros: 400
 (`invalid_date`, `invalid_date_range`), 401.
 
 ### `GET /users/me/completions` e `GET /users/me/xp-transactions`
@@ -369,7 +374,11 @@ vazia. Erros: 400 (`invalid_date`, `invalid_occurrence_interval`), 401 e
 404 (`not_found`) para atividade ausente ou estrangeira. Este endpoint não
 retorna `occurrence_not_available`.
 
-Atividades de grupo e suas rotas permanecem fora do escopo da Fase 6.
+Atividades de grupo usam esta mesma rota de conclusão. O backend aceita a
+atividade quando ela está ativa, o grupo está ativo e o usuário é integrante
+ativo; caso contrário, responde `404 not_found` sem revelar o recurso.
+`occurrenceDate`, `completedOnLocalDate`, XP, teto diário, nível e streak são
+resolvidos independentemente para o usuário autenticado, usando o fuso dele.
 
 ---
 
@@ -426,6 +435,39 @@ sete dias após `createdAt`; `Pending` expirado é reportado como
 `invitation_expired` ao responder. Grupo arquivado e recursos não visíveis
 respondem `404 not_found`. A criação é limitada por `MaxGroupsPerUser = 10`;
 a participação por `MaxMembersPerGroup = 30`.
+
+### Atividades de grupo
+
+As atividades de grupo reutilizam `ActivityRequest` e o mesmo formato de
+`ActivityResponse`, com `scope = "Group"` e `groupId` preenchido. O cliente
+não envia XP; peso e dificuldade são avaliados pelo backend.
+
+| Método | Rota | Descrição | Sucesso | Erros principais |
+|---|---|---|---|---|
+| POST | `/groups/{groupId}/activities` | Líder cria atividade de grupo | 201 + `ActivityResponse` | 400, 403, 404, 422 (`activity_limit_reached`), 429, 503 (`ai_evaluation_unavailable`) |
+| GET | `/groups/{groupId}/activities` | Integrante ativo lista atividades ativas do grupo | 200 | 401, 404 |
+| PUT | `/groups/{groupId}/activities/{activityId}` | Líder edita atividade de grupo | 200 | 400, 403, 404, 422 (`activity_archived`), 429, 503 |
+| DELETE | `/groups/{groupId}/activities/{activityId}` | Líder arquiva atividade de grupo | 204 | 401, 403, 404 |
+| GET | `/groups/{groupId}/activities/{activityId}/completions` | Integrante autorizado consulta conclusões individualizadas | 200 + `GroupCompletionResponse[]` | 401, 404 |
+
+Usuário autenticado que não é integrante recebe `404 not_found`; integrante
+sem liderança recebe `403 forbidden` nas operações de gestão. Grupo ou
+atividade arquivados, membro removido e atividade incompatível com
+`groupId` também retornam `404`. A lista de conclusões contém
+`completionId`, `userId`, `displayName`, `occurrenceDate`, `completedAt` em
+UTC e `xpAwarded`, sem expor usuários fora da autorização do grupo.
+
+Alterar somente a recorrência recalcula XP sem nova avaliação; quando a
+recorrência muda, `StartDate` usa o dia seguinte no fuso do grupo. Conclusões
+anteriores preservam seus snapshots de XP. Um integrante que entra depois da
+criação vê e pode concluir somente atividades de grupo ainda ativas; não
+recebe histórico, conclusão ou XP retroativo.
+
+Os códigos específicos de atividades de grupo seguem o contrato geral:
+`403 forbidden`, `404 not_found`, `409 occurrence_already_completed` ou
+`activity_archived` na conclusão, `422 activity_archived`,
+`occurrence_not_available` ou `activity_limit_reached` conforme a operação,
+e `503 ai_evaluation_unavailable` quando a avaliação não está disponível.
 
 ---
 

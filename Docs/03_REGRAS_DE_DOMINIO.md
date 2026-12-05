@@ -170,7 +170,8 @@ Seja `hoje` = data local do **usuário que conclui** (RN-22).
 ### 4.4 Agenda (pendentes e próximas ocorrências)
 
 Para cada data D do intervalo e cada atividade **ativa** visível ao usuário
-(na Fase 4, somente atividades pessoais) com ocorrência em D:
+(pessoal do usuário ou de grupo ativo do qual ele é integrante) com ocorrência
+em D:
 
 | Status | Condição |
 |---|---|
@@ -217,8 +218,9 @@ Qualquer conclusão (inclusive com `xp_awarded = 0`) conta para o streak. O dia 
 
 ## 6. Ranking de grupo (futuro)
 
-Ranking não faz parte da implementação da Fase 6 e permanece reservado para
-uma fase futura.
+Ranking não faz parte da primeira entrega. A Fase 8 permanece futura; a
+existência de atividades de grupo na Fase 7 não cria pontuação, consulta ou
+endpoint de ranking.
 
 ### Períodos
 
@@ -328,8 +330,11 @@ Ao desbloquear: insere `user_achievements`, insere `xp_transactions` (`Achieveme
 - Integrante comum pode sair (`leave`). O **líder não pode sair** (`leader_cannot_leave`, 422) — pode arquivar o grupo.
 - Arquivar grupo: define `archived_at`; o grupo some das listagens e responde 404.
 
-Na implementação entregue, grupos não possuem atividades próprias. O evento
-`GroupMemberJoined` não possui handler de recompensa nesta fase.
+Atividades de grupo são próprias da Fase 7: ficam armazenadas uma única vez,
+com `GroupId` preenchido, `OwnerUserId = null` e `CreatedByUserId` igual ao
+líder que as criou. Atividades pessoais usam `GroupId = null` e
+`OwnerUserId` igual ao usuário; exatamente um dos dois escopos deve existir.
+O evento `GroupMemberJoined` continua sem handler de recompensa nesta fase.
 
 ### 8.6 Implementação entregue na Fase 4
 
@@ -347,8 +352,31 @@ Na implementação entregue, grupos não possuem atividades próprias. O evento
   XP filtra por limites do dia-calendário UTC de `occurred_at`, pois não há
   snapshot de data local na transação.
 - A agenda e as ocorrências são projeções calculadas sob demanda; nenhuma
-  ocorrência é persistida. A agenda da Fase 4 é pessoal e considera apenas
-  atividades `Active` do usuário autenticado.
+  ocorrência é persistida. A agenda inclui atividades pessoais e atividades de
+  grupos ativos visíveis ao usuário, identificando `scope` (`Personal` ou
+  `Group`) e `groupId` quando aplicável.
+
+### 8.7 Regras entregues na Fase 7
+
+- Criar, editar e arquivar atividade de grupo exige liderança ativa; integrante
+  comum recebe `403 forbidden` e usuário não integrante recebe `404 not_found`.
+- Listar atividade ou conclusões exige associação ativa ao grupo. Grupo ou
+  atividade arquivados, associação removida e combinação de grupo/atividade
+  incompatível resultam em `404 not_found`.
+- A conclusão usa a rota genérica e é independente por
+  `(activity_id, user_id, occurrence_date)`: cada integrante recebe seu próprio
+  XP, nível, teto diário, streak e histórico. A entrada tardia não cria
+  conclusões nem XP retroativos; ela permite apenas atividades ainda ativas.
+- “Hoje” e a ocorrência da conclusão usam o fuso do integrante. A nova data
+  mínima ao alterar recorrência (“amanhã”) usa o fuso do grupo. Timestamps são
+  persistidos em UTC; a agenda resolve datas e status no fuso do usuário
+  autenticado.
+- As respostas de conclusão seguem `201`; duplicidade retorna `409
+  occurrence_already_completed`, atividade arquivada retorna `409
+  activity_archived` e ocorrência inválida retorna `422
+  occurrence_not_available`. Criação/edição usam `422
+  activity_limit_reached` no limite e `503 ai_evaluation_unavailable` quando a
+  avaliação falha; edição arquivada retorna `422 activity_archived`.
 
 ## 9. Validações de entrada (resumo)
 

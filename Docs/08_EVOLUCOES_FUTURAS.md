@@ -20,6 +20,8 @@ mas continuam planejadas como uma implementação futura:
 As Fases 6, 7 e 9 permanecem no escopo da primeira entrega. A ausência
 temporária de conquistas não impede a publicação dos eventos de domínio, e a
 ausência temporária de ranking não impede grupos nem atividades de grupo.
+Atividades de grupo são concluídas individualmente e não implicam handler de
+conquista, recompensa, pontuação ou endpoint de ranking.
 
 | ID | Evolução | Prioridade | Esforço | Depende de |
 |---|---|---|---|---|
