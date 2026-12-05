@@ -108,3 +108,46 @@ git diff --check
 All commands exited 0. The API build completed with 0 warnings and 0 errors. The full unit suite passed 592/592 tests. The architecture-filtered unit tests passed 10/10 tests. `git diff --check` reported no whitespace errors.
 
 The analyzer configuration check also exited 0: `.editorconfig` retains `dotnet_diagnostic.CA1502.severity = error` and `dotnet_diagnostic.CA1506.severity = error`, and contains no `dotnet_diagnostic.Sxxx.severity` entries.
+
+## Final-review finding — migration S138 pragmas
+
+Removed only `S138` from the three tracked generated migration pragmas; `CA1861` remains exactly:
+
+- `src\Questify.Infrastructure\Data\Migrations\20261202004641_CreateActivities.cs`
+- `src\Questify.Infrastructure\Data\Migrations\20261202204900_AddCompletionsAndXpTransactions.cs`
+- `src\Questify.Infrastructure\Data\Migrations\20261203214400_AddGroupsAndInvitations.cs`
+
+Exact validation commands and results:
+
+```powershell
+git grep -n -i -E 'sonar|sonarqube|sonarsource|sonaranalyzer|sonarlint|sonarlint\.xml|S138' -- src .editorconfig Docs ':(exclude)Docs/superpowers/**'
+```
+Exact output: no lines. Exit code 1: no active Sonar or `S138` references remain in source, configuration, or current documentation. Historical planning/specification files under `Docs\superpowers\` are excluded from this active-reference check.
+
+```powershell
+git grep -n -E 'CA1502|CA1506' -- src .editorconfig CodeMetricsConfig.txt
+```
+Exact output:
+
+```text
+.editorconfig:5:dotnet_diagnostic.CA1502.severity = error
+.editorconfig:6:dotnet_diagnostic.CA1506.severity = error
+CodeMetricsConfig.txt:1:CA1502: 9
+src/Questify.API/Extensions/ServiceCollectionExtensions.cs:23:    "CA1506:Avoid excessive class coupling",
+src/Questify.Application/UseCases/Activities/UpdateActivityUseCase.cs:22:     [SuppressMessage("Maintainability", "CA1502:Avoid excessive complexity",
+src/Questify.Application/UseCases/Activities/UpdateActivityUseCase.cs:24:     [SuppressMessage("Maintainability", "CA1506:Avoid excessive class coupling",
+src/Questify.Application/UseCases/Groups/UpdateGroupActivityUseCase.cs:21:    [System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1502")]
+src/Questify.Application/UseCases/Groups/UpdateGroupActivityUseCase.cs:22:    [System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1506")]
+```
+Exit code 0: `CA1502` and `CA1506` remain present.
+
+```powershell
+git diff --check
+```
+Exact output: existing LF-to-CRLF conversion warnings for unrelated modified report files only; no whitespace errors. Exit code 0.
+
+```powershell
+dotnet build .\src\Questify.Infrastructure\Questify.Infrastructure.csproj --no-restore
+dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-build
+```
+Exact results: Infrastructure build exit code 0, 0 warnings, 0 errors. Unit tests exit code 0: 592 total, 592 passed, 0 failed, 0 skipped.

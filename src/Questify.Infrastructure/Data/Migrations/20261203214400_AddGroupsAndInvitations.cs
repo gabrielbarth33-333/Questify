@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-#pragma warning disable S138, CA1861
+#pragma warning disable CA1861
 
 namespace Questify.Infrastructure.Data.Migrations
 {
