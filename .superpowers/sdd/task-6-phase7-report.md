@@ -75,4 +75,4 @@ Validation:
 - `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~AgendaTests" --no-restore`: 8 passed.
 - `dotnet test .\tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --filter "FullyQualifiedName~GroupActivityTests|FullyQualifiedName~HistoryAndAgendaTests" --no-restore`: 33 passed.
 - `git diff --check`: passed.
-
+- Command: `git diff --check 9e9b82b HEAD` — exit code 2; output: `.superpowers/sdd/task-6-phase7-report.md:78: new blank line at EOF.`
