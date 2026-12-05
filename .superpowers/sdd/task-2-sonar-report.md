@@ -42,3 +42,15 @@ The literal broad brief searches still find historical Sonar text in `Docs/super
 - **Command:** `git diff --check`
 - **Output:** Exit code 0; no output.
 - **Commit:** `ae3024c`
+
+## Fix — Task 2 review correction (explicit exceptions)
+
+- **File:** `Docs\01_ARQUITETURA.md`
+- **Correction:** The parameter limit remains **up to 3 parameters**, and the documentation now lists the exact explicit architecture-test exceptions: `User.Create`, `ActivityCompletion.Create`, `XpTransaction.CreateActivityCompletion`, `Group.Create`, `Group.Update`, `GroupInvitation.Create`, `ActivityDraft.ForGroup`, and `ActivityRepository.ListOwnedAsync`. These are architecture-test exceptions, not an exemption for all factory methods.
+- **Command:** `dotnet test tests\Questify.UnitTests\Questify.UnitTests.csproj --no-restore --filter "FullyQualifiedName~Questify.UnitTests.Architecture.QualityRulesTests"`
+- **Output:**
+  ```
+  Aprovado!  – Com falha:     0, Aprovado:     4, Ignorado:     0, Total:     4, Duração: 5 ms - Questify.UnitTests.dll (net8.0)
+  ```
+- **Command:** `git diff --check`
+- **Output:** Exit code 0; no output.

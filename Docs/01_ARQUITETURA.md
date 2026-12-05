@@ -218,7 +218,7 @@ Valem para todo código de `src/`. Violação **quebra o build** (ver "Como é v
 | Nível de abstração | **Um por método**. Se precisa de comentário para separar blocos, extrair um método |
 | Comentários | **Evitar ao máximo** (política abaixo) |
 
-O limite documentado de até 3 parâmetros é aplicado pelo teste de arquitetura, sujeito às exceções aprovadas pelo próprio teste, incluindo métodos de fábrica aprovados e `ListOwnedAsync`.
+O limite documentado de até 3 parâmetros é aplicado pelo teste de arquitetura. As exceções explícitas desse teste são `User.Create`, `ActivityCompletion.Create`, `XpTransaction.CreateActivityCompletion`, `Group.Create`, `Group.Update`, `GroupInvitation.Create`, `ActivityDraft.ForGroup` e `ActivityRepository.ListOwnedAsync`; isso não constitui uma exceção geral para todos os métodos de fábrica.
 
 **Fora do escopo dos limites:** código gerado, migrações e *snapshot* do EF, `record` posicionais usados como DTO/comando (a regra de parâmetros vale para métodos e construtores de classes comuns) e projetos de teste.
 
