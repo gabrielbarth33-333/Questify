@@ -139,3 +139,23 @@ PASS: git diff --check
 ```
 
 Additional correction commit: `57bfb93ff6ef75f6633e9eda0be4e73cd2bf9160`.
+
+### Review correction — group-activity completion status
+
+The group-activity completion section in `Docs/04_API.md` now distinguishes
+non-visible resources (`404 not_found`) from archived activity completion
+(`409 activity_archived`), matching `Docs/FASE_7_DESIGN.md` and the API error
+table. No other documented contract was changed.
+
+Focused validation command:
+
+```powershell
+$ErrorActionPreference = 'Stop'; $api = Get-Content -Raw -Encoding UTF8 'Docs\04_API.md'; $design = Get-Content -Raw -Encoding UTF8 'Docs\FASE_7_DESIGN.md'; if ($api -match 'recursos não visíveis respondem `404 not_found`' -and $api -match 'conclusão responde `409 activity_archived`' -and $design -match '\| 404 \| `not_found` \| grupo, atividade ou associação não visível \|' -and $design -match '\| 409 \| `activity_archived` \| conclusão de atividade arquivada \|') { 'PASS: group-activity completion visibility and archived status match design' } else { throw 'FAIL: group-activity completion status mismatch' }; git diff --check; if ($LASTEXITCODE -eq 0) { 'PASS: git diff --check' } else { throw 'FAIL: git diff --check' }
+```
+
+Output:
+
+```text
+PASS: group-activity completion visibility and archived status match design
+PASS: git diff --check
+```

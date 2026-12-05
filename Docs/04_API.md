@@ -376,7 +376,8 @@ retorna `occurrence_not_available`.
 
 Atividades de grupo usam esta mesma rota de conclusão. O backend aceita a
 atividade quando ela está ativa, o grupo está ativo e o usuário é integrante
-ativo; caso contrário, responde `404 not_found` sem revelar o recurso.
+ativo; recursos não visíveis respondem `404 not_found` sem revelar o recurso.
+Se a atividade estiver arquivada, a conclusão responde `409 activity_archived`.
 `occurrenceDate`, `completedOnLocalDate`, XP, teto diário, nível e streak são
 resolvidos independentemente para o usuário autenticado, usando o fuso dele.
 
