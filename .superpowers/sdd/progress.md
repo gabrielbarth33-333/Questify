@@ -133,3 +133,9 @@ execution recorded 138 passes and one PostgreSQL schema setup failure;
 Phase 7: complete (broad final review approved at `1c80f9e`; unrelated
 pre-existing SDD reports and `src\Questify.API\Properties\launchSettings.json`
 preserved).
+
+Plan: `Docs/superpowers/plans/2026-12-05-remove-sonar-integration.md`
+
+Task 1 (Sonar removal): complete (commit `ac33ecd..07d0e01`, review clean;
+project configuration check, API build, and 592 unit tests passed).
+Task 2 (Sonar removal): in progress.
