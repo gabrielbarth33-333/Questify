@@ -218,6 +218,8 @@ Valem para todo código de `src/`. Violação **quebra o build** (ver "Como é v
 | Nível de abstração | **Um por método**. Se precisa de comentário para separar blocos, extrair um método |
 | Comentários | **Evitar ao máximo** (política abaixo) |
 
+O limite documentado de até 3 parâmetros é aplicado pelo teste de arquitetura, sujeito às exceções aprovadas pelo próprio teste, incluindo métodos de fábrica aprovados e `ListOwnedAsync`.
+
 **Fora do escopo dos limites:** código gerado, migrações e *snapshot* do EF, `record` posicionais usados como DTO/comando (a regra de parâmetros vale para métodos e construtores de classes comuns) e projetos de teste.
 
 #### Como cumprir na prática
