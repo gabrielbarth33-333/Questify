@@ -84,7 +84,7 @@ alterado. A matriz específica da Fase 7 foi registrada no plano macro.
 
 ## Original documentation commit
 
-`efd4e7b docs: document group activities delivery scope`
+`e195ec0 docs: document group activities delivery scope`
 
 ## Fix report — Task 7 review findings
 

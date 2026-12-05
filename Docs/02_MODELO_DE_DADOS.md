@@ -103,7 +103,7 @@ Criada junto com o usuário (1:1).
 | `estimated_duration_minutes` | int | NULL, `CHECK (estimated_duration_minutes BETWEEN 1 AND 1440)` |
 | `xp_reward` | int | NOT NULL, `CHECK (xp_reward BETWEEN 1 AND 100)` |
 | `recurrence_type` | varchar(10) | NOT NULL, CHECK em `RecurrenceType` |
-| `recurrence_days_of_week` | smallint | NULL, bitmask 1–127 |
+| `recurrence_days_of_week` | smallint | NOT NULL, bitmask 0–127; `0` representa ausência de dias de recorrência |
 | `recurrence_day_of_month` | smallint | NULL, `CHECK (… BETWEEN 1 AND 31)` |
 | `recurrence_start_date` | date | NOT NULL |
 | `recurrence_end_date` | date | NULL, `CHECK (recurrence_end_date >= recurrence_start_date)` |
