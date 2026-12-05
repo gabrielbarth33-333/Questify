@@ -92,8 +92,8 @@ Criada junto com o usuário (1:1).
 | Coluna | Tipo | Regras |
 |---|---|---|
 | `id` | uuid | PK |
-| `owner_user_id` | uuid | NOT NULL, FK → `users(id)` |
-| `group_id` | uuid | NULL, sem FK nesta fase; coluna reservada para a Fase 7 |
+| `owner_user_id` | uuid | NULL, FK → `users(id)`; preenchido somente em atividade pessoal |
+| `group_id` | uuid | NULL, FK → `groups(id)` com `ON DELETE RESTRICT`; preenchido somente em atividade de grupo |
 | `created_by_user_id` | uuid | NOT NULL, FK → `users(id)` (auditoria; em atividade de grupo é o líder) |
 | `title` | varchar(100) | NOT NULL, `CHECK (char_length(trim(title)) >= 3)` |
 | `description` | varchar(1000) | NULL |
@@ -112,31 +112,42 @@ Criada junto com o usuário (1:1).
 | `updated_at` | timestamptz | NOT NULL |
 | `archived_at` | timestamptz | NULL (preenchido quando `status = 'Archived'`) |
 
-**Constraints adicionais:**
+**Escopo e constraints da Fase 7:**
+
+`activities` suporta os dois escopos entregues. Atividades pessoais têm
+`owner_user_id` e `group_id = NULL`; atividades de grupo têm `group_id` e
+`owner_user_id = NULL`. Em ambos os casos, `created_by_user_id` identifica
+quem criou o registro; para atividades de grupo, a aplicação exige que seja o
+líder do grupo. A restrição de integridade impede que os dois donos sejam
+preenchidos ou que ambos fiquem vazios:
 
 ```sql
--- RN-24: exatamente um dono
 CHECK ((owner_user_id IS NOT NULL) <> (group_id IS NOT NULL))
-
--- Consistência da recorrência
-CHECK (
-  (recurrence_type = 'Weekly'  AND recurrence_days_of_week IS NOT NULL AND recurrence_day_of_month IS NULL) OR
-  (recurrence_type = 'Monthly' AND recurrence_day_of_month IS NOT NULL AND recurrence_days_of_week IS NULL) OR
-  (recurrence_type IN ('None','Daily') AND recurrence_days_of_week IS NULL AND recurrence_day_of_month IS NULL)
-)
-
--- Atividade única não tem data final
-CHECK (recurrence_type <> 'None' OR recurrence_end_date IS NULL)
 ```
 
-**Índices:** `(owner_user_id, status)`, `(group_id, status)`; o índice de
-`group_id` também é reservado para a futura Fase 7.
+`group_id` referencia `groups(id)` com exclusão restrita, e o índice
+`(group_id, status)` sustenta a consulta das atividades ativas do grupo.
+Também permanecem as constraints de recorrência e de estado:
 
-Na migração vigente, `owner_user_id` é obrigatório e `group_id` permanece
-nulo/reservado para a Fase 7, sem FK para `groups` neste momento; portanto as
-rotas entregues na Fase 4 persistem somente atividades pessoais. A FK será
-adicionada quando atividades de grupo entrarem no escopo. O `CHECK` de dono
-exclusivo permanece no modelo para impedir qualquer combinação inválida.
+```sql
+CHECK (
+  (recurrence_type = 'Weekly'  AND recurrence_days_of_week BETWEEN 1 AND 127 AND recurrence_day_of_month IS NULL) OR
+  (recurrence_type = 'Monthly' AND recurrence_day_of_month BETWEEN 1 AND 31 AND recurrence_days_of_week = 0) OR
+  (recurrence_type IN ('None','Daily') AND recurrence_days_of_week = 0 AND recurrence_day_of_month IS NULL)
+)
+
+CHECK (recurrence_type <> 'None' OR recurrence_end_date IS NULL)
+
+CHECK (
+  (status = 'Archived' AND archived_at IS NOT NULL) OR
+  (status <> 'Archived' AND archived_at IS NULL)
+)
+```
+
+**Índices:** `(owner_user_id, status)` para atividades pessoais e
+`(group_id, status)` para atividades de grupo. A migração vigente permite
+`owner_user_id` nulo, adiciona a FK de `group_id` para `groups(id)` e mantém
+ambas as relações com `ON DELETE RESTRICT`.
 
 ### 4.4 `activity_evaluations`
 

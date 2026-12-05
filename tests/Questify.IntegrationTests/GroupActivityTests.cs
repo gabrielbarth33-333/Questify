@@ -82,6 +82,34 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>, IAsy
     }
 
     [Fact]
+    public async Task Late_member_acceptance_does_not_backfill_completion_or_xp()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Entrada tardia");
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        var leaderCompletion = await CompleteAsync(leaderClient, activityId);
+
+        using var lateMemberClient = factory.CreateClient();
+        var lateMember = await RegisterAsync(lateMemberClient, "America/Sao_Paulo");
+        SetBearer(lateMemberClient, lateMember.Token);
+        await InviteAndAcceptAsync(
+            leaderClient,
+            lateMemberClient,
+            lateMember.Username,
+            groupId);
+
+        Assert.Equal(HttpStatusCode.Created, leaderCompletion.StatusCode);
+        Assert.Equal(0, await ReadProgressTotalAsync(lateMemberClient));
+        Assert.Equal(1, await CountActivityCompletionsAsync(activityId));
+        Assert.Equal(
+            0,
+            await CountUserCompletionsAsync(activityId, lateMember.UserId));
+    }
+
+    [Fact]
     public async Task Group_activity_completions_lists_each_member_separately()
     {
         using var leaderClient = factory.CreateClient();
