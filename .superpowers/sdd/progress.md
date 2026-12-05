@@ -140,6 +140,8 @@ Task 1 (Sonar removal): complete (commit `ac33ecd..07d0e01`, review clean;
 project configuration check, API build, and 592 unit tests passed).
 Task 2 (Sonar removal): complete (commits `988eab9..6232c93`, review clean
 after architecture-exception documentation corrections; focused checks passed).
-Task 3 (Sonar removal): complete (commit `f83e5cd..19d7ea1`, review clean;
-four project builds, 592 unit tests, active-reference checks, and diff check
-passed; focused integration was blocked by unavailable Docker/Testcontainers).
+Task 3 (Sonar removal): complete (commits `f83e5cd..c0461fe`, review clean
+after stale Sxxx configuration and migration pragma corrections; four project
+builds, 592 unit tests, active-reference checks, and diff check passed;
+focused integration was blocked by unavailable Docker/Testcontainers).
+Sonar integration removal: complete (broad final review ready at `c0461fe`).
