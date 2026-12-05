@@ -6,6 +6,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Questify.Infrastructure.Data;
+using Questify.Infrastructure.Repositories;
 using Xunit;
 
 namespace Questify.IntegrationTests;
@@ -290,6 +291,41 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>, IAsy
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("not_found", await ReadProblemCodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Completion_waits_for_membership_removal_and_is_rejected_without_side_effects()
+    {
+        using var leaderClient = factory.CreateClient();
+        var leader = await RegisterAsync(leaderClient, "America/Sao_Paulo");
+        SetBearer(leaderClient, leader.Token);
+        var groupId = await CreateGroupAsync(leaderClient, "Remoção concorrente");
+
+        using var memberClient = factory.CreateClient();
+        var member = await RegisterAsync(memberClient, "America/Sao_Paulo");
+        SetBearer(memberClient, member.Token);
+        await InviteAndAcceptAsync(leaderClient, memberClient, member.Username, groupId);
+        var activityId = await CreateGroupActivityAsync(leaderClient, groupId);
+
+        await using var removalContext = CreateDbContext();
+        await using var removalTransaction =
+            await removalContext.Database.BeginTransactionAsync();
+        await new GroupMemberRepository(removalContext).LockGroupAsync(
+            groupId,
+            CancellationToken.None);
+        await removalContext.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM \"group_members\" WHERE \"group_id\" = {groupId} AND \"user_id\" = {member.UserId}");
+
+        var completionTask = CompleteAsync(memberClient, activityId);
+        await Task.Delay(TimeSpan.FromMilliseconds(250));
+        await removalTransaction.CommitAsync();
+
+        using var response = await completionTask;
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await ReadProblemCodeAsync(response));
+        Assert.Equal(0, await CountUserCompletionsAsync(activityId, member.UserId));
+        Assert.Equal(0, await CountUserXpTransactionsAsync(member.UserId));
+        Assert.Equal(0, await ReadProgressTotalAsync(memberClient));
     }
 
     [Fact]
@@ -707,6 +743,15 @@ public sealed class GroupActivityTests : IClassFixture<QuestifyApiFactory>, IAsy
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
         return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private QuestifyDbContext CreateDbContext()
+    {
+        return new QuestifyDbContext(
+            new DbContextOptionsBuilder<QuestifyDbContext>()
+                .UseNpgsql(factory.DatabaseConnectionString)
+                .UseSnakeCaseNamingConvention()
+                .Options);
     }
 
     private static Task<HttpResponseMessage> CompleteAsync(HttpClient client, Guid activityId) =>

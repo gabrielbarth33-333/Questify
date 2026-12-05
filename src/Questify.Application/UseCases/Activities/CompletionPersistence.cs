@@ -49,6 +49,11 @@ public sealed class CompletionPersistence
         CompletionContext context,
         CancellationToken cancellationToken)
     {
+        if (context.Activity.GroupId is Guid groupId)
+        {
+            await _activityRepository.LockGroupAsync(groupId, cancellationToken);
+        }
+
         var currentContext = await ReloadContextAsync(context, cancellationToken);
         await EnsureNotCompletedAsync(currentContext, cancellationToken);
         var progress = await LoadProgressAsync(currentContext.UserId, cancellationToken);

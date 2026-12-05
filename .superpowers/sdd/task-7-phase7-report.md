@@ -107,6 +107,29 @@ alterado. A matriz específica da Fase 7 foi registrada no plano macro.
 - `git diff --check`
   - Passed.
 
+## Branch-level review fix — completion revocation race
+
+`CompletionPersistence` now acquires the activity's group advisory lock inside
+the completion transaction before reloading and revalidating the activity.
+Personal activities do not acquire a group lock. This serializes completion
+with membership removal and group archival, so a transaction that observes a
+member removal or archival rejects before writing completion, XP, or progress.
+
+Added integration coverage:
+
+- `Completion_waits_for_membership_removal_and_is_rejected_without_side_effects`
+
+Validation:
+
+- `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~CompleteOccurrenceUseCaseTests" --no-restore`
+  - Passed: 14/14.
+- `dotnet test .\tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --filter "FullyQualifiedName~Completion_waits_for_membership_removal_and_is_rejected_without_side_effects" --no-restore`
+  - Passed: 1/1.
+- `dotnet test .\tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --filter "FullyQualifiedName~Questify.IntegrationTests.GroupActivityTests" --no-restore`
+  - Passed: 25/25.
+- `git diff --check`
+  - Passed.
+
 ### Fix commit
 
 `2b032a6b91a1fa73a41c4c647233a61b14aeb306`
