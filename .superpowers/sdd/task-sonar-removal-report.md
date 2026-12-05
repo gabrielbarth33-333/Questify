@@ -1,6 +1,6 @@
 # Task 3 — Sonar removal validation
 
-Date: 2026-12-05  
+Date: 2026-12-05
 Base commit: `f83e5cd68f77c2521277e1c00c2b1f490dcdc026`
 
 ## Production builds
@@ -87,3 +87,24 @@ The pre-existing unrelated worktree changes remained unstaged:
 ```
 
 No directly required defect was found, so no source fix was made. Only this validation report is intended for the Task 3 commit.
+
+## Follow-up fixes - stale Sxxx settings and report whitespace
+
+The broad Sonar-removal review identified two remaining defects. The stale `.editorconfig` entries for `S1118`, `S2094`, and `S6966` were removed. The report was normalized to remove trailing Markdown line-break spaces.
+
+Exact validation commands and results:
+
+```powershell
+git grep -ni -E 'sonar|sonarqube|sonarsource|SonarAnalyzer|SonarLint|S1118|S2094|S6966' -- .editorconfig 'src/**' 'tests/**' '*.csproj' ':!**/*.md'
+```
+Exit code 1 (no matches): no active Sonar references remain in configuration, projects, source, or tests.
+
+```powershell
+dotnet build .\src\Questify.API\Questify.API.csproj --no-restore
+dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-build
+dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --no-build --filter "FullyQualifiedName~Architecture"
+git diff --check
+```
+All commands exited 0. The API build completed with 0 warnings and 0 errors. The full unit suite passed 592/592 tests. The architecture-filtered unit tests passed 10/10 tests. `git diff --check` reported no whitespace errors.
+
+The analyzer configuration check also exited 0: `.editorconfig` retains `dotnet_diagnostic.CA1502.severity = error` and `dotnet_diagnostic.CA1506.severity = error`, and contains no `dotnet_diagnostic.Sxxx.severity` entries.
