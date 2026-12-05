@@ -138,4 +138,6 @@ Plan: `Docs/superpowers/plans/2026-12-05-remove-sonar-integration.md`
 
 Task 1 (Sonar removal): complete (commit `ac33ecd..07d0e01`, review clean;
 project configuration check, API build, and 592 unit tests passed).
-Task 2 (Sonar removal): in progress.
+Task 2 (Sonar removal): complete (commits `988eab9..6232c93`, review clean
+after architecture-exception documentation corrections; focused checks passed).
+Task 3 (Sonar removal): in progress.
