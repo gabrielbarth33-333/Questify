@@ -82,6 +82,35 @@ alterado. A matriz específica da Fase 7 foi registrada no plano macro.
   alterado porque o brief restringe esta entrega aos documentos de domínio,
   API, plano macro, evoluções futuras e relatório.
 
-## Commit
+## Original documentation commit
 
 `efd4e7b docs: document group activities delivery scope`
+
+## Fix report — Task 7 review findings
+
+### Files changed
+
+- `tests/Questify.IntegrationTests/GroupActivityTests.cs`
+  - Added `Late_member_acceptance_does_not_backfill_completion_or_xp`, proving
+    that accepting after a completed occurrence creates neither a retroactive
+    completion nor XP.
+- `Docs/02_MODELO_DE_DADOS.md`
+  - Documented delivered Phase 7 ownership XOR, group foreign key and delete
+    behavior, active-group index, and applicable state/recurrence constraints.
+
+### Validation
+
+- `dotnet test .\tests\Questify.IntegrationTests\Questify.IntegrationTests.csproj --filter "FullyQualifiedName~Late_member_acceptance_does_not_backfill_completion_or_xp" --no-restore`
+  - Passed: 1/1.
+- `dotnet test .\tests\Questify.UnitTests\Questify.UnitTests.csproj --filter "FullyQualifiedName~CompleteOccurrenceUseCaseTests" --no-restore`
+  - Passed: 14/14.
+- `git diff --check`
+  - Passed.
+
+### Fix commit
+
+`2b032a6b91a1fa73a41c4c647233a61b14aeb306`
+
+### Concerns
+
+Pre-existing worktree changes were not staged or modified.
