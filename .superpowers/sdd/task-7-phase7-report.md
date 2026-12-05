@@ -114,3 +114,28 @@ alterado. A matriz específica da Fase 7 foi registrada no plano macro.
 ### Concerns
 
 Pre-existing worktree changes were not staged or modified.
+
+### Review correction — final verification
+
+The original documentation commit reference was corrected from `efd4e7b` to
+the actual ancestor `e195ec0`. The schema documentation now states that
+`recurrence_days_of_week` is `NOT NULL`, uses bitmask `0–127`, and uses `0`
+for no recurrence days; the existing recurrence constraints remain documented.
+
+Focused command:
+
+```powershell
+$ErrorActionPreference = 'Stop'; $doc = Get-Content -Raw 'Docs\02_MODELO_DE_DADOS.md'; $migration = Get-Content -Raw 'src\Questify.Infrastructure\Data\Migrations\20261202004641_CreateActivities.cs'; $report = Get-Content -Raw '.superpowers\sdd\task-7-phase7-report.md'; if ($doc -match 'recurrence_days_of_week' -and $doc -match 'NOT NULL' -and $doc -match 'bitmask 0') { 'PASS: documentation states NOT NULL and zero means no recurrence days' } else { throw 'FAIL: documentation mismatch' }; if ($migration -match 'recurrence_days_of_week = table.Column<short>') { 'PASS: migration declares recurrence_days_of_week NOT NULL' } else { throw 'FAIL: migration mismatch' }; if ($doc -match 'recurrence_days_of_week = 0' -and $doc -match 'recurrence_days_of_week BETWEEN 1 AND 127') { 'PASS: recurrence constraints preserved' } else { throw 'FAIL: recurrence constraints missing' }; if ($report -match 'e195ec0 docs: document group activities delivery scope') { 'PASS: report points to ancestor e195ec0' } else { throw 'FAIL: report ancestor mismatch' }; git diff --check; if ($LASTEXITCODE -eq 0) { 'PASS: git diff --check' } else { throw 'FAIL: git diff --check' }
+```
+
+Output:
+
+```text
+PASS: documentation states NOT NULL and zero means no recurrence days
+PASS: migration declares recurrence_days_of_week NOT NULL
+PASS: recurrence constraints preserved
+PASS: report points to ancestor e195ec0
+PASS: git diff --check
+```
+
+Additional correction commit: `57bfb93ff6ef75f6633e9eda0be4e73cd2bf9160`.
