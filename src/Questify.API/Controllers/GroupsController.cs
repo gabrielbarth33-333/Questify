@@ -11,8 +11,6 @@ namespace Questify.API.Controllers;
 [ApiController]
 [Route("api/v1/groups")]
 [Authorize]
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "Controller dependencies are explicit by endpoint.")]
 public sealed class GroupsController(
     GroupReadUseCases reads,
     GroupWriteUseCases writes,

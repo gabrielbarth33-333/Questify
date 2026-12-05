@@ -7,30 +7,18 @@ public interface ICompletionRepository
 {
     Task AddAsync(ActivityCompletion completion, CancellationToken cancellationToken);
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The repository contract is defined by the phase-4 persistence API.")]
     Task<ActivityCompletion?> GetByOccurrenceAsync(
         Guid activityId,
         Guid userId,
         DateOnly occurrenceDate,
         CancellationToken cancellationToken);
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The repository contract is defined by the phase-4 persistence API.")]
     Task<bool> ExistsAsync(
         Guid activityId,
         Guid userId,
         DateOnly occurrenceDate,
         CancellationToken cancellationToken);
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The repository query is defined by the occurrence projection contract.")]
     async Task<IReadOnlySet<DateOnly>> ListCompletedOccurrenceDatesAsync(
         Guid activityId,
         Guid userId,

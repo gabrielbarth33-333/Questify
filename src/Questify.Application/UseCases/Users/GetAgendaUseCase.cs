@@ -7,12 +7,6 @@ using Questify.Domain.Services;
 
 namespace Questify.Application.UseCases.Users;
 
-[
-    SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The use case owns authentication, user-local time, validation, and projection dependencies.")
-]
 public sealed class GetAgendaUseCase(
     ICurrentUser currentUser,
     IUserRepository userRepository,

@@ -8,10 +8,6 @@ using Questify.Domain.Events;
 
 namespace Questify.Application.UseCases.Groups;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "Use case dependencies are explicit by design.")]
-[SuppressMessage("Major Code Smell", "S138:Methods should not be too long",
-    Justification = "The group creation workflow keeps validation and persistence in one application operation.")]
 public sealed class CreateGroupUseCase(
     ICurrentUser currentUser,
     IGroupRepository groupRepository,

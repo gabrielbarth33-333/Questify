@@ -6,7 +6,7 @@
 
 **Architecture:** A fase será dividida em seis tarefas sequenciais dentro do Domain: value objects, regra de recorrência, estratégias de ocorrência, cálculo de XP, mutação de `UserProgress` e datas locais. As estratégias e calculadores serão puros, receberão todas as entradas explicitamente e não dependerão de banco, HTTP, EF Core ou relógio global.
 
-**Tech Stack:** .NET 8, C#, `DateOnly`, `TimeProvider`, `System.Collections.Immutable`, xUnit e analyzers Sonar.
+**Tech Stack:** .NET 8, C#, `DateOnly`, `TimeProvider`, `System.Collections.Immutable`, xUnit e analisadores .NET integrados.
 
 ## Global Constraints
 

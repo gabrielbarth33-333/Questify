@@ -4,8 +4,6 @@ using Questify.Domain.ValueObjects;
 
 namespace Questify.Application.UseCases.Activities;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "The facade groups the independent activity management use cases for the HTTP controller.")]
 public sealed class ActivityManagementUseCases(
     ListActivitiesUseCase list,
     GetActivityUseCase get,

@@ -7,10 +7,6 @@ using Questify.Domain.Entities;
 
 namespace Questify.Application.UseCases.Groups;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "Use case dependencies are explicit by design.")]
-[SuppressMessage("Major Code Smell", "S138:Methods should not be too long",
-    Justification = "The invitation workflow keeps its domain validations in one transaction boundary.")]
 public sealed class SendGroupInvitationUseCase(
     GroupAccessService accessService,
     IGroupInvitationRepository invitationRepository,

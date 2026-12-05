@@ -50,7 +50,7 @@ incluído.
 - `QuestifyDbContext` vazio + `IUnitOfWork` + migração inicial (pode estar vazia).
 - Hierarquia de exceções (`Domain`/`Application`) e mapeamento para HTTP.
 - Projetos de teste com um teste de exemplo cada; teste de arquitetura (regra de dependência).
-- Verificação de qualidade de código (`01_ARQUITETURA.md`, seção 10.1): `.editorconfig`, `CodeMetricsConfig.txt`, `SonarLint.xml`, pacote `SonarAnalyzer.CSharp` nos projetos de `src/` e teste de arquitetura de qualidade (≤ 5 dependências no construtor, ≤ 3 parâmetros por método).
+- Verificação de qualidade de código (`01_ARQUITETURA.md`, seção 10.1): `.editorconfig`, `CodeMetricsConfig.txt` e teste de arquitetura de qualidade (≤ 5 dependências no construtor, ≤ 3 parâmetros por método).
 - `README.md` com instruções de execução.
 
 **Critérios de aceite**

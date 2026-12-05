@@ -44,7 +44,6 @@ public sealed class GroupActivitiesController(
     [HttpPut("{activityId:guid}")]
     [EnableRateLimiting(ServiceCollectionExtensions.AiEvaluationRateLimitPolicy)]
     [ProducesResponseType(typeof(ContractActivityResponse), StatusCodes.Status200OK)]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
     public async Task<ActionResult<ContractActivityResponse>> Update(
         Guid groupId,
         Guid activityId,

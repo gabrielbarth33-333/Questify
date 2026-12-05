@@ -11,8 +11,6 @@ using EvaluationResult = Questify.Application.DTOs.ActivityEvaluationResult;
 
 namespace Questify.Application.UseCases.Groups;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "Use case dependencies are explicit by design.")]
 public sealed class CreateGroupActivityUseCase(
     IActivityRepository repository,
     IActivityEvaluationService evaluationService,

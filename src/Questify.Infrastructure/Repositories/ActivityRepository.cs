@@ -167,10 +167,6 @@ public sealed class ActivityRepository(QuestifyDbContext dbContext) : IActivityR
             cancellationToken);
     }
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The repository contract is defined by the approved activity query API.")]
     public async Task<IReadOnlyList<Activity>> ListOwnedAsync(
         Guid ownerUserId,
         ActivityStatus? status,

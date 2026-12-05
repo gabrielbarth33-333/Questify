@@ -4,8 +4,6 @@ using Questify.Application.Options;
 
 namespace Questify.Application.UseCases.Groups;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "The acceptance workflow dependencies are grouped behind one service.")]
 public sealed class GroupAcceptanceServices(
     IGroupRepository groupRepository,
     IEventDispatcher eventDispatcher,

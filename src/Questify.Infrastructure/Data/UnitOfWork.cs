@@ -5,8 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Questify.Infrastructure.Data;
 
-[SuppressMessage("Major Code Smell", "S138:Methods should not be too long",
-    Justification = "The transaction boundary keeps rollback and explicit conflict classification together.")]
 public sealed class UnitOfWork(QuestifyDbContext dbContext) : IUnitOfWork
 {
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>

@@ -32,7 +32,6 @@ public sealed class User
 
     public DateTime UpdatedAt { get; private set; }
 
-    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "Factory signature is defined by the phase-1 contract.")]
     [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "Identity values are normalized to lowercase by design.")]
     public static User Create(
         string email,

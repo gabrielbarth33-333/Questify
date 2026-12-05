@@ -12,8 +12,6 @@ using DomainEvaluationResult = Questify.Domain.Entities.ActivityEvaluationResult
 
 namespace Questify.Application.UseCases.Activities;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "Use case dependencies are explicit by design.")]
 public sealed class UpdateActivityUseCase(
     ICurrentUser currentUser,
     IActivityRepository repository,
@@ -25,8 +23,6 @@ public sealed class UpdateActivityUseCase(
         Justification = "The update contract has three deliberately exclusive persistence paths.")]
     [SuppressMessage("Maintainability", "CA1506:Avoid excessive class coupling",
         Justification = "The use case coordinates the approved domain and evaluation contracts.")]
-    [SuppressMessage("Major Code Smell", "S138:Methods should not be too long",
-        Justification = "The orchestration is kept in one transaction boundary.")]
     public async Task<ActivityResponse> ExecuteAsync(
         Guid activityId,
         UpdateActivityCommand command,
@@ -134,8 +130,6 @@ public sealed class UpdateActivityUseCase(
         CancellationToken cancellationToken) =>
         repository.AddEvaluationAsync(activityId, evaluation, cancellationToken);
 
-    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-        Justification = "The draft contains the complete activity update contract.")]
     private static ActivityDraft BuildDraft(
         Activity activity,
         CreateActivityCommand command,
@@ -153,8 +147,6 @@ public sealed class UpdateActivityUseCase(
                 Difficulty.Create(acceptedDifficulty)),
             new ActivitySchedule(command.EstimatedDurationMinutes, xp, recurrence));
 
-    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-        Justification = "The evaluation contains the complete immutable evaluation contract.")]
     private static ActivityEvaluation BuildEvaluation(
         CreateActivityCommand command,
         EvaluationResult result,

@@ -23,10 +23,6 @@ public sealed class XpTransaction
 
     public DateTime OccurredAt { get; private set; }
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "Factory signature is defined by the phase-4 persistence contract.")]
     public static XpTransaction CreateActivityCompletion(
         Guid userId,
         Guid completionId,

@@ -40,8 +40,6 @@ public sealed class ActivityDraft
         ActivitySchedule schedule) =>
         new(new ActivityIdentity(ownerUserId, ownerUserId), details, schedule);
 
-    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-        Justification = "The group activity factory exposes the complete identity and content contract.")]
     public static ActivityDraft ForGroup(
         Guid groupId,
         Guid createdByUserId,

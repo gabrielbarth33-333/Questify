@@ -25,10 +25,6 @@ public sealed record AgendaQuery(DateOnly? From, DateOnly? To);
 
 public sealed record AgendaStatusResolver
 {
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The resolver receives the complete status matrix context.")]
     public static AgendaStatus Resolve(
         int dayOffset,
         bool completed,

@@ -5,8 +5,6 @@ using Questify.Domain.Exceptions;
 
 namespace Questify.Application.UseCases.Groups;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "Use case dependencies are explicit by design.")]
 public sealed class DeclineGroupInvitationUseCase(
     GroupAccessService accessService,
     IGroupInvitationRepository invitationRepository,

@@ -25,7 +25,6 @@ public sealed class GroupMember
     public static GroupMember CreateMember(Guid groupId, Guid userId, DateTimeOffset now) =>
         Create(groupId, userId, GroupRole.Member, now);
 
-    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "Factory helper preserves the public phase-6 factory signatures.")]
     private static GroupMember Create(
         Guid groupId,
         Guid userId,

@@ -12,17 +12,14 @@ using DomainEvaluationResult = Questify.Domain.Entities.ActivityEvaluationResult
 
 namespace Questify.Application.UseCases.Groups;
 
-[System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
 public sealed class UpdateGroupActivityUseCase(
     ICurrentUser currentUser,
     GroupActivityUpdateDependencies dependencies,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1502")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1506")]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S138")]
     public async Task<ActivityResponse> ExecuteAsync(
         GroupActivityUpdateRequest request,
         CancellationToken cancellationToken)
@@ -110,7 +107,6 @@ public sealed class UpdateGroupActivityUseCase(
 
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
     private static CreateActivityCommand Normalize(UpdateActivityCommand command, DateOnly today)
     {
         var tomorrow = today.AddDays(1);
@@ -127,7 +123,6 @@ public sealed class UpdateGroupActivityUseCase(
             : throw new InvalidOperationException();
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
     private static ActivityDraft BuildDraft(
         Activity activity,
         CreateActivityCommand command,
@@ -141,7 +136,6 @@ public sealed class UpdateGroupActivityUseCase(
                 Weight.Create(acceptedWeight), Difficulty.Create(acceptedDifficulty)),
             new ActivitySchedule(command.EstimatedDurationMinutes, xp, recurrence));
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
     private static ActivityEvaluation BuildEvaluation(
         CreateActivityCommand command,
         EvaluationResult result,

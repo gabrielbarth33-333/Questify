@@ -34,7 +34,7 @@ Antes de começar cada fase, releia a seção correspondente em `06` e as RN lis
 10. **Nunca logar** senhas, tokens, chave de API nem textos livres completos de atividade.
 11. **Não adicionar dependências fora das listadas** em `01_ARQUITETURA.md` sem registrar justificativa em `DECISOES_PENDENTES.md`. Em especial: sem MediatR, AutoMapper ou bibliotecas de asserção extras.
 12. **Não inventar comportamento.** Se a especificação for omissa ou contraditória, siga a seção 4.
-13. **Respeitar os limites de qualidade de código** de `01_ARQUITETURA.md`, seção 10.1 (tamanho de método e classe, parâmetros, complexidade, aninhamento, dependências, comentários). O build falha se forem violados; não relaxar `.editorconfig`, `CodeMetricsConfig.txt` ou `SonarLint.xml` para "passar".
+13. **Respeitar os limites de qualidade de código** de `01_ARQUITETURA.md`, seção 10.1 (tamanho de método e classe, parâmetros, complexidade, aninhamento, dependências, comentários). O build falha se forem violados; não relaxar `.editorconfig` ou `CodeMetricsConfig.txt` para "passar", nem enfraquecer a configuração dos analisadores.
 
 ## 4. Quando a especificação for ambígua ou contraditória
 

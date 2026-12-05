@@ -46,10 +46,6 @@ internal static class RecurrenceStrategyValidation
             nameof(endDate));
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The helper receives the complete recurrence evaluation context.")]
     internal static List<DateOnly> GetOccurrences(
         DateOnly from,
         DateOnly endDate,

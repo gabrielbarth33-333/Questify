@@ -12,7 +12,6 @@ Questify/
 ├── Directory.Build.props            # Nullable, ImplicitUsings, TreatWarningsAsErrors
 ├── .editorconfig                    # severidade das regras de qualidade (seção 10.1)
 ├── CodeMetricsConfig.txt            # limite de complexidade ciclomática (CA1502)
-├── SonarLint.xml                    # limites de linhas, parâmetros e aninhamento
 ├── docker-compose.yml
 ├── .env.example
 ├── Questify.sln
@@ -102,7 +101,6 @@ Use a **última versão estável 8.x** para pacotes Microsoft/EF/Npgsql, compat�
 | API | `Microsoft.AspNetCore.Authentication.JwtBearer`, `Swashbuckle.AspNetCore` |
 | Application | `FluentValidation`, `FluentValidation.DependencyInjectionExtensions`, `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Logging.Abstractions` |
 | Infrastructure | `Npgsql.EntityFrameworkCore.PostgreSQL`, `Microsoft.EntityFrameworkCore.Design`, `EFCore.NamingConventions` (snake_case), `Microsoft.Extensions.Http.Resilience`, `System.IdentityModel.Tokens.Jwt` |
-| Todos os projetos de `src/` | `SonarAnalyzer.CSharp` (somente análise: `PrivateAssets="all"`; ver seção 10.1) |
 | UnitTests | `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `Moq`, `Microsoft.Extensions.TimeProvider.Testing` |
 | IntegrationTests | os de UnitTests + `Microsoft.AspNetCore.Mvc.Testing`, `Testcontainers.PostgreSql` |
 
@@ -259,24 +257,8 @@ public async Task<CompletionResult> ExecuteAsync(
 
 1. **`.editorconfig`** na raiz com as regras abaixo em severidade `error`.
 2. **`CodeMetricsConfig.txt`** (incluído como `AdditionalFiles`) com `CA1502: 9` para complexidade ciclomática, com `CA1502` e `CA1506` habilitadas como erro. Na Fase 0, validar com um método de teste que o limite de 9 passa e 10 falha (confirmar se o analisador dispara em "maior que" ou "maior ou igual" o valor configurado e ajustar o número).
-3. **`SonarAnalyzer.CSharp`** configurado por `SonarLint.xml` (incluído como `AdditionalFiles`):
-
-```xml
-<AnalysisInput>
-  <Rules>
-    <Rule><Key>S138</Key><Parameters><Parameter><Key>max</Key><Value>30</Value></Parameter></Parameters></Rule>
-    <Rule><Key>S107</Key><Parameters>
-      <Parameter><Key>max</Key><Value>3</Value></Parameter>
-      <Parameter><Key>constructorMax</Key><Value>5</Value></Parameter>
-    </Parameters></Rule>
-    <Rule><Key>S134</Key><Parameters><Parameter><Key>max</Key><Value>1</Value></Parameter></Parameters></Rule>
-    <Rule><Key>S104</Key><Parameters><Parameter><Key>maximumFileLocThreshold</Key><Value>300</Value></Parameter></Parameters></Rule>
-  </Rules>
-</AnalysisInput>
-```
-
-   (S138 = linhas por método, S107 = parâmetros de método e de construtor, S134 = aninhamento, S104 = linhas por arquivo, que equivale a linhas por classe com um tipo por arquivo.) **Confirmar os nomes das regras e dos parâmetros na documentação da versão instalada do pacote**; se algum limite não puder ser configurado, cobri-lo com o teste de arquitetura do item 4.
-4. **Teste de arquitetura de qualidade** (`UnitTests`, por reflexão): nenhuma classe de `src/` com mais de 5 dependências no construtor e nenhum método com mais de 3 parâmetros (excluídos os itens "fora do escopo" acima). Esse teste é a rede de segurança independente do analisador.
+3. **Analisadores .NET integrados** configurados por `.editorconfig` permanecem ativos como erros. `CodeMetricsConfig.txt` permanece incluído como `AdditionalFiles` para configurar `CA1502`, com `CA1502` e `CA1506` habilitadas como erro.
+4. **Teste de arquitetura de qualidade** (`UnitTests`, por reflexão): nenhuma classe de `src/` com mais de 5 dependências no construtor e nenhum método com mais de 3 parâmetros. Esse teste é a rede de segurança independente dos analisadores.
 5. **Revisão:** a ausência de comentários desnecessários e o nível de abstração único por método não são verificáveis por ferramenta; fazem parte do checklist final (`07`, seção 10).
 
 ## 11. Testes

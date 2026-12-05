@@ -2,7 +2,6 @@ using Questify.Application.DTOs;
 
 namespace Questify.Application.UseCases.Groups;
 
-[System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
 public sealed class GroupActivityManagementUseCases(
     CreateGroupActivityUseCase create,
     ListGroupActivitiesUseCase list,
@@ -20,7 +19,6 @@ public sealed class GroupActivityManagementUseCases(
         CancellationToken cancellationToken) =>
         list.ExecuteAsync(groupId, cancellationToken);
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
     public Task<ActivityResponse> UpdateAsync(
         GroupActivityUpdateRequest request,
         CancellationToken cancellationToken)

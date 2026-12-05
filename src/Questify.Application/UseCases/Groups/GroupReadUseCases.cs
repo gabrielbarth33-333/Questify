@@ -3,8 +3,6 @@ using Questify.Application.DTOs;
 
 namespace Questify.Application.UseCases.Groups;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "The facade groups related read use cases for the HTTP boundary.")]
 public sealed class GroupReadUseCases(
     ListGroupsUseCase listGroups,
     GetGroupUseCase getGroup,

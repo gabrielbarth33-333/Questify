@@ -9,10 +9,6 @@ using Questify.Infrastructure.Data;
 
 namespace Questify.Infrastructure.Queries;
 
-[SuppressMessage(
-    "Major Code Smell",
-    "S107:Methods should not have too many parameters",
-    Justification = "The query coordinates the current user, local clock, user profile, and database read model.")]
 public sealed class AgendaQueries(
     QuestifyDbContext dbContext,
     ICurrentUser currentUser,

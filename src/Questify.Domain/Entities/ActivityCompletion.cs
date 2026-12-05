@@ -29,10 +29,6 @@ public sealed class ActivityCompletion
 
     public DateTime CreatedAt { get; private set; }
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "Factory signature is defined by the phase-4 persistence contract.")]
     public static ActivityCompletion Create(
         Guid activityId,
         Guid userId,

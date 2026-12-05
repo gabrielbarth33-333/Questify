@@ -15,10 +15,6 @@ public sealed class CompletionPersistence
     private readonly IXpTransactionRepository _xpTransactionRepository;
     private readonly IUnitOfWork _unitOfWork;
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "Persistence owns the five cohesive transactional collaborators.")]
     public CompletionPersistence(
         IActivityRepository activityRepository,
         IProgressRepository progressRepository,

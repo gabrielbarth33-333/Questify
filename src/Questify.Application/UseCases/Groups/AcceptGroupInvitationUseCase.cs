@@ -9,10 +9,6 @@ using Questify.Domain.Exceptions;
 
 namespace Questify.Application.UseCases.Groups;
 
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "The acceptance workflow dependencies are explicit by design.")]
-[SuppressMessage("Major Code Smell", "S138:Methods should not be too long",
-    Justification = "The transaction boundary keeps invitation acceptance atomic.")]
 public sealed class AcceptGroupInvitationUseCase(
     ICurrentUser currentUser,
     IGroupInvitationRepository invitationRepository,

@@ -6,10 +6,6 @@ namespace Questify.Domain.ValueObjects;
 
 public sealed record RecurrenceRule
 {
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The value-object constructor assigns the complete immutable contract.")]
     private RecurrenceRule(
         RecurrenceType type,
         DateOnly startDate,
@@ -34,10 +30,6 @@ public sealed record RecurrenceRule
 
     public int? DayOfMonth { get; }
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The factory signature is defined by the recurrence-rule contract.")]
     public static RecurrenceRule Create(
         RecurrenceType type,
         DateOnly startDate,
@@ -103,10 +95,6 @@ public sealed record RecurrenceRule
         }
     }
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "Validation receives the complete set of type-dependent parameters.")]
     private static void ValidateTypeParameters(
         RecurrenceType type,
         DateOnly? endDate,

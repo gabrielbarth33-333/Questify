@@ -27,7 +27,6 @@ public sealed class Group
 
     public DateTime? ArchivedAt { get; private set; }
 
-    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "Factory signature is defined by the phase-6 domain contract.")]
     public static Group Create(
         string name,
         string? description,
@@ -50,7 +49,6 @@ public sealed class Group
         };
     }
 
-    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "Update signature is defined by the phase-6 domain contract.")]
     public void Update(
         string name,
         string? description,

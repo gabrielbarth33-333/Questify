@@ -15,10 +15,6 @@ public sealed class CompletionPreparation
     private readonly IActivityRepository _activityRepository;
     private readonly CompletionClock _clock;
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "Preparation owns the four cohesive read-side collaborators.")]
     public CompletionPreparation(
         ICurrentUser currentUser,
         IUserRepository userRepository,

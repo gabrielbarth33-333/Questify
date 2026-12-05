@@ -14,7 +14,6 @@ public sealed class UpdateCurrentUserProfileUseCase
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
 
-    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "Use case dependencies are explicit by design.")]
     public UpdateCurrentUserProfileUseCase(
         ICurrentUser currentUser,
         IUserRepository userRepository,

@@ -15,8 +15,6 @@ namespace Questify.API.Controllers;
 [ApiController]
 [Route("api/v1/activities")]
 [Authorize]
-[SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-    Justification = "Controller dependencies are explicit by endpoint.")]
 public sealed class ActivitiesController(
     CreateActivityUseCase createActivity,
     ActivityManagementUseCases management,

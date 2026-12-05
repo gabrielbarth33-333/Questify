@@ -50,27 +50,18 @@ public interface IActivityRepository
         CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Activity>>([]);
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The group-scoped repository contract is defined by the approved activity query API.")]
     Task<Activity?> FindGroupActivityForMemberAsync(
         Guid groupId,
         Guid activityId,
         Guid userId,
         CancellationToken cancellationToken) => Task.FromResult<Activity?>(null);
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The group-scoped repository contract is defined by the approved activity query API.")]
     Task<Activity?> FindGroupActivityForLeaderAsync(
         Guid groupId,
         Guid activityId,
         Guid leaderUserId,
         CancellationToken cancellationToken) => Task.FromResult<Activity?>(null);
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
     async Task<Activity?> FindGroupActivityForLeaderForUpdateAsync(
         Guid groupId,
         Guid activityId,
@@ -80,10 +71,6 @@ public interface IActivityRepository
 
     Task LockGroupAsync(Guid groupId, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    [SuppressMessage(
-        "Major Code Smell",
-        "S107:Methods should not have too many parameters",
-        Justification = "The repository contract is defined by the approved activity query API.")]
     Task<IReadOnlyList<Activity>> ListOwnedAsync(
         Guid ownerUserId,
         ActivityStatus? status,
