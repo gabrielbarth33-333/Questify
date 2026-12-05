@@ -28,4 +28,6 @@ Thumbs.db
 # Workspace artifacts
 .worktrees/
 worktrees/
+Docs/
+.superpowers/
 Docs/superpowers/
