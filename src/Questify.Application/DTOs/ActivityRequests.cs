@@ -30,3 +30,8 @@ public sealed record UpdateActivityCommand(
     int Weight,
     int Difficulty,
     ActivityRecurrenceInput Recurrence);
+
+public sealed record GroupActivityUpdateRequest(
+    Guid GroupId,
+    Guid ActivityId,
+    UpdateActivityCommand Command);

@@ -22,11 +22,12 @@ public sealed class GroupActivityManagementUseCases(
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
     public Task<ActivityResponse> UpdateAsync(
-        Guid groupId,
-        Guid activityId,
-        UpdateActivityCommand command,
-        CancellationToken cancellationToken) =>
-        update.ExecuteAsync(groupId, activityId, command, cancellationToken);
+        GroupActivityUpdateRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return update.ExecuteAsync(request, cancellationToken);
+    }
 
     public Task ArchiveAsync(
         Guid groupId,

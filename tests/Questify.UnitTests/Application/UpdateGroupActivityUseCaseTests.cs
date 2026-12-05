@@ -35,20 +35,21 @@ public sealed class UpdateGroupActivityUseCaseTests
         var evaluator = new FakeEvaluator();
         var useCase = new UpdateGroupActivityUseCase(
             new CurrentUser(userId),
-            repository,
-            new ActivityEvaluationService(evaluator,
-                new Questify.Application.Validators.ActivityEvaluationResultValidator()),
+            new GroupActivityUpdateDependencies(
+                repository,
+                new ActivityEvaluationService(evaluator,
+                    new Questify.Application.Validators.ActivityEvaluationResultValidator()),
+                new GroupActivityAccessService(new GroupRepository(group),
+                    new MemberRepository(group.Id, userId))),
             new UnitOfWork(),
-            new GroupActivityAccessService(new GroupRepository(group),
-                new MemberRepository(group.Id, userId)),
             new FixedTimeProvider(FixedNow));
 
         var response = await useCase.ExecuteAsync(
-            group.Id, activity.Id,
-            new UpdateActivityCommand("Tarefa", "Descrição", ActivityCategory.Studies,
+            new GroupActivityUpdateRequest(group.Id, activity.Id,
+                new UpdateActivityCommand("Tarefa", "Descrição", ActivityCategory.Studies,
                 30, 3, 3,
                 new ActivityRecurrenceInput(RecurrenceType.Daily, new DateOnly(2027, 1, 1),
-                    null, [], null)),
+                    null, [], null))),
             CancellationToken.None);
 
         Assert.Equal(0, evaluator.Calls);
@@ -70,8 +71,7 @@ public sealed class UpdateGroupActivityUseCaseTests
         var useCase = CreateUseCase(userId, group, repository, evaluator);
 
         var response = await useCase.ExecuteAsync(
-            group.Id, currentActivity.Id,
-            command,
+            new GroupActivityUpdateRequest(group.Id, currentActivity.Id, command),
             CancellationToken.None);
 
         Assert.Equal(1, evaluator.Calls);
@@ -90,9 +90,10 @@ public sealed class UpdateGroupActivityUseCaseTests
 
         var exception = await Assert.ThrowsAsync<ValidationException>(() =>
             useCase.ExecuteAsync(
-                group.Id, activity.Id,
-                new UpdateActivityCommand("Tarefa", "Descrição", ActivityCategory.Studies,
-                    30, 3, 3, null!),
+                new GroupActivityUpdateRequest(group.Id, activity.Id,
+                    new UpdateActivityCommand("Tarefa", "Descrição", ActivityCategory.Studies,
+                    30, 3, 3, null!))
+                ,
                 CancellationToken.None));
 
         Assert.Equal("validation_error", exception.Code);
@@ -136,12 +137,13 @@ public sealed class UpdateGroupActivityUseCaseTests
         FakeEvaluator evaluator) =>
         new(
             new CurrentUser(userId),
-            repository,
-            new ActivityEvaluationService(evaluator,
-                new Questify.Application.Validators.ActivityEvaluationResultValidator()),
+            new GroupActivityUpdateDependencies(
+                repository,
+                new ActivityEvaluationService(evaluator,
+                    new Questify.Application.Validators.ActivityEvaluationResultValidator()),
+                new GroupActivityAccessService(new GroupRepository(group),
+                    new MemberRepository(group.Id, userId))),
             new UnitOfWork(),
-            new GroupActivityAccessService(new GroupRepository(group),
-                new MemberRepository(group.Id, userId)),
             new FixedTimeProvider(FixedNow));
 
     private static readonly DateTimeOffset FixedNow =

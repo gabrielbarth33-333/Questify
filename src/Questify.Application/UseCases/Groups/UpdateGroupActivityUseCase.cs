@@ -15,10 +15,8 @@ namespace Questify.Application.UseCases.Groups;
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
 public sealed class UpdateGroupActivityUseCase(
     ICurrentUser currentUser,
-    IActivityRepository repository,
-    IActivityEvaluationService evaluationService,
+    GroupActivityUpdateDependencies dependencies,
     IUnitOfWork unitOfWork,
-    GroupActivityAccessService accessService,
     TimeProvider timeProvider)
 {
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
@@ -26,11 +24,13 @@ public sealed class UpdateGroupActivityUseCase(
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Maintainability", "CA1506")]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S138")]
     public async Task<ActivityResponse> ExecuteAsync(
-        Guid groupId,
-        Guid activityId,
-        UpdateActivityCommand command,
+        GroupActivityUpdateRequest request,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        var groupId = request.GroupId;
+        var activityId = request.ActivityId;
+        var command = request.Command;
         EnsureAuthenticated();
         ArgumentNullException.ThrowIfNull(command);
         if (command.Recurrence is null)
@@ -43,9 +43,10 @@ public sealed class UpdateGroupActivityUseCase(
         ActivityEvaluation? evaluation = null;
         await unitOfWork.ExecuteInTransactionAsync(async token =>
         {
-            await repository.LockGroupAsync(groupId, token);
-            var lockedAccess = await accessService.ResolveAsync(groupId, currentUser.UserId, requireLeader: true);
-            activity = await repository.FindGroupActivityForLeaderForUpdateAsync(
+            await dependencies.Repository.LockGroupAsync(groupId, token);
+            var lockedAccess = await dependencies.AccessService.ResolveAsync(
+                groupId, currentUser.UserId, requireLeader: true);
+            activity = await dependencies.Repository.FindGroupActivityForLeaderForUpdateAsync(
                 groupId, activityId, currentUser.UserId, token)
                 ?? throw new NotFoundException("activity_not_found", "Atividade não encontrada.");
             if (activity.Status == ActivityStatus.Archived)
@@ -56,7 +57,7 @@ public sealed class UpdateGroupActivityUseCase(
 
             var lockedToday = LocalDateCalculator.GetDate(timeProvider, lockedAccess.Group.TimeZoneId);
             var lockedNormalized = Normalize(command, lockedToday);
-            var latest = await repository.FindLatestEvaluationForActivityAsync(activityId, token);
+            var latest = await dependencies.Repository.FindLatestEvaluationForActivityAsync(activityId, token);
             var criteriaVersion = latest?.CriteriaVersion ?? "v1";
             var inputHash = ActivityInputHashCalculator.Calculate(new ActivityInputHashData(
                 lockedNormalized.Title, lockedNormalized.Description, lockedNormalized.Category,
@@ -78,7 +79,7 @@ public sealed class UpdateGroupActivityUseCase(
 
             if (relevantChanged && (latest is null || latest.InputHash != inputHash))
             {
-                var result = await evaluationService.EvaluateAsync(
+                var result = await dependencies.EvaluationService.EvaluateAsync(
                     new ActivityEvaluationRequest(
                         lockedNormalized.Title, lockedNormalized.Description, lockedNormalized.Category,
                         lockedNormalized.EstimatedDurationMinutes, lockedNormalized.Weight, lockedNormalized.Difficulty),
@@ -88,7 +89,7 @@ public sealed class UpdateGroupActivityUseCase(
                     BuildDraft(activity, lockedNormalized, result.RecommendedWeight,
                         result.RecommendedDifficulty, evaluation.XpRewardCalculated, lockedRecurrence),
                     now);
-                await repository.AddEvaluationAsync(activity.Id, evaluation, token);
+                await dependencies.Repository.AddEvaluationAsync(activity.Id, evaluation, token);
                 return;
             }
 
@@ -106,6 +107,7 @@ public sealed class UpdateGroupActivityUseCase(
         {
             throw new UnauthorizedException("unauthorized", "Autenticação obrigatória.");
         }
+
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters")]
@@ -162,4 +164,15 @@ public sealed class UpdateGroupActivityUseCase(
                         result.CriteriaVersion)), xp)),
             now);
     }
+
+}
+
+public sealed class GroupActivityUpdateDependencies(
+    IActivityRepository repository,
+    IActivityEvaluationService evaluationService,
+    GroupActivityAccessService accessService)
+{
+    public IActivityRepository Repository { get; } = repository;
+    public IActivityEvaluationService EvaluationService { get; } = evaluationService;
+    public GroupActivityAccessService AccessService { get; } = accessService;
 }

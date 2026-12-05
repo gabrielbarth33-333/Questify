@@ -48,12 +48,12 @@ public sealed class GroupActivitiesController(
     public async Task<ActionResult<ContractActivityResponse>> Update(
         Guid groupId,
         Guid activityId,
-        [FromBody] GroupActivityRequest request,
-        CancellationToken cancellationToken)
+        [FromBody] GroupActivityRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         var result = await management.UpdateAsync(
-            groupId, activityId, ToUpdateCommand(request), cancellationToken);
+            new AppDtos.GroupActivityUpdateRequest(groupId, activityId, ToUpdateCommand(request)),
+            HttpContext.RequestAborted);
         return Ok(Map(result));
     }
 
