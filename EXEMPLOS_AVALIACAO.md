@@ -158,3 +158,143 @@ public sealed class ActivityEvaluationService(
 ```
 
 - **Explicação:** os trechos usam continuidade vertical, indentação consistente e espaçamento regular. Não há comentários redundantes; a intenção é transmitida pelos nomes e pela estrutura.
+
+## Parte 2 — SOLID
+
+### Evidência 1
+- **Critério:** SRP (Single Responsibility Principle)
+- **Objetivo:** separar orquestração de avaliação, normalização e integração externa
+- **Arquivos:**
+  - `src/Questify.Application/Services/ActivityEvaluationService.cs`
+  - `src/Questify.Application/Validators/IActivityEvaluationResultValidator.cs`
+- **Trecho destacado:**
+
+```csharp
+public sealed class ActivityEvaluationService(
+    IActivityEvaluator evaluator,
+    IActivityEvaluationResultValidator validator) : IActivityEvaluationService
+{
+    public async Task<ActivityEvaluationResult> EvaluateAsync(
+        ActivityEvaluationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var evaluated = await evaluator.EvaluateAsync(request, cancellationToken);
+        return validator.ValidateAndNormalize(evaluated);
+    }
+}
+```
+
+```csharp
+public interface IActivityEvaluationResultValidator
+{
+    ActivityEvaluationResult ValidateAndNormalize(ActivityEvaluationResult result);
+}
+```
+
+- **Explicação:** `ActivityEvaluationService` mantém uma responsabilidade de orquestração. A responsabilidade de avaliação fica no `IActivityEvaluator` e a responsabilidade de validação/normalização fica no `IActivityEvaluationResultValidator`.
+
+### Evidência 2
+- **Critério:** DIP (Dependency Inversion Principle)
+- **Objetivo:** comprovar dependência em abstração e composição de implementação na infraestrutura
+- **Arquivos:**
+  - `src/Questify.Application/Abstractions/IActivityEvaluator.cs`
+  - `src/Questify.Infrastructure/DependencyInjection.cs`
+- **Trecho destacado:**
+
+```csharp
+public interface IActivityEvaluator
+{
+    Task<ActivityEvaluationResult> EvaluateAsync(
+        ActivityEvaluationRequest request,
+        CancellationToken cancellationToken);
+}
+```
+
+```csharp
+private static void ConfigureActivityEvaluator(IServiceCollection services, AiOptions aiOptions)
+{
+    if (string.Equals(aiOptions.Provider, "Anthropic", StringComparison.OrdinalIgnoreCase))
+    {
+        services.AddHttpClient<AnthropicActivityEvaluator>((provider, client) =>
+        {
+            client.BaseAddress = new Uri(provider.GetRequiredService<AiOptions>().BaseUrl);
+            client.Timeout = Timeout.InfiniteTimeSpan;
+        });
+        services.AddScoped<IActivityEvaluator>(provider =>
+            provider.GetRequiredService<AnthropicActivityEvaluator>());
+        return;
+    }
+
+    services.AddScoped<IActivityEvaluator, FakeActivityEvaluator>();
+}
+```
+
+- **Explicação:** a camada de aplicação depende da interface (`abstração`) `IActivityEvaluator`. A infraestrutura decide a implementação concreta (`AnthropicActivityEvaluator` ou `FakeActivityEvaluator`) sem alterar o serviço de aplicação.
+
+### Evidência 3
+- **Critério:** OCP (Open/Closed Principle) + polimorfismo
+- **Objetivo:** demonstrar variação de algoritmo por contrato estável
+- **Arquivos:**
+  - `src/Questify.Domain/Interfaces/IRecurrenceStrategy.cs`
+  - `src/Questify.Domain/Services/OccurrenceResolver.cs`
+- **Trecho destacado:**
+
+```csharp
+public interface IRecurrenceStrategy
+{
+    bool IsOccurrenceOn(RecurrenceRule rule, DateOnly occurrenceDate);
+
+    IReadOnlyList<DateOnly> GetOccurrences(
+        RecurrenceRule rule,
+        DateOnly from,
+        DateOnly endDate);
+
+    decimal XpFactor(RecurrenceRule rule);
+}
+```
+
+```csharp
+return RecurrenceStrategyResolver
+    .Resolve(activity.RecurrenceRule.Type)
+    .GetOccurrences(activity.RecurrenceRule, from, to);
+```
+
+- **Explicação:** o consumidor (`OccurrenceResolver`) usa o contrato `IRecurrenceStrategy` e não precisa conhecer a estratégia concreta, permitindo extensão por novas estratégias com comportamento polimórfico.
+- **limitação explícita:** o `RecurrenceStrategyResolver` (`src/Questify.Domain/Services/RecurrenceStrategyResolver.cs`) ainda é um ponto de modificação: ao introduzir um novo valor no enum de recorrência, o switch do resolver precisa ser atualizado.
+
+### Evidência 4
+- **Critério:** interfaces, responsabilidade e evidência arquitetural
+- **Objetivo:** confirmar direção de dependências entre camadas e mapear responsabilidades
+- **Arquivo:** `tests/Questify.UnitTests/Architecture/ProjectDependencyTests.cs`
+- **Trecho destacado:**
+
+```csharp
+Assert.DoesNotContain("Questify.Application", names);
+Assert.DoesNotContain("Questify.Infrastructure", names);
+Assert.DoesNotContain("Questify.API", names);
+```
+
+```csharp
+Assert.Contains("Questify.Domain", names);
+Assert.DoesNotContain("Questify.Infrastructure", names);
+Assert.DoesNotContain("Questify.API", names);
+```
+
+```csharp
+Assert.Contains("Questify.Application", names);
+Assert.Contains("Questify.Domain", names);
+Assert.DoesNotContain("Questify.API", names);
+```
+
+- **Explicação:** os testes de arquitetura reforçam a direção esperada: Domain sem dependência de Application/Infrastructure/API, Application dependendo de Domain, e Infrastructure dependendo de Application + Domain.
+
+#### Matriz curta de responsabilidade
+
+| Tipo | Papel principal | Evidência |
+|---|---|---|
+| `IActivityEvaluator` (interface) | contrato para avaliação de atividade | `src/Questify.Application/Abstractions/IActivityEvaluator.cs` |
+| `IActivityEvaluationResultValidator` (interface) | contrato de validação e normalização | `src/Questify.Application/Validators/IActivityEvaluationResultValidator.cs` |
+| `IRecurrenceStrategy` (interface) | contrato polimórfico para recorrência | `src/Questify.Domain/Interfaces/IRecurrenceStrategy.cs` |
+| `ActivityEvaluationService` | orquestração de avaliação + validação | `src/Questify.Application/Services/ActivityEvaluationService.cs` |
+| `OccurrenceResolver` | seleção/delegação de estratégia para calendário | `src/Questify.Domain/Services/OccurrenceResolver.cs` |
+| `InfrastructureServiceCollectionExtensions` | composição e ligação interface→implementação | `src/Questify.Infrastructure/DependencyInjection.cs` |
