@@ -298,3 +298,153 @@ Assert.DoesNotContain("Questify.API", names);
 | `ActivityEvaluationService` | orquestração de avaliação + validação | `src/Questify.Application/Services/ActivityEvaluationService.cs` |
 | `OccurrenceResolver` | seleção/delegação de estratégia para calendário | `src/Questify.Domain/Services/OccurrenceResolver.cs` |
 | `InfrastructureServiceCollectionExtensions` | composição e ligação interface→implementação | `src/Questify.Infrastructure/DependencyInjection.cs` |
+
+## Parte 3 — GoF (Strategy, Adapter e análise criacional)
+
+### Evidência 1
+- **Critério:** GoF comportamental (Strategy)
+- **Objetivo:** identificar contrato, estratégias concretas e consumidor de recorrência
+- **Arquivos:**
+  - `src/Questify.Domain/Interfaces/IRecurrenceStrategy.cs`
+  - `src/Questify.Domain/Services/OccurrenceResolver.cs`
+  - `src/Questify.Domain/Services/RecurrenceStrategyResolver.cs`
+- **Trecho destacado:**
+
+```csharp
+public interface IRecurrenceStrategy
+{
+    bool IsOccurrenceOn(RecurrenceRule rule, DateOnly occurrenceDate);
+    IReadOnlyList<DateOnly> GetOccurrences(RecurrenceRule rule, DateOnly from, DateOnly endDate);
+    decimal XpFactor(RecurrenceRule rule);
+}
+```
+
+```csharp
+return RecurrenceStrategyResolver
+    .Resolve(activity.RecurrenceRule.Type)
+    .GetOccurrences(activity.RecurrenceRule, from, to);
+```
+
+```csharp
+type switch
+{
+    RecurrenceType.None => new NoneRecurrenceStrategy(),
+    RecurrenceType.Daily => new DailyRecurrenceStrategy(),
+    RecurrenceType.Weekly => new WeeklyRecurrenceStrategy(),
+    RecurrenceType.Monthly => new MonthlyRecurrenceStrategy(),
+    _ => throw new ArgumentOutOfRangeException(nameof(type)),
+};
+```
+
+- **Explicação:** `IRecurrenceStrategy` define o algoritmo variável; classes concretas encapsulam regras de negócio por tipo de recorrência; `OccurrenceResolver` consome o contrato para calcular ocorrências sem conhecer detalhes internos de cada algoritmo.
+
+### Evidência 2
+- **Critério:** GoF estrutural (Adapter)
+- **Objetivo:** evidenciar adaptação do protocolo Anthropic para a abstração da aplicação
+- **Arquivos:**
+  - `src/Questify.Application/Abstractions/IActivityEvaluator.cs`
+  - `src/Questify.Infrastructure/AI/AnthropicActivityEvaluator.cs`
+- **Trecho destacado:**
+
+```csharp
+public sealed class AnthropicActivityEvaluator : IActivityEvaluator
+{
+    public async Task<ActivityEvaluationResult> EvaluateAsync(
+        ActivityEvaluationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var body = CreateRequestBody(request);
+        return await EvaluateWithRetryAsync(body, cancellationToken);
+    }
+}
+```
+
+```csharp
+request.Headers.TryAddWithoutValidation("x-api-key", options.ApiKey);
+request.Headers.TryAddWithoutValidation("anthropic-version", AnthropicVersion);
+return await httpClient.SendAsync(
+    request,
+    HttpCompletionOption.ResponseHeadersRead,
+    cancellationToken);
+```
+
+```csharp
+return AnthropicResponseParser.Parse(responseJson, options.Model);
+```
+
+- **Explicação:** o adapter transforma `ActivityEvaluationRequest` no payload esperado pela API externa (`CreateRequestBody`), encapsula detalhes HTTP e cabeçalhos específicos do provedor, aplica política de retry (`EvaluateWithRetryAsync`) e converte a resposta para `ActivityEvaluationResult` por parser dedicado.
+
+### Evidência 3
+- **Critério:** padrões criacionais (classificação rigorosa)
+- **Objetivo:** classificar corretamente fábricas existentes sem superestimar GoF
+- **Arquivos:**
+  - `src/Questify.Infrastructure/Data/QuestifyDbContextFactory.cs`
+  - `src/Questify.Domain/Services/RecurrenceStrategyResolver.cs`
+- **Trecho destacado:**
+
+```csharp
+public sealed class QuestifyDbContextFactory : IDesignTimeDbContextFactory<QuestifyDbContext>
+{
+    public QuestifyDbContext CreateDbContext(string[] args)
+    {
+        var optionsBuilder = new DbContextOptionsBuilder<QuestifyDbContext>();
+        optionsBuilder
+            .UseNpgsql("Host=localhost;Database=questify;Username=questify;Password=test")
+            .UseSnakeCaseNamingConvention();
+
+        return new QuestifyDbContext(optionsBuilder.Options);
+    }
+}
+```
+
+```csharp
+public static IRecurrenceStrategy Resolve(RecurrenceType type) =>
+    type switch
+    {
+        RecurrenceType.None => new NoneRecurrenceStrategy(),
+        RecurrenceType.Daily => new DailyRecurrenceStrategy(),
+        RecurrenceType.Weekly => new WeeklyRecurrenceStrategy(),
+        RecurrenceType.Monthly => new MonthlyRecurrenceStrategy(),
+        _ => throw new ArgumentOutOfRangeException(nameof(type)),
+    };
+```
+
+- **Explicação:** `QuestifyDbContextFactory` é uma **design-time factory do EF Core** (contrato de framework para tooling/migrations), não uma implementação clássica de Factory Method GoF. `RecurrenceStrategyResolver` é um **Simple Factory/resolver** com `switch` e instanciação direta. **Conclusão explícita:** o repositório, no estado atual, não apresenta implementação clássica defensável de Factory Method, Abstract Factory, Builder, Prototype ou Singleton GoF.
+
+### Evidência 4
+- **Critério:** adaptável, integração e separação por camadas
+- **Objetivo:** explicar como o design suporta novos provedores/algoritmos sem vazar integração externa para regras de domínio
+- **Arquivos:**
+  - `src/Questify.Application/Abstractions/IActivityEvaluator.cs`
+  - `src/Questify.Infrastructure/DependencyInjection.cs`
+  - `src/Questify.Infrastructure/AI/AnthropicActivityEvaluator.cs`
+  - `src/Questify.Domain/Services/OccurrenceResolver.cs`
+- **Trecho destacado:**
+
+```csharp
+public interface IActivityEvaluator
+{
+    Task<ActivityEvaluationResult> EvaluateAsync(
+        ActivityEvaluationRequest request,
+        CancellationToken cancellationToken);
+}
+```
+
+```csharp
+if (string.Equals(aiOptions.Provider, "Anthropic", StringComparison.OrdinalIgnoreCase))
+{
+    services.AddScoped<IActivityEvaluator>(provider =>
+        provider.GetRequiredService<AnthropicActivityEvaluator>());
+    return;
+}
+
+services.AddScoped<IActivityEvaluator, FakeActivityEvaluator>();
+```
+
+```csharp
+return RecurrenceStrategyResolver
+    .Resolve(activity.RecurrenceRule.Type)
+    .GetOccurrences(activity.RecurrenceRule, from, to);
+```
+
+- **Explicação:** a integração com provedores externos fica confinada em Infrastructure (adapter + DI), enquanto Application depende só de `IActivityEvaluator` e Domain depende de contratos/estratégias de recorrência. Para novos provedores, adiciona-se outra implementação de `IActivityEvaluator` e sua composição em DI; para novos algoritmos de recorrência, adiciona-se nova estratégia e atualização do resolver. Isso mantém o sistema adaptável e evita acoplamento de código de terceiros nas camadas de Domain/Application.
