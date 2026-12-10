@@ -5,6 +5,8 @@ namespace Questify.Domain.Services;
 
 public sealed class MonthlyRecurrenceStrategy : IRecurrenceStrategy
 {
+    private const decimal XpFactorValue = 1.00m;
+
     public bool IsOccurrenceOn(RecurrenceRule rule, DateOnly occurrenceDate)
     {
         RecurrenceStrategyValidation.RequireType(rule, RecurrenceType.Monthly);
@@ -24,6 +26,6 @@ public sealed class MonthlyRecurrenceStrategy : IRecurrenceStrategy
     public decimal XpFactor(RecurrenceRule rule)
     {
         RecurrenceStrategyValidation.RequireType(rule, RecurrenceType.Monthly);
-        return 1.00m;
+        return XpFactorValue;
     }
 }

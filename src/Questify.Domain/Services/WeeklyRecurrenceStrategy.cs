@@ -5,6 +5,11 @@ namespace Questify.Domain.Services;
 
 public sealed class WeeklyRecurrenceStrategy : IRecurrenceStrategy
 {
+    private const decimal OncePerWeekXpFactor = 0.90m;
+    private const decimal UpToThreeDaysXpFactor = 0.80m;
+    private const decimal UpToSixDaysXpFactor = 0.70m;
+    private const decimal EveryDayXpFactor = 0.60m;
+
     public bool IsOccurrenceOn(RecurrenceRule rule, DateOnly occurrenceDate)
     {
         RecurrenceStrategyValidation.RequireType(rule, RecurrenceType.Weekly);
@@ -24,10 +29,10 @@ public sealed class WeeklyRecurrenceStrategy : IRecurrenceStrategy
         RecurrenceStrategyValidation.RequireType(rule, RecurrenceType.Weekly);
         return rule.DaysOfWeek.Length switch
         {
-            1 => 0.90m,
-            <= 3 => 0.80m,
-            <= 6 => 0.70m,
-            7 => 0.60m,
+            1 => OncePerWeekXpFactor,
+            <= 3 => UpToThreeDaysXpFactor,
+            <= 6 => UpToSixDaysXpFactor,
+            7 => EveryDayXpFactor,
             _ => throw new ArgumentException("Weekly recurrence must contain at most seven days.", nameof(rule))
         };
     }
