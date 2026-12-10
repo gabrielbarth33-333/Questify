@@ -103,20 +103,18 @@ private const decimal EveryDayXpFactor = 0.60m;
 ### Evidência 5
 - **Critério:** duplicação de código
 - **Objetivo:** mostrar extração de lógica comum para reutilização
-- **Arquivo:** `src/Questify.Domain/Services/RecurrenceStrategyValidation.cs`
+- **Arquivo:** `src/Questify.Domain/Services/DailyRecurrenceStrategy.cs`
 - **Trecho destacado:**
 
 ```csharp
-public static void RequireType(RecurrenceRule rule, RecurrenceType expected) { ... }
-
-internal static List<DateOnly> GetOccurrences(
-    DateOnly from,
-    DateOnly endDate,
-    Func<DateOnly, bool> predicate)
-{ ... }
+public IReadOnlyList<DateOnly> GetOccurrences(RecurrenceRule rule, DateOnly from, DateOnly endDate)
+{
+    RecurrenceStrategyValidation.RequireType(rule, RecurrenceType.Daily);
+    return RecurrenceStrategyValidation.GetOccurrences(from, endDate, occurrenceDate => IsOccurrenceOn(rule, occurrenceDate));
+}
 ```
 
-- **Explicação:** validação de tipo e iteração de ocorrências ficam em helper compartilhado, evitando repetição entre estratégias diária/semanal.
+- **Explicação:** a estratégia diária delega validação de tipo e iteração de ocorrências ao helper compartilhado (`RecurrenceStrategyValidation`), reaproveitamento também usado pelas demais estratégias de recorrência para evitar repetição.
 
 ### Evidência 6
 - **Critério:** estruturas condicionais, aninhamento e parâmetros
